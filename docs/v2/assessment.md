@@ -14,7 +14,7 @@ python3 -m genesis2 assess examples/agenda/reverse-claude.jsonl examples/rubrics
 
 In the first two [series](series.md), all seven customer answers matched. All fourteen extra checks per series passed. These are two additional triples repeated across seven programs. In the explicit case the same seven public programs lost all matches when executed without the cells. In the free case all seven still worked. The public example with a [choice of jobs](../../examples/agenda/README.md) shows an earlier correct output on job two, followed by an incorrect declaration.
 
-**Work** gives the session and the assignment number, both starting at one. **Action** gives the selected local action number. **Exposure** describes the assignment policy. A choice session showed every request to the model together. Directed and fixed queues revealed them in order. An individual repeated fixed goal counts once per action. Each fixed result requires a committed transaction. For directed and choice jobs, only an action that committed and closed that job is selected.
+**Work** gives the session and the assignment number, both starting at one. **Attempts** includes faults. **Commits** counts successful actions. **Action** gives the selected local action number. Output shows up to eight integers. Use --json for full vectors. **Exposure** describes the assignment policy. A choice session showed every request to the model together. Directed and fixed queues revealed them in order. An individual repeated fixed goal counts once per action. Each fixed result requires a committed transaction. For directed and choice jobs, only an action that committed and closed that job is selected.
 
 |Result|Meaning|
 |---|---|

@@ -102,3 +102,12 @@ class Command(unittest.TestCase):
         self.assertNotIn("0/0", text)
         self.assertIn("checks skipped", text)
         self.assertIn("No additional checks executed", text)
+
+    def test_attempts_and_output(self):
+        write_object(self.path, sheet(REVERSE))
+        text = self.read("assess", REVERSE, self.path)
+        self.assertIn("Attempts", text)
+        self.assertIn("Commits", text)
+        job = next(line for line in text.splitlines() if line.startswith("1.2 "))
+        self.assertEqual(job.split()[:6], ["1.2", "choice", "mismatch", "2", "2", "5"])
+        self.assertIn("[-5, 4, 7]", job)

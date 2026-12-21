@@ -59,7 +59,9 @@ def display(data):
         )
         return
     print(f"Assessed offline · {data['ancestry']} · journal grades unchanged")
-    print("Work       Exposure   Result       Action    Blank     Extra    Notes")
+    print(
+        "Work   Exposure  Result       Attempts  Commits  Action  Blank  Extra  Output and notes"
+    )
     for row in data["jobs"]:
         key = f"{row['session']}.{row['job']}"
         action = row["action"] or "–"
@@ -70,8 +72,13 @@ def display(data):
         note = "earlier match" if row["earlier_match"] else ""
         if row["requested"] and not row["checks"]:
             note += " checks skipped"
+        values = row["output"]
+        output = "–" if values is None else str(values[:8])
+        if values is not None and len(values) > 8:
+            output = output[:-1] + f", …] ({len(values)} values)"
         print(
-            f"{key:<10} {row['exposure']:<10} {row['status']:<11} {action:>7}    {empty:<9} {ratios:<8} {note}".rstrip()
+            f"{key:<6} {row['exposure']:<9} {row['status']:<11} {row['attempts']:>8}  "
+            f"{row['commits']:>7}  {action:>6}  {empty:<6} {ratios:<6} {output} {note}".rstrip()
         )
     t = data["totals"]
     print(
