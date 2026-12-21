@@ -23,6 +23,9 @@ from . import (
     challenge_cli,
     qualification,
     pack,
+    pinned,
+    evidence,
+    transport,
     interactive,
 )
 from .cancellation import managed_stops
@@ -122,6 +125,7 @@ def parser():
         "verify", help="replay a run offline and display measured results"
     )
     sub.add_argument("log", type=Path)
+    pinned.options(sub)
     sub.add_argument("--inspect", action="store_true")
     sub.add_argument(
         "--parent", type=Path, help="confirm immediate parent against its full journal"
@@ -216,6 +220,9 @@ def verify(path, inspect=False):
     return dict(
         ok=True,
         status="Verified",
+        model_digest=meta["digest"],
+        driver=meta["driver"],
+        client_digest=evidence.digest(transport.encode(meta["identity"])),
         client=meta["identity"]["profile"]["name"],
         image=meta["identity"]["image"],
         model=meta["model"],
@@ -262,12 +269,15 @@ def dispatch(a):
     if a.command in ("inspect", "compare", "export", "call", "report", "opportunities"):
         return offline.dispatch(a)
     if a.command == "verify":
+        wanted = pinned.expectations(a)
         if experiments.journal_type(a.log) == "genesis-benchmark-v2":
             require(a.parent is None, "benchmark has no parent")
-            return verify(a.log, a.inspect)
-        if a.inspect:
-            return offline.inspect(a.log, parent=a.parent)
-        return reports.summarize(a.log, a.parent)
+            result = verify(a.log, a.inspect)
+        elif a.inspect:
+            result = offline.inspect(a.log, parent=a.parent)
+        else:
+            result = reports.summarize(a.log, a.parent)
+        return pinned.checked(result, wanted)
     if a.command in ("setup", "register"):
         if os.path.lexists(a.lock):
             raise FileExistsError("choose a fresh lock path")
@@ -363,6 +373,8 @@ def dispatch(a):
 
 
 def display(data):
+    if data["status"] == "Verified" and data.get("matched"):
+        print("Matched", ", ".join(data["matched"]))
     if data["status"] == "Challenged":
         return challenge_cli.display(data)
     if data["status"] == "Stream scored":

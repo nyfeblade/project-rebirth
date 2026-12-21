@@ -263,6 +263,7 @@ def summarize(
         dispatch=dispatch,
         digest=checked.digest,
         driver=meta["driver"],
+        client_digest=digest(encode(identity)),
         client=identity["profile"]["name"],
         image=identity["image"],
         model=meta["model"],

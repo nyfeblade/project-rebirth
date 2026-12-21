@@ -92,3 +92,28 @@ Each local command has a deadline up to 900 seconds and separate inbound and out
 ## Python progress callbacks
 
 The command line owns its reservation. Applications importing the Python modules should also keep configuration objects private. Live scheduling takes a copy of the validated job data and client lock for the run. Progress and trace observers receive detached records, so annotating an event in place cannot change retention, the next prompt or verification. A progress event may arrive before the final commit. Trust the completed replay for analysis. An exception raised by an observer stops processing. Python callbacks run in the trusted operator process, outside the agent container. Only use callbacks you trust.
+
+## Verify against independent expectations
+
+A journal can be internally consistent and still describe a different run. Keep a trusted copy of the approved client lock and the experiment identifiers outside the directory where you receive journals. On a trusted machine, save the digest printed by the original run. Verify the received copy with the expectations you have.
+
+```sh
+python3 -m genesis2 verify trial.jsonl --expect-client claude.lock --expect-driver current
+```
+
+To check the bundled planning journal against the published identifiers, run the following offline example. It does not require a local installation of Claude Code.
+
+```sh
+python3 -m genesis2 verify examples/streams/planning/once-first.jsonl --expect-journal b74a3681bd22fc49c84f80c63096df19c4674686074c2651208d7ff281a8c4ae --expect-model 500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41 --expect-driver d585c588e4f89b036b5a98fe45ff86e094afa503b7a9f8cad93c2946543c5e5b
+```
+
+| Option | What must match |
+| --- | --- |
+| `--expect-client FILE` | The full approved lock, including image ID, profile, executable and arguments. Whitespace and object key order are immaterial. |
+| `--expect-driver current` or `--expect-driver HEX` | The guest bootstrap and protocol source digest from the local installation or from your own archive. This covers neither the host launcher nor the whole release. |
+| `--expect-model HEX` | The recorded model manifest digest. Offline verification does not consult the inference server. |
+| `--expect-journal HEX` | The terminal digest of the linked records, including the final newline. A flat checksum of the whole file is different. |
+
+Use full 64-character lowercase hex digests. Each flag can appear once. All supplied checks must pass along with replay before any result is printed, including with `--inspect`. In JSON output `matched` lists the checks that were requested and passed. Without these options ordinary verification imposes no external identity requirements. Use `--parent` separately for a linked run. Verify the parent file against its own expectations.
+
+These checks compare recorded identities and content. They cannot prove execution or identify a signer. Expectations copied from the journal you are checking provide no independent assurance. The example above shares a distribution with its journal.
