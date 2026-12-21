@@ -1,6 +1,7 @@
 """Loom. Parse a restricted Python grammar, then interpret data nodes only."""
 
 import ast
+from collections.abc import Callable
 import operator
 import re
 
@@ -77,7 +78,7 @@ _TOKEN = re.compile(
 )
 
 
-_COMPARE = {
+_COMPARE: dict[type, Callable] = {
     ast.Eq: operator.eq,
     ast.NotEq: operator.ne,
     ast.Lt: operator.lt,
@@ -123,7 +124,8 @@ def _parse(source):
     pos = count = 0
     while pos < len(source):
         m = _TOKEN.match(source, pos)
-        _need(m, "invalid syntax or escape")
+        if m is None:
+            raise _Fault("invalid syntax or escape")
         pos = m.end()
         if not source[m.start()].isspace():
             count += 1
