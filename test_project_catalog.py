@@ -280,3 +280,62 @@ class CatalogTests(unittest.TestCase):
                     self.assertGreaterEqual(len(offsets), 4)
                 if i == 1:
                     self.assertTrue(derived)
+
+    def test_quote_lineage_matters(self):
+        for seed in (0, 1, 401, 2**30):
+            for phase, stage in enumerate(build("quotes", seed)["steps"]):
+                queries = {}
+                parents = set()
+                merge_bases = set()
+                for case in stage["checks"]:
+                    ids = [r["input"][0] for r in case[:2]]
+                    for r in case:
+                        row = r["input"]
+                        if len(row) == 1:
+                            queries.setdefault(row[0], set()).add(tuple(r["expected"]))
+                        elif len(row) == 3:
+                            parents.add(ids.index(row[1]))
+                        elif len(row) == 4:
+                            merge_bases.add(ids.index(row[1]))
+                self.assertTrue(any(len(answers) > 1 for answers in queries.values()))
+                if phase:
+                    self.assertEqual(parents, {0, 1})
+                if phase == 2:
+                    self.assertEqual(merge_bases, {0, 1})
+
+    def test_ambiguity_and_mixed_parents(self):
+        for seed in (0, 11, 401, 2**30):
+            for family in ("quotes", "archive"):
+                for index, stage in enumerate(build(family, seed)["steps"]):
+                    answers = {}
+                    mixed = False
+                    for case in stage["checks"]:
+                        if (
+                            family == "quotes"
+                            and len(
+                                {r["input"][1] for r in case if len(r["input"]) == 3}
+                            )
+                            > 1
+                        ):
+                            mixed = True
+                        for r in case:
+                            if len(r["input"]) == 1:
+                                answers.setdefault(tuple(r["input"]), set()).add(
+                                    tuple(r["expected"])
+                                )
+                    self.assertTrue(
+                        any(len(outputs) > 1 for outputs in answers.values())
+                    )
+                    if family == "quotes" and index == 1:
+                        self.assertTrue(mixed)
+
+    def test_cannot_ignore_quote_ancestry(self):
+        # Remember the first price and use it in place of every specified parent.
+        mutant = quotes().replace("(get (+ 1800 (in 1)))", "(get 3100)")
+        mutant = f"(do (if (get 3101) 0 (do (put 3101 1) (put 3100 (in 1)))) {mutant})"
+        raw = json.dumps(dict(program=f"(store 0 {mutant})"))
+        for seed in (0, 1, 11, 401, 2**30):
+            for stage in build("quotes", seed)["steps"][1:]:
+                _, r = construct(World(), stage, raw, "1")
+                self.assertTrue(r["locked"])
+                self.assertFalse(r["passed"])

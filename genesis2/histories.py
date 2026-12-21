@@ -21,13 +21,22 @@ def _editions(clauses, example):
     return stages
 
 
+def _ids(rng, size, releases):
+    # Within each release, two private scenarios read the same ID. Their
+    # initial prices have different signs or their programs differ in length.
+    ids = rng.sample(range(size), 7 * releases)
+    for offset in range(0, len(ids), 7):
+        ids[offset + 2] = ids[offset + 1]
+    return iter(ids)
+
+
 def quotes(rng):
     clauses = [
         "Keep approved prices. [id,amount] establishes a new price and [id] asks for an existing one. Emit that price after every request. IDs are integers 0 to 127. Amounts and changes may be signed or zero. Each new ID is unused. Earlier prices must stay available.",
         "[new,old,delta] approves a new price equal to old's price plus delta. Emit the new price.",
         "[new,base,left,right] approves a price combining both adjustments to the base. Add each side's difference from base to the base exactly once. Emit the new price.",
     ]
-    first = iter(rng.sample(range(128), 21))
+    first = _ids(rng, 128, len(clauses))
 
     def case(phase, n):
         origin = next(first)
@@ -47,23 +56,27 @@ def quotes(rng):
         if phase:
             d = (4, 0, -b, a, 3, -6, b)[n]
             e = (-6, b, b, -4, -a, 3, 0)[n]
+            base, price = (other, second) if n % 2 else (origin, start)
+            # Include independent derivations from different parents before
+            # introducing merges, which require a shared base.
+            alt, amount = (origin, start) if phase == 1 and n % 2 else (base, price)
             rows.extend(
                 [
-                    _record([left, origin, d], start + d),
-                    _record([right, origin, e], start + e),
+                    _record([left, base, d], price + d),
+                    _record([right, alt, e], amount + e),
                 ]
             )
             if phase == 2:
-                rows.append(_record([merged, origin, left, right], start + d + e))
+                rows.append(_record([merged, base, left, right], price + d + e))
             rows.extend(
                 [
                     _record([origin], start),
-                    _record([left], start + d),
-                    _record([right], start + e),
+                    _record([left], price + d),
+                    _record([right], amount + e),
                 ]
             )
             if phase == 2:
-                rows.append(_record([merged], start + d + e))
+                rows.append(_record([merged], price + d + e))
         rows.append(_record([other], second))
         return rows
 
@@ -77,7 +90,7 @@ def archive(rng):
         "[id,value] runs that edition on this same input and emits its output. Customer code only reads input 1 and emits one calculation.",
         "[new,base,left,right,p] combines independent changes to base. Keep all changed bytes. Where both sides changed the same byte differently take left if p is 0, right if p is 1. Install as new and emit new.",
     ]
-    first = iter(rng.sample(range(64), 28))
+    first = _ids(rng, 64, len(clauses))
 
     def case(phase, n):
         origin = next(first)
