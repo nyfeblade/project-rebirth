@@ -1,4 +1,10 @@
-# Genesis
+# Genesis Live
+
+**[Watch Opus 5.5 and reproduce the experiments](docs/v2/live.md)** · [Price history replay](../OpusHistory.html) · [Three conditions](../OpusRun.html)
+
+The new lab uses [Loom](docs/v2/loom.md), a 65,536-byte programmable environment. The original integer experiment and its offline reports follow below.
+
+## Original experiment
 
 Can a coding agent improve its own workflow if it has to build every tool it uses? Genesis gives a model a small integer computer, a goal and empty memory. Code and data occupy the same cells. The model keeps its training. It can invent operations, change them, discard them or solve a problem directly. Nothing in the machine implements files, version control or named functions.
 
