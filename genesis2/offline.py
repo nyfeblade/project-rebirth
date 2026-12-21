@@ -370,6 +370,9 @@ def display(data):
         print(
             f"{stream['transactions']} VM transactions · {stream['discarded_transactions']} discarded · {stream['recoveries']}/{stream['interruptions']} interruptions recovered"
         )
+        print(
+            f"{stream['activations']} activations · {stream['component_errors']} component errors"
+        )
     if "session" in data:
         session = data["session"]
         ceiling = data["config"]["steps"]

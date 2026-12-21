@@ -163,3 +163,24 @@ class StreamCli(TestCase):
         self.assertEqual(report["calls"], 4)
         self.assertEqual(report["arms"]["open"]["commits"], 3)
         self.assertEqual(stats["discarded_transactions"], 2)
+
+    def test_failed_and_successful_activations(self):
+        self.make.return_value = Client(
+            [
+                raw("(store 100 (do (put 0 2) 0))"),
+                raw("(store 100 (if (< (in 0) 0) (out 7) (/ 1 0)))"),
+                raw("(put 101 777)"),
+                raw("(out 3)"),
+            ]
+        )
+        stats = self.launch()["stream"]
+        self.assertEqual(stats["activations"], 3)
+        self.assertEqual(stats["install"], 1)
+        self.assertEqual(stats["component_errors"], 3)
+        self.assertEqual(stats["interruptions"], 1)
+        self.assertEqual(stats["failed"], 2)
+        self.assertEqual(stats["discarded_transactions"], 5)
+        self.assertIn("3 activations", self.command("verify", self.log, human=True))
+        self.assertIn(
+            "3 component errors", self.command("verify", self.log, human=True)
+        )

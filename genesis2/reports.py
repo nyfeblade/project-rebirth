@@ -131,6 +131,8 @@ def summarize(
         install=0,
         direct=0,
         failed=0,
+        activations=0,
+        component_errors=0,
         transactions=0,
         discarded_transactions=0,
         interruptions=0,
@@ -151,6 +153,12 @@ def summarize(
             jobs["requests"] += 1
             jobs[row["route"]] += 1
             jobs["transactions"] += len(row["parts"])
+            jobs["activations"] += sum(
+                part["kind"] == "activate" for part in row["parts"]
+            )
+            jobs["component_errors"] += sum(
+                bool(part["error"]) for part in row["parts"]
+            )
             jobs["discarded_transactions"] += sum(
                 not part["retained"] for part in row["parts"]
             )
