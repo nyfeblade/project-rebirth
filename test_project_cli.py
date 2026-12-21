@@ -31,13 +31,20 @@ class Projects(Cases):
 
     def test_plan(self):
         self.assertEqual(
-            set(self.invoke("catalog")["projects"]), {"counter", "invoice", "edits"}
+            set(self.invoke("catalog")["projects"]),
+            {"counter", "invoice", "edits", "quotes", "archive"},
         )
         plan = self.invoke(
             "run", self.lock, self.log, "--project", "edits", "--dry-run", "--tries", 3
         )
         self.assertEqual(plan["max_calls"], 24)
         self.assertEqual(plan["format"], experiments.DELIVERY)
+        for project, ceiling in [("quotes", 18), ("archive", 24)]:
+            plan = self.invoke(
+                "run", self.lock, self.log, "--project", project, "--dry-run"
+            )
+            self.assertEqual(plan["max_calls"], ceiling)
+            self.assertEqual(plan["format"], experiments.DELIVERY)
         self.assertFalse(self.log.exists())
         self.docker.assert_not_called()
 
