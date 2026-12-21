@@ -79,7 +79,7 @@ class ProvisionTests(unittest.TestCase):
 
     def test_offline(self):
         d = MagicMock()
-        with patch("genesis2.provision.fetch") as fetch, self.assertRaises(Refused):
+        with patch("genesis2.provision.download") as fetch, self.assertRaises(Refused):
             p.setup(d, "claude", cache=self.root)
         fetch.assert_not_called()
         d.run.assert_not_called()
@@ -109,6 +109,6 @@ class ProvisionTests(unittest.TestCase):
     def test_check_daemon_before_setup(self):
         d = MagicMock()
         d.preflight.side_effect = Refused("no engine")
-        with patch("genesis2.provision.fetch") as fetch, self.assertRaises(Refused):
+        with patch("genesis2.provision.download") as fetch, self.assertRaises(Refused):
             p.setup(d, "claude")
         fetch.assert_not_called()
