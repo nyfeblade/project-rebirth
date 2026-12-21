@@ -10,7 +10,7 @@ import sys
 
 import engine
 from provider import DIGESTS
-from . import benchmark
+from . import benchmark, experiments, offline, reports
 from .broker import Broker, lock, qualify, validate_lock
 from .evidence import read_object, write_object
 from .isolation import Refused, require
@@ -75,6 +75,10 @@ def parser():
     )
     sub.add_argument("log", type=Path)
     sub.add_argument("--inspect", action="store_true")
+    sub.add_argument(
+        "--parent", type=Path, help="confirm immediate parent against its full journal"
+    )
+    offline.commands(subs)
     sub = subs.add_parser(
         "mcp", help="serve a temporary world on stdio (external client, unsupervised)"
     )
@@ -170,8 +174,15 @@ def live(d, identity, model):
 
 
 def dispatch(a):
+    if a.command in ("inspect", "compare", "export"):
+        return offline.dispatch(a)
     if a.command == "verify":
-        return verify(a.log, a.inspect)
+        if experiments.journal_type(a.log) == "genesis-benchmark-v2":
+            require(a.parent is None, "benchmark has no parent")
+            return verify(a.log, a.inspect)
+        if a.inspect:
+            return offline.inspect(a.log, parent=a.parent)
+        return reports.summarize(a.log, a.parent)
     if a.command in ("setup", "register"):
         if os.path.lexists(a.lock):
             raise FileExistsError("choose a fresh lock path")
@@ -240,6 +251,8 @@ def dispatch(a):
 
 
 def display(data):
+    if "runs" in data or "mission" in data or data["status"] == "Exported":
+        return offline.display(data)
     print(data["status"], "·", data["client"], "·", data["image"])
     if "arms" in data:
         print("Arm        Pass   Attempts     Tokens   Wall (s)      Fuel  Reuse")
