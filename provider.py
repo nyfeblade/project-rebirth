@@ -1,5 +1,6 @@
 """Trusted loopback adapter for the two locally verified Qwen3 manifests."""
 
+from copy import deepcopy
 from http.client import HTTPConnection, HTTPException
 import json
 import math
@@ -93,6 +94,41 @@ def _request(payload=None, *, metadata=False, describe=None):
         conn.close()
 
 
+def completion_payload(model, prompt, seed, *, mode, choices=None):
+    """Build the single user request without a connection or model lookup."""
+    if choices is not None and mode != "choice":
+        raise ValueError("Unexpected task selection")
+    if mode == "machine":
+        schema = dict(type="object", required=["program"], additionalProperties=False,
+                      properties={"program":dict(type="string")})
+    elif mode == "strategy":
+        schema = dict(type="object", required=["strategy"], additionalProperties=False,
+                      properties={"strategy": dict(type="string", enum=["once", "batch"])})
+    elif mode == "decision":
+        schema = dict(type="object", required=["program", "finish"], additionalProperties=False,
+                      properties={"program": dict(type="string"), "finish": dict(type="boolean")})
+    elif mode == "choice":
+        if (type(choices) is not tuple or not 1 <= len(choices) <= 10
+                or not all(type(n) is int and 1 <= n <= 10 for n in choices)
+                or tuple(n for n in range(1,11) if n in choices) != choices):
+            raise ValueError("Expected active assignment numbers")
+        schema = dict(type="object", required=["task", "program", "finish"],
+                      additionalProperties=False,
+                      properties=dict(task=dict(type="integer", enum=list(choices)),
+                                      program=dict(type="string"), finish=dict(type="boolean")))
+    elif mode == "benchmark":
+        schema = deepcopy(SCHEMA)
+    else:
+        raise ValueError("Unsupported action type")
+    if not isinstance(prompt, str) or len(prompt) > 32768 or type(seed) is not int:
+        raise ValueError('Invalid inference request')
+    return dict(
+        model=model, messages=[dict(role='user', content=prompt)],
+        stream=False, think=False, format=schema,
+        options=dict(temperature=0, num_predict=512, num_ctx=8192, seed=seed),
+    )
+
+
 class Provider:
     def __init__(self, model):
         if model not in DIGESTS:
@@ -114,39 +150,10 @@ class Provider:
         """Hook for stricter operator-selected model identities."""
 
     def ask(self, prompt, seed, *, mode="benchmark", choices=None):
-        if choices is not None and mode != "choice":
-            raise ValueError("Unexpected task selection")
-        if mode == "machine":
-            schema = dict(type="object", required=["program"], additionalProperties=False,
-                          properties={"program":dict(type="string")})
-        elif mode == "strategy":
-            schema = dict(type="object", required=["strategy"], additionalProperties=False,
-                          properties={"strategy": dict(type="string", enum=["once", "batch"])})
-        elif mode == "decision":
-            schema = dict(type="object", required=["program", "finish"], additionalProperties=False,
-                          properties={"program": dict(type="string"), "finish": dict(type="boolean")})
-        elif mode == "choice":
-            if (type(choices) is not tuple or not 1 <= len(choices) <= 10
-                    or not all(type(n) is int and 1 <= n <= 10 for n in choices)
-                    or tuple(n for n in range(1,11) if n in choices) != choices):
-                raise ValueError("Expected active assignment numbers")
-            schema = dict(type="object", required=["task", "program", "finish"],
-                          additionalProperties=False,
-                          properties=dict(task=dict(type="integer", enum=list(choices)),
-                                          program=dict(type="string"), finish=dict(type="boolean")))
-        elif mode == "benchmark":
-            schema = SCHEMA
-        else:
-            raise ValueError("Unsupported action type")
+        payload = completion_payload(self.model, prompt, seed, mode=mode, choices=choices)
         start = monotonic()
-        if not isinstance(prompt, str) or len(prompt) > 32768 or type(seed) is not int:
-            raise ValueError('Invalid inference request')
         self._check()
-        data = _request(dict(
-            model=self.model, messages=[dict(role='user', content=prompt)],
-            stream=False, think=False, format=schema,
-            options=dict(temperature=0, num_predict=512, num_ctx=8192, seed=seed),
-        ))
+        data = _request(payload)
         self._check()
         self._check_response(data)
         message = data.get('message')

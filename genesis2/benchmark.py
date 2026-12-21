@@ -52,7 +52,7 @@ def run(path, docker, identity, model, config, observe):
         return file.commit()
 
 
-def verify(path, observe):
+def verify(path, observe, *, on_request=None):
     with opened(path) as source:
         reader = Reader(source)
         meta = reader.take()
@@ -75,6 +75,8 @@ def verify(path, observe):
             pending.append(row)
             a = row.get("answer")
             validate_answer(a, prompt, seed, identity, model, "benchmark", driver)
+            if on_request is not None:
+                on_request(prompt, seed, mode="benchmark")
             return a
 
         def check(row):

@@ -141,7 +141,15 @@ class Result:
     session_summary: dict | None = None
 
 
-def replay(path, observe=None, *, parent_path=None, on_commit=None, on_trace=None):
+def replay(
+    path,
+    observe=None,
+    *,
+    parent_path=None,
+    on_commit=None,
+    on_trace=None,
+    on_request=None,
+):
     with opened(path) as source:
         reader = Reader(source)
         meta = reader.take()
@@ -176,6 +184,8 @@ def replay(path, observe=None, *, parent_path=None, on_commit=None, on_trace=Non
             pending.append(event)
             result = event.get("answer")
             validate_answer(result, prompt, seed, identity, model, "machine", driver)
+            if on_request is not None:
+                on_request(prompt, seed, mode="machine")
             return result
 
         def compare(event):
@@ -205,39 +215,37 @@ def journal_type(path):
 
 
 def replay_world(
-    path, observe=None, *, parent_path=None, on_commit=None, on_trace=None
+    path,
+    observe=None,
+    *,
+    parent_path=None,
+    on_commit=None,
+    on_trace=None,
+    on_request=None,
 ):
     """Each selected parser independently checks version and full contents."""
     from . import interactive, initiative, agenda, stream
 
+    options = dict(
+        on_commit=on_commit,
+        parent_path=parent_path,
+        on_trace=on_trace,
+        on_request=on_request,
+    )
     kind = journal_type(path)
     if kind == stream.FORMAT:
-        return stream.replay(
-            path,
-            observe,
-            on_commit=on_commit,
-            parent_path=parent_path,
-            on_trace=on_trace,
-        )
+        return stream.replay(path, observe, **options)
     if kind in (
         interactive.FORMAT,
         interactive.CONTINUATION,
         initiative.FORMAT,
         agenda.FORMAT,
     ):
-        return interactive.replay(
-            path,
-            observe,
-            on_commit=on_commit,
-            on_trace=on_trace,
-            parent_path=parent_path,
-        )
+        return interactive.replay(path, observe, **options)
     require(
         kind in (FORMAT, DELIVERY, WORKFLOW), "expected a world or tool session journal"
     )
-    return replay(
-        path, observe, parent_path=parent_path, on_commit=on_commit, on_trace=on_trace
-    )
+    return replay(path, observe, **options)
 
 
 def checkpoint(path, world=0, at=None):

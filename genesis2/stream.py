@@ -176,7 +176,18 @@ def _annotate(meta, event, strategy, planning):
     return event
 
 
-def _request(meta, state, task, strategy, count, *, reader=None, ask=None, save=None):
+def _request(
+    meta,
+    state,
+    task,
+    strategy,
+    count,
+    *,
+    reader=None,
+    ask=None,
+    save=None,
+    on_request=None,
+):
     """Validate or record each attempt before another client can start."""
     config = meta["config"]
     limit = config.get("repairs", 0)
@@ -203,6 +214,8 @@ def _request(meta, state, task, strategy, count, *, reader=None, ask=None, save=
                 answer = ask(public, seed)
             else:
                 answer = row.get("answer")
+                if on_request is not None:
+                    on_request(public, seed, mode="machine")
             validate_answer(
                 answer,
                 public,
@@ -310,7 +323,15 @@ def run(path, docker, meta, *, observe=None):
         return out.commit()
 
 
-def replay(path, observe=None, *, on_commit=None, parent_path=None, on_trace=None):
+def replay(
+    path,
+    observe=None,
+    *,
+    on_commit=None,
+    parent_path=None,
+    on_trace=None,
+    on_request=None,
+):
     require(parent_path is None, "streams start from blank memory")
     with opened(path) as source:
         reader = Reader(source)
@@ -323,15 +344,25 @@ def replay(path, observe=None, *, on_commit=None, parent_path=None, on_trace=Non
             planning = None
             if planning_calls(meta) and task["position"] == 1:
                 record = reader.take()
-                planning = _plan(
-                    meta, task, len(tasks), lambda *_: record.get("answer")
-                )
+
+                def strategy_answer(public, seed):
+                    if on_request is not None:
+                        on_request(public, seed, mode="strategy")
+                    return record.get("answer")
+
+                planning = _plan(meta, task, len(tasks), strategy_answer)
                 require(encode(record) == encode(planning), "strategy replay mismatch")
                 strategy = planning["choice"]
                 calls += 1
             before = state.world
             state, event = _request(
-                meta, state, task, strategy, len(tasks), reader=reader
+                meta,
+                state,
+                task,
+                strategy,
+                len(tasks),
+                reader=reader,
+                on_request=on_request,
             )
             calls += int(event["answer"] is not None) + len(event.get("drafts", []))
             event = _annotate(meta, event, strategy, planning)

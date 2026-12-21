@@ -15,9 +15,12 @@ python3 -m genesis2 report examples/handoff/explicit-codex.jsonl handoff.html --
 python3 -m genesis2 inspect examples/projects/invoice-claude.jsonl --at 1 --limit 1
 python3 -m genesis2 call examples/projects/invoice-claude.jsonl --at 1 --entry 0 --requests '[[3,4],[-23,2]]'
 python3 -m genesis2 verify examples/native/creation-claude.jsonl
+python3 -m genesis2 prompt examples/rotation/bare/006.jsonl --parent examples/rotation/bare/005.jsonl
 python3 -m qa.inventory
 python3 -m unittest discover
 ```
+
+To check what the broker supplied, [inspect a model request](docs/v2/operations.md#see-a-model-request). The `prompt` command verifies the complete journal offline before reconstructing a decision. It shows the public task, visible memory and response format. The JSON view includes the current provider request.
 
 The [inventory](docs/v2/inventory.md) replays the complete bundled journal collection, including parent links and known failure fixtures.
 

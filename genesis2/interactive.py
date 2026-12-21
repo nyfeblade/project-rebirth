@@ -266,6 +266,12 @@ def _finish(meta, session_state, proof, elapsed, seconds):
     return record
 
 
+def _response_options(state):
+    if isinstance(state, agenda.Session):
+        return dict(mode="choice", choices=state.choices)
+    return dict(mode="decision" if isinstance(state, initiative.Session) else "machine")
+
+
 class _Exchange:
     """One supervised session. Preserve accounting across a failed dispatch."""
 
@@ -310,16 +316,7 @@ class _Exchange:
                     custody()
                 self.attempts += 1
                 self.last = None
-                if isinstance(state, agenda.Session):
-                    answer = provider.ask(
-                        task, current, mode="choice", choices=state.choices
-                    )
-                else:
-                    answer = provider.ask(
-                        task,
-                        current,
-                        mode="decision" if directed else "machine",
-                    )
+                answer = provider.ask(task, current, **_response_options(state))
                 _usage(answer)
                 self.last = answer
                 self.seconds += answer["seconds"]
@@ -426,7 +423,15 @@ def run(
         return out.commit()
 
 
-def replay(path, observe=None, *, on_commit=None, parent_path=None, on_trace=None):
+def replay(
+    path,
+    observe=None,
+    *,
+    on_commit=None,
+    parent_path=None,
+    on_trace=None,
+    on_request=None,
+):
     with opened(path) as source:
         reader = Reader(source)
         meta = reader.take()
@@ -446,6 +451,10 @@ def replay(path, observe=None, *, on_commit=None, parent_path=None, on_trace=Non
         while not state.done:
             row = reader.take()
             before = state.world
+            if on_request is not None:
+                on_request(
+                    state.task(), state.seed + state.used, **_response_options(state)
+                )
             event, _ = state.accept(row.get("answer"))
             require(encode(row) == encode(event), "tool action replay mismatch")
             if on_trace is not None:

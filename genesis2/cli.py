@@ -24,6 +24,7 @@ from . import (
     qualification,
     pack,
     pinned,
+    request_audit,
     evidence,
     transport,
     interactive,
@@ -94,6 +95,7 @@ def parser():
     subs = root.add_subparsers(dest="command", required=True)
     pack.parser(subs)
     challenge_cli.commands(subs)
+    request_audit.commands(subs)
     sub = subs.add_parser(
         "setup", help="build a pinned local client image and create a lock"
     )
@@ -274,6 +276,8 @@ def live(d, identity, model):
 
 
 def dispatch(a):
+    if a.command == "prompt":
+        return request_audit.dispatch(a)
     if a.command == "challenge":
         return challenge_cli.dispatch(a)
     if a.command == "score-stream":
@@ -395,6 +399,8 @@ def dispatch(a):
 
 
 def display(data):
+    if data["status"] == "Reconstructed":
+        return request_audit.display(data)
     if data["status"] == "Verified" and data.get("matched"):
         print("Matched", ", ".join(data["matched"]))
     if data["status"] == "Challenged":
@@ -463,7 +469,12 @@ def main(argv=None):
     try:
         a = parser().parse_args(argv)
     except Refused:
-        if _prefix(sys.argv[1:] if argv is None else argv)[1] == "verify":
+        command = _prefix(sys.argv[1:] if argv is None else argv)[1]
+        if command == "prompt":
+            raise Refused(
+                "invalid prompt arguments. See genesis2 prompt --help"
+            ) from None
+        if command == "verify":
             raise Refused(
                 "invalid verification arguments. See genesis2 verify --help"
             ) from None
@@ -478,7 +489,7 @@ def main(argv=None):
     try:
         result = dispatch(a)
     except OSError:
-        if a.command == "verify":
+        if a.command in ("verify", "prompt"):
             raise Refused(
                 "unable to read verification inputs. Check the journal and parent paths"
             ) from None

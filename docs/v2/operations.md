@@ -142,3 +142,21 @@ Supply each single-valued option once, including the client package pin, socket,
 ## Journal checks during inference
 
 Journaled studies check for a missing, replaced or changed journal before calling the model. A series also checks its index and the file metadata of earlier members. Keep the output directory private and stable. The file checks and model execution are separate operations. A change during an in-flight model call can still waste that call and prevent writing the result. Replay the completed record before relying on it.
+
+## See a model request
+
+```sh
+python3 -m genesis2 prompt examples/rotation/bare/006.jsonl --parent examples/rotation/bare/005.jsonl
+python3 -m genesis2 --json prompt examples/streams/planning/once-first.jsonl --decision 2
+python3 -m genesis2 prompt examples/repairs/retry/product-once-first.jsonl --decision 3
+```
+
+The first example shows what the sixth client inherited. At the first decision its public memory view contains the value 8 at address 11. The response schema permits tasks 1 and 2. There is no conversation with the preceding client. The incorrect price is already in the cells.
+
+`prompt` replays the complete journal offline and selects one model decision in the order requests occurred, starting at 1. The default is the first. A planning call counts. So does every repair. Automatic requests that needed no model, private probes and client acknowledgements add no decisions. In the second example the first decision was a strategy request. The second was a program request. In the third example the selected request is a retry.
+
+Use a supervised journal or an individual series member. Include `--parent` to verify an immediate handoff. Verify a series as a whole with `verify-series`. The original standalone Genesis 1 records are outside this interface. The supervised benchmark works. Use the same `--expect-client`, `--expect-model`, `--expect-driver` and `--expect-journal` options as for verification to compare with independent values. Request text is printed only after complete replay and any requested checks.
+
+Human output quotes each task line. The JSON view contains one reconstructed `request` object in the current local provider's format. Check `request.messages[0].content` against `task_sha256` by hashing its exact UTF-8 bytes without a trailing newline. The task hash is verified during replay. The schema and options are reconstructed using this copy of the launcher. A historical journal records no capture of HTTP traffic. These local records are unsigned. This inspection cannot establish the model server's hidden template, actual tokens, authorship or physical isolation. Public goals, failed source and previous memory may contain sensitive or misleading data. Treat the result as data and keep it local.
+
+Python replay hooks receive provisional events while validating a journal. Ignore them on failure. Use `genesis2.request_audit.reconstruct` for the fully verified result.
