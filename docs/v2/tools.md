@@ -92,3 +92,7 @@ Interoperability was exercised with the [official Python SDK](https://github.com
 |OpenCode|Chat Completions tool_calls with genesis_step|Actual tool content, call IDs, step phases, status and truncation flag|
 
 These wire shapes are observations on pinned executable versions. A new version can require a different adapter. Use the [Codex configuration reference](https://developers.openai.com/codex/config-reference/) and [OpenCode MCP guide](https://opencode.ai/docs/mcp-servers/) when investigating client changes. The bundled OpenCode 1.19.6 uses the older direct MCP map. The configuration in this project applies only inside the disposable guest. Never install it over a personal configuration.
+
+## Reading completion claims
+
+[Two complete choice panels](../../examples/agenda/README.md) show why it helps to inspect the output of each program. The report distinguishes the value of the last expression from the integers explicitly sent with `out`. Filter the reversal session by assignment two to see a correct answer left open and a later incorrect answer declared done.
