@@ -4,7 +4,7 @@ import re
 from time import monotonic
 
 from .models import Provider, resolve
-from . import initiative
+from . import agenda, initiative
 from .actions import parse_program
 from .broker import (
     _usage,
@@ -65,7 +65,10 @@ def header(identity, model, config, driver, version=PROMPT_VERSION, *, parent=No
         "use 1 through 10 native actions",
     )
     directed = "self_direction" in config
-    if directed:
+    choice = "choose_order" in config
+    if choice:
+        agenda.stages(config)
+    elif directed:
         initiative.stages(config)
     else:
         _stages(config)
@@ -82,7 +85,13 @@ def header(identity, model, config, driver, version=PROMPT_VERSION, *, parent=No
         )
     modern = parent is not None or "queue" in config
     return dict(
-        format=initiative.FORMAT if directed else CONTINUATION if modern else FORMAT,
+        format=agenda.FORMAT
+        if choice
+        else initiative.FORMAT
+        if directed
+        else CONTINUATION
+        if modern
+        else FORMAT,
         **({"parent": parent} if modern else {}),
         **({"dispatch": dialect} if dialect else {}),
         **({"prompt_version": version} if version != 1 else {}),
@@ -215,7 +224,12 @@ class FixedSession:
 
 
 def _controller(meta, parent_path=None):
-    kind = initiative.Session if meta["format"] == initiative.FORMAT else FixedSession
+    if meta["format"] == agenda.FORMAT:
+        kind = agenda.Session
+    elif meta["format"] == initiative.FORMAT:
+        kind = initiative.Session
+    else:
+        kind = FixedSession
     return kind(
         meta["config"],
         initial_world(meta.get("parent"), parent_path),
@@ -241,6 +255,7 @@ def run(
     inputs=None,
     queue=None,
     self_direction=False,
+    choose_order=False,
     parent=None,
     steps,
     seed,
@@ -248,6 +263,11 @@ def run(
     version=PROMPT_VERSION,
 ):
     require(type(self_direction) is bool, "expected boolean self_direction")
+    require(
+        type(choose_order) is bool and not (choose_order and self_direction),
+        "choose exactly one direction mode",
+    )
+    require(not choose_order or queue is not None, "order selection requires a queue")
     if self_direction and queue is None:
         queue = dict(version=1, tasks=[dict(goal=goal, input=inputs)])
         goal = inputs = None
@@ -258,6 +278,8 @@ def run(
         config = dict(queue=queue, steps=steps, seed=seed)
         if self_direction:
             config["self_direction"] = True
+        elif choose_order:
+            config["choose_order"] = True
     else:
         config = dict(goal=goal, inputs=inputs, steps=steps, seed=seed)
     meta = header(identity, model, config, driver_id(), version, parent=parent)
@@ -275,7 +297,7 @@ def run(
                 wire = client.wire
                 wire.send(
                     dict(
-                        op="directed" if self_direction else "tools",
+                        op="directed" if self_direction or choose_order else "tools",
                         profile=identity["profile"],
                         task=first,
                         steps=steps,
@@ -288,17 +310,25 @@ def run(
                     current = seed + i - 1
                     attempts += 1
                     last = None
-                    answer = provider.ask(
-                        task, current, mode="decision" if self_direction else "machine"
-                    )
+                    if isinstance(state, agenda.Session):
+                        answer = provider.ask(
+                            task, current, mode="choice", choices=state.choices
+                        )
+                    else:
+                        answer = provider.ask(
+                            task,
+                            current,
+                            mode="decision" if self_direction else "machine",
+                        )
                     _usage(answer)
                     last = answer
                     seconds += answer["seconds"]
-                    program = (
-                        initiative.parse(answer["raw"])[0]
-                        if self_direction
-                        else action(answer)
-                    )
+                    if isinstance(state, agenda.Session):
+                        program = state.select(answer["raw"])["program"]
+                    elif self_direction:
+                        program = initiative.parse(answer["raw"])[0]
+                    else:
+                        program = action(answer)
                     wire.send(
                         dict(
                             kind="dispatch",

@@ -50,7 +50,13 @@ def commands(subs, model_arg):
         sub.add_argument("--seed", type=int, default=7)
         sub.add_argument("--input", help="JSON array of up to 32 integers for --goal")
         if name == "tools":
-            sub.add_argument(
+            direction = sub.add_mutually_exclusive_group()
+            direction.add_argument(
+                "--choose-order",
+                action="store_true",
+                help="show the whole public queue and let the model choose any open job on each action",
+            )
+            direction.add_argument(
                 "--self-directed",
                 action="store_true",
                 help="agent decides when to advance, --steps caps the entire session (default 10)",
@@ -122,6 +128,17 @@ def mission(a):
 
 
 def _tool_config(a):
+    if a.choose_order:
+        require(
+            a.queue is not None and a.input is None,
+            "--choose-order requires --queue and no separate input",
+        )
+        return dict(
+            choose_order=True,
+            queue=read_object(a.queue),
+            seed=a.seed,
+            steps=10 if a.steps is None else a.steps,
+        )
     if a.self_directed:
         if a.queue is not None:
             require(a.input is None, "queue sets its own input")
@@ -248,8 +265,10 @@ def dispatch(a, docker):
         isolation="supervised",
         engine_checked=False,
     )
-    if config.get("self_direction"):
+    if config.get("self_direction") or config.get("choose_order"):
         plan["goals"] = len(config["queue"]["tasks"])
+        if config.get("choose_order"):
+            plan["choose_order"] = True
     if study and kind == experiments.WORKFLOW:
         plan["production_limits"] = sorted(
             {s["limit"] for s in study["steps"] if s["role"] == "work"}
@@ -306,6 +325,8 @@ def display(data):
             "· supervised container required",
             flush=True,
         )
+        if data.get("choose_order"):
+            print("Model chooses order · all public requests visible")
         if "goals" in data:
             print(data["goals"], "self-directed goals · shared budget · ungraded")
         print(

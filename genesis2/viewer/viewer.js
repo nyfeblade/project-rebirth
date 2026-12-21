@@ -34,6 +34,11 @@
   set("source",client+"  ·  "+run.model+"  ·  "+run.dispatch+"  ·  "+(run.ancestry==="root"?"Original world":"Parent "+run.ancestry));
   if(run.session){
     const s=run.session;
+    if(s.order){
+      set("heading","Agent's choice");
+      add(byId("source"),"div","Task order · "+s.order.join(" → "));
+      if(s.pending.length) add(byId("source"),"div","Still open · "+s.pending.join(", "));
+    }
     const reason=s.reason==="limit"?"Budget exhausted":"All goals declared done";
     add(byId("source"),"div",s.actions+"/"+run.config.steps+" actions · "+(run.config.steps-s.actions)+" unused");
     add(byId("source"),"div",reason+" · "+s.declared+"/"+s.goals+" declared · "+s.unstarted+" unstarted · Ungraded");

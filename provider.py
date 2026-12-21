@@ -113,13 +113,24 @@ class Provider:
     def _check_response(self, data):
         """Hook for stricter operator-selected model identities."""
 
-    def ask(self, prompt, seed, *, mode="benchmark"):
+    def ask(self, prompt, seed, *, mode="benchmark", choices=None):
+        if choices is not None and mode != "choice":
+            raise ValueError("Unexpected task selection")
         if mode == "machine":
             schema = dict(type="object", required=["program"], additionalProperties=False,
                           properties={"program":dict(type="string")})
         elif mode == "decision":
             schema = dict(type="object", required=["program", "finish"], additionalProperties=False,
                           properties={"program": dict(type="string"), "finish": dict(type="boolean")})
+        elif mode == "choice":
+            if (type(choices) is not tuple or not 1 <= len(choices) <= 10
+                    or not all(type(n) is int and 1 <= n <= 10 for n in choices)
+                    or tuple(n for n in range(1,11) if n in choices) != choices):
+                raise ValueError("Expected active assignment numbers")
+            schema = dict(type="object", required=["task", "program", "finish"],
+                          additionalProperties=False,
+                          properties=dict(task=dict(type="integer", enum=list(choices)),
+                                          program=dict(type="string"), finish=dict(type="boolean")))
         elif mode == "benchmark":
             schema = SCHEMA
         else:

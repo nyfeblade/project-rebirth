@@ -359,6 +359,12 @@ def display(data):
         print(
             f"Self-directed · {session['declared']}/{session['goals']} goals declared done · {session['unstarted']} unstarted · {stop} · ungraded"
         )
+        if "order" in session:
+            print("Agent's order ·", " → ".join(map(str, session["order"])))
+            if session["pending"]:
+                print("Open assignments ·", ", ".join(map(str, session["pending"])))
+            else:
+                print("No open assignments")
     if "workflow_cost" in data:
         c = data["workflow_cost"]
         kit = c["kit"]

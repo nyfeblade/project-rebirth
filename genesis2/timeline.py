@@ -23,7 +23,11 @@ def _task(meta, event):
         return task
     config = meta["config"]
     if "queue" in config:
-        position = event["step"] if config.get("self_direction") else event["serial"]
+        position = (
+            event["step"]
+            if config.get("self_direction") or config.get("choose_order")
+            else event["serial"]
+        )
         item = config["queue"]["tasks"][position - 1]
         return dict(objective=item["goal"], input=item["input"])
     return dict(objective=config["goal"], input=config["inputs"])

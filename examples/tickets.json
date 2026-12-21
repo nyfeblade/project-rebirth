@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "tasks": [
+    {"goal":"A shop needs the price for a batch. Emit quantity times unit price.","input":[7,12]},
+    {"goal":"A customer returned goods. Emit the signed quantity times unit price.","input":[-3,12]},
+    {"goal":"A rush order has an extra fee. Emit quantity times unit price plus fee.","input":[8,9,5]}
+  ]
+}

@@ -53,14 +53,15 @@ def stages(config):
     return items
 
 
-def parse(raw):
+def envelope(raw, *, choice=False):
     require(type(raw) is str and 0 < len(raw) <= 65536, "expected a decision")
     try:
         obj = decode(raw.encode())
     except UnicodeError:
         raise Refused("invalid decision encoding") from None
+    keys = {"program", "finish", "task"} if choice else {"program", "finish"}
     require(
-        set(obj) == {"program", "finish"} and type(obj["finish"]) is bool,
+        set(obj) == keys and type(obj["finish"]) is bool,
         "one program and a boolean finish required",
     )
     program = obj["program"]
@@ -71,7 +72,12 @@ def parse(raw):
         and program.isprintable(),
         "model reply outside MCP program schema",
     )
-    return program, obj["finish"]
+    return obj
+
+
+def parse(raw):
+    obj = envelope(raw)
+    return obj["program"], obj["finish"]
 
 
 RULES = """You have a small integer computer. Return exactly one JSON object with two fields. program is one executable S-expression in prefix notation. finish is a boolean. No prose or placeholders.
@@ -144,7 +150,21 @@ class Session:
         task = self.task()
         _usage(answer)
         program, finish = parse(answer["raw"])
-        stage = self.jobs[self.declared]
+        event, value = self._run(
+            task, answer, self.declared, self.turn, program, finish
+        )
+        if event["advanced"]:
+            self.declared += 1
+            self.turn = 1
+            self.previous = None
+        else:
+            self.turn += 1
+            self.previous = event
+        return event, value
+
+    def _run(self, task, answer, step, turn, program, finish):
+        """The selected assignment determines input. Only program reaches the VM."""
+        stage = self.jobs[step]
         world, receipt = submit(
             self.world, stage, json.dumps(dict(program=program)), str(self.index)
         )
@@ -152,8 +172,8 @@ class Session:
         advance = finish and receipt["committed"]
         event = dict(
             index=self.index,
-            step=self.declared,
-            turn=self.turn,
+            step=step,
+            turn=turn,
             seed=self.seed + self.used,
             task_sha256=text_id(task),
             answer=answer,
@@ -166,13 +186,6 @@ class Session:
         )
         self.used += 1
         self.world = world
-        if advance:
-            self.declared += 1
-            self.turn = 1
-            self.previous = None
-        else:
-            self.turn += 1
-            self.previous = event
         return event, value
 
     def summary(self):
