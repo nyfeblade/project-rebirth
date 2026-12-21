@@ -1,0 +1,152 @@
+"""Container ownership, lifecycle and policy verification."""
+
+from __future__ import annotations
+
+from contextlib import contextmanager
+from dataclasses import dataclass
+import hashlib
+from pathlib import Path
+import secrets
+
+from .isolation import (
+    OWNER,
+    Refused,
+    check_created,
+    check_image,
+    container_id,
+    create_args,
+    image_id,
+    require,
+    token,
+)
+from .transport import Channel, Docker, encode
+
+
+def driver_source():
+    return Path(__file__).with_name("guest.py").read_text(encoding="utf-8")
+
+
+def expected():
+    return dict(
+        kind="ready",
+        kernel=dict(
+            capabilities=0,
+            uid=65532,
+            gid=65532,
+            groups=[65532],
+            no_new_privs=1,
+            seccomp=2,
+            interfaces=["lo"],
+            root="ro",
+            tmp=64 << 20,
+            home=16 << 20,
+            memory=768 << 20,
+            swap=0,
+            cpu=[100000, 100000],
+            pids=80,
+            nofile=[512, 512],
+            core=[0, 0],
+            env=["HOME", "HOSTNAME", "LANG", "PATH"],
+        ),
+    )
+
+
+@dataclass
+class Client:
+    wire: Channel
+    ready: dict
+    image: str
+    driver_sha256: str
+    removed: bool = False
+
+    def proof(self):
+        require(self.removed, "cleanup not verified")
+        return dict(
+            policy="local-container-1",
+            image=self.image,
+            driver_sha256=self.driver_sha256,
+            runtime=self.ready["kernel"],
+            removed=True,
+        )
+
+
+def owned(d: Docker, owner: str):
+    data = d.run("ps", "-aq", "--no-trunc", "--filter", f"label={OWNER}={token(owner)}")
+    ids = [container_id(line) for line in data.decode("ascii").splitlines()]
+    require(len(ids) <= 1, "ambiguous container ownership")
+    return ids
+
+
+def cleanup(d: Docker, owner: str, cid=None):
+    ids = owned(d, owner)
+    if not ids:
+        if cid is not None:
+            raise Refused("lost ownership of created container")
+        return
+    current = ids[0]
+    require(cid is None or cid == current, "unexpected container ID")
+    info = d.inspect("container", current)
+    require(
+        info.get("Id") == current
+        and info.get("Name") == "/genesis-" + owner
+        and info.get("Config", {}).get("Labels") == {OWNER: owner},
+        "refusing to remove unowned container",
+    )
+    require(
+        d.run("rm", "-f", current).decode("ascii").strip() == current,
+        "unexpected container removal response",
+    )
+    require(not owned(d, owner), "container still present")
+
+
+@contextmanager
+def session(d: Docker, image: str, *, timeout: int = 120):
+    """Authorize the client only after pre-start and runtime policy checks."""
+    image_id(image)
+    require(type(timeout) is int and 1 <= timeout <= 900, "invalid session lifetime")
+    check_image(d.inspect("image", image), image)
+    owner = secrets.token_hex(16)
+    script = driver_source()
+    cid = None
+    client = None
+    try:
+        cid = container_id(
+            d.run(*create_args(image, owner, script)).decode("ascii").strip()
+        )
+        obj = d.inspect("container", cid)
+        check_created(obj, cid, image, owner, script)
+        require(obj.get("Name") == "/genesis-" + owner, "container name mismatch")
+        with d.open("start", "-ia", cid, timeout=timeout) as wire:
+            ready = wire.read()
+            require(
+                encode(ready) == encode(expected()), "guest runtime verification failed"
+            )
+            wire.send(dict(op="authorize", ttl=timeout))
+            client = Client(
+                wire, ready, image, hashlib.sha256(script.encode()).hexdigest()
+            )
+            yield client
+            wire.finish()
+        state = d.inspect("container", cid)["State"]
+        require(
+            state.get("Status") == "exited"
+            and state.get("Running") is False
+            and state.get("ExitCode") == 0
+            and state.get("OOMKilled") is False
+            and state.get("Error") == "",
+            "client did not stop cleanly",
+        )
+    finally:
+        try:
+            cleanup(d, owner, cid)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            raise Refused(f"cleanup unconfirmed for session {owner}") from exc
+        if client is not None:
+            client.removed = True
+
+
+def probe(d: Docker, image: str):
+    with session(d, image, timeout=20) as client:
+        client.wire.send(dict(op="probe"))
+        require(client.wire.read() == {"kind": "probed"}, "client probe failed")
+    return client.proof()
