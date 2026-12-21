@@ -12,4 +12,4 @@
 |errors, budget, exit and cleanup|R04 R05 R10 R11|B C D E F G|interruption, quota, failed model, partial and removal cases|
 |release, handbook and active time record|R12 R10 R11|H|fresh install, full suite, time evidence, review, limitations|
  
-Reverse lookup. R01 A/E. R02 C/D. R03 C/D/F. R04 B/C/D. R05 B/C/D/E/F/G. R06 A/E/G. R07 A/E/G. R08 A/E/G. R09 F. R10 B/C/D/E/F/G/H. R11 B/C/D/E/F/G/H. R12 H. All preview actions mapped. No missing requirements. Evidence is required prior to closure.
+Reverse lookup. R01 A/E. R02 C/D. R03 C/D/F. R04 B/C/D. R05 B/C/D/E/F/G. R06 A/E/G. R07 A/E/G. R08 A/E/G. R09 F. R10 B/C/D/E/F/G/H. R11 B/C/D/E/F/G/H. R12 H. All preview actions mapped. No missing requirements. See the [release checks and outcomes](release.md) for the evidence against each requirement.

@@ -4,6 +4,8 @@ Can a coding agent improve its own workflow if it has to build every tool it use
 
 An operator runs a real coding client in a fresh supervised container. A separate broker sends only the assigned problem, machine description and permitted observations to a local model. The guest program executes in a closed interpreter. Read the [isolation boundary](docs/v2/operations.md) before using live mode.
 
+The [release guide](docs/v2/release.md) compares the results, maps eight tested client routes and explains which setup keeps the entire harness inside the supervised boundary.
+
 ## See what the agent built
 
 Use Python 3.11 or later from this directory. For an offline tour, run `python3 -m qa.tour reports` and open `reports/StartHere.html`. Choose a new directory and keep its files together. The following commands run offline with the standard library. No container, model or account required.

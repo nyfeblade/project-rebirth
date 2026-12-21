@@ -14,6 +14,8 @@ Each built-in ends with one self-contained transfer test. The runner can give ex
 
 Use the first four families for development. Do not tune prompts, interfaces or models against holdout attempts. Before a confirmatory study, freeze the configuration and record seeds independently. The source and the local mission record contain private cases. They must stay outside guest access. Running offline correctness tests on the reference implementation does not expose these cases to model agents.
 
+The [completed study](../../examples/holdout/README.md) exposes seeds 443, 907 and 1559. Reserve a fresh task family for future confirmation if you have learned from these results.
+
 ## Custom missions
 
 Start with [the runnable example](../../examples/mission.json). It uses plain JSON and includes a small training task followed by a test. The Python interface is independent of the CLI.
