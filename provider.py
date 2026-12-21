@@ -110,6 +110,9 @@ class Provider:
                 return
         raise ValueError(f'Expected local {self.model} with digest {self.digest}')
 
+    def _check_response(self, data):
+        """Hook for stricter operator-selected model identities."""
+
     def ask(self, prompt, seed, *, mode="benchmark"):
         if mode == "machine":
             schema = dict(type="object", required=["program"], additionalProperties=False,
@@ -131,6 +134,7 @@ class Provider:
             options=dict(temperature=0, num_predict=512, num_ctx=8192, seed=seed),
         ))
         self._check()
+        self._check_response(data)
         message = data.get('message')
         given, generated = data.get('prompt_eval_count'), data.get('eval_count')
         if (data.get('model') != self.model or data.get('done') is not True

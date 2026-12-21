@@ -19,7 +19,7 @@ ITEM = dict(
 )
 TAGS = dict(models=[ITEM])
 SHOW = dict(capabilities=CAP, details=DETAILS, template="{{ .Prompt }}")
-REPLY = CHAT | dict(model=LABEL)
+REPLY = CHAT | dict(model=LABEL, message=dict(content="{}", role="assistant"))
 
 
 class LocalModel(unittest.TestCase):
@@ -242,3 +242,70 @@ class LocalModel(unittest.TestCase):
         self.assertEqual(result["digest"], sig)
         self.assertEqual(result["weight_policy"], "operator")
         self.http.assert_not_called()
+
+    def test_nested_shapes(self):
+        for field, value in (
+            ("runner", {"remote_host": "x"}),
+            ("runner", "external"),
+            ("context_length", False),
+            ("context_length", 256),
+            ("families", "lab"),
+            ("families", [1]),
+            ("parameter_size", {"wrong": 0}),
+        ):
+            self.queue(
+                dict(models=[ITEM | dict(details=DETAILS | {field: value})]), SHOW
+            )
+            with self.subTest(field=field, value=value), self.assertRaises(ValueError):
+                broker.Provider(PIN)
+        for change in (
+            dict(model_info=dict(remote_host="x")),
+            dict(model_info={"lab.context_length": 512}),
+            dict(model_info=[1]),
+            dict(licenses=[{}]),
+            dict(thinking={"links": ["remote"]}),
+            dict(parameters=42),
+            dict(license=False),
+        ):
+            self.queue(TAGS, SHOW | change)
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                broker.Provider(PIN)
+
+    def test_stability(self):
+        family = DETAILS | dict(family="changed")
+        for row, desc in (
+            (ITEM | dict(size=4242), SHOW),
+            (ITEM, SHOW | dict(template="changed")),
+            (ITEM | dict(details=family), SHOW | dict(details=family)),
+        ):
+            self.http.reset_mock()
+            self.queue(
+                TAGS, SHOW, dict(models=[row]), desc, REPLY, dict(models=[row]), desc
+            )
+            p = broker.Provider(PIN)
+            with self.subTest(row=row, desc=desc), self.assertRaises(ValueError):
+                p.ask("job", 1)
+            self.assertNotIn(("POST", "/api/chat"), self.chat_paths())
+
+    def test_response_consistency(self):
+        for change in (
+            dict(message=dict(content="{}", role="system")),
+            dict(remote_host="x"),
+            dict(remote_model="x"),
+            dict(digest="1" * 64),
+            dict(message=dict(content="{}", role="assistant", remote="x")),
+            dict(message=dict(content="{}", role="assistant", images=["x"])),
+        ):
+            self.queue(TAGS, SHOW, TAGS, SHOW, REPLY | change, TAGS, SHOW)
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                broker.Provider(PIN).ask("job", 1, mode="machine")
+
+    def test_missing_role_or_structured_metrics(self):
+        for change in (
+            dict(message=dict(content="{}")),
+            dict(done_reason=dict(remote_host="x")),
+            dict(total_duration=False),
+        ):
+            self.queue(TAGS, SHOW, TAGS, SHOW, REPLY | change, TAGS, SHOW)
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                broker.Provider(PIN).ask("job", 1, mode="machine")

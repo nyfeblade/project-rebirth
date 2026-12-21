@@ -2,11 +2,13 @@
 
 from dataclasses import dataclass
 import argparse
+import hashlib
 import re
 
 import provider
 
 from .isolation import Refused, require
+from .transport import encode
 
 
 @dataclass(frozen=True)
@@ -77,7 +79,76 @@ def _completion(record):
         and details["family"].strip(),
         "need a local GGUF completion model",
     )
+    require(
+        all(
+            type(details.get(k, "")) is str
+            for k in ("parent_model", "parameter_size", "quantization_level")
+        )
+        and details.get("runner", "ggml") in ("ggml", "")
+        and type(details.get("context_length", 8192)) is int
+        and details.get("context_length", 8192) >= 8192
+        and type(details.get("embedding_length", 1)) is int
+        and details.get("embedding_length", 1) > 0
+        and _strings(details.get("families", [])),
+        "unsupported model details",
+    )
     return details["family"]
+
+
+def _strings(values):
+    return type(values) is list and all(type(x) is str for x in values)
+
+
+def _check_description(data):
+    require(
+        all(
+            type(data.get(key, "")) is str
+            for key in (
+                "license",
+                "modelfile",
+                "parameters",
+                "template_source",
+                "modified_at",
+            )
+        )
+        and _strings(data.get("licenses", [])),
+        "unsupported model settings",
+    )
+    if "thinking" in data:
+        opts = data["thinking"]
+        require(
+            type(opts) is dict
+            and opts.keys() == {"default", "values"}
+            and type(opts["values"]) is list
+            and type(opts["default"]) in (bool, str)
+            and all(type(v) is type(opts["default"]) for v in opts["values"])
+            and opts["default"] in opts["values"],
+            "unsupported model options",
+        )
+    info = data.get("model_info", {})
+    require(type(info) is dict, "unsupported model information")
+    for key, value in info.items():
+        require(
+            not any(
+                word in key.lower()
+                for word in ("remote", "cloud", "server", "host", "url", "endpoint")
+            )
+            and (
+                type(value) in (str, bool, int, float)
+                or type(value) is list
+                and all(type(v) in (str, bool, int, float) for v in value)
+            ),
+            "unsupported model information",
+        )
+        if key.endswith(".context_length"):
+            require(type(value) is int and value >= 8192, "model context too small")
+
+
+def _fingerprint(row, show):
+    def stable(record):
+        return {k: v for k, v in record.items() if k != "modified_at"}
+
+    return hashlib.sha256(encode(dict(tag=stable(row), show=stable(show)))).digest()
 
 
 _TAG_FIELDS = {
@@ -111,6 +182,7 @@ class Provider(provider.Provider):
 
     def __init__(self, reference: str):
         selection = resolve(reference)
+        self.fingerprint = None
         self.explicit = selection.explicit
         self.model = selection.name
         self.digest = selection.digest
@@ -130,6 +202,7 @@ class Provider(provider.Provider):
         row = matches[0]
         require(
             row.keys() <= _TAG_FIELDS
+            and type(row.get("modified_at", "")) is str
             and row.get("name") == row.get("model") == self.model
             and type(row.get("size")) is int
             and row["size"] > 0
@@ -146,4 +219,55 @@ class Provider(provider.Provider):
             and show["template"].strip()
             and _completion(show) == family,
             "unsupported local model description or preset conversation",
+        )
+
+        _check_description(show)
+        current = _fingerprint(row, show)
+        require(
+            self.fingerprint is None or current == self.fingerprint,
+            "local model changed during session",
+        )
+        self.fingerprint = current
+
+    def _check_response(self, data):
+        if not self.explicit:
+            return
+        message = data.get("message")
+        require(
+            data.keys()
+            <= {
+                "model",
+                "created_at",
+                "message",
+                "done",
+                "done_reason",
+                "total_duration",
+                "load_duration",
+                "prompt_eval_count",
+                "prompt_eval_duration",
+                "eval_count",
+                "eval_duration",
+                "digest",
+            }
+            and data.get("digest", self.digest) == self.digest
+            and type(message) is dict
+            and message.keys()
+            <= {"role", "content", "thinking", "tool_calls", "images"}
+            and message.get("role") == "assistant"
+            and all(
+                type(data.get(key, "")) is str for key in ("created_at", "done_reason")
+            )
+            and all(
+                type(data.get(key, 0)) is int and data.get(key, 0) >= 0
+                for key in (
+                    "total_duration",
+                    "load_duration",
+                    "prompt_eval_duration",
+                    "eval_duration",
+                )
+            )
+            and type(message.get("thinking", "")) is str
+            and message.get("images") in (None, [])
+            and message.get("tool_calls") in (None, []),
+            "unsupported pinned completion",
         )
