@@ -208,7 +208,7 @@ def live(d, identity, model):
 def dispatch(a):
     if a.command in operator.COMMANDS or a.command == "catalog":
         return operator.dispatch(a, Docker)
-    if a.command in ("inspect", "compare", "export", "call", "report"):
+    if a.command in ("inspect", "compare", "export", "call", "report", "opportunities"):
         return offline.dispatch(a)
     if a.command == "verify":
         if experiments.journal_type(a.log) == "genesis-benchmark-v2":
@@ -312,7 +312,7 @@ def display(data):
     if (
         "runs" in data
         or "mission" in data
-        or data["status"] in ("Exported", "Called", "Reported")
+        or data["status"] in ("Exported", "Called", "Reported", "Hypothetical")
     ):
         return offline.display(data)
     print(data["status"], "·", data["client"], "·", data["image"])

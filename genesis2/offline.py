@@ -18,6 +18,15 @@ def selection(sub):
 
 
 def commands(subs):
+    probe = subs.add_parser(
+        "opportunities",
+        help="test whether single calls to stored programs could solve prior workflow jobs",
+    )
+    probe.add_argument("log", type=Path)
+    probe.add_argument("--parent", type=Path)
+    probe.add_argument("--entry", type=int)
+    probe.add_argument("--world", type=int, default=1)
+    probe.add_argument("--generation", type=int, default=1)
     report = subs.add_parser(
         "report", help="write a self-contained offline HTML timeline"
     )
@@ -208,6 +217,16 @@ def call(path, world, at, entry, requests):
 
 
 def dispatch(a):
+    if a.command == "opportunities":
+        from .opportunities import assess
+
+        return assess(
+            a.log,
+            world=a.world,
+            generation=a.generation,
+            entry=a.entry,
+            parent=a.parent,
+        )
     if a.command == "report":
         from .report import write
 
@@ -241,6 +260,10 @@ def dispatch(a):
 
 
 def display(data):
+    if data["status"] == "Hypothetical":
+        from .opportunities import display as show
+
+        return show(data)
     if data["status"] == "Reported":
         print(
             "Wrote offline report · world",

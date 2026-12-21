@@ -46,3 +46,20 @@ Save the following as `custom.json` and use `--custom custom.json` in place of `
 ```
 
 Use 1 through 32 steps with at least one work step. Limits are integers from 1 through 4096. Vectors have up to 32 signed 32-bit values. Each work step needs 2 through 12 private cases with at least two distinct expected vectors. All private inputs must be unique across the entire workflow and absent from all public inputs. Objectives allow 1 through 768 printable ASCII characters. Keep private answers out of public objectives. Preparation announces limits up to the next preparation or the end of this generation. An optional initial kit must run on blank memory with empty input. The journal format is `genesis-workflow-v1` and it carries the entire version 3 mission including private data. Keep journals private until a study ends.
+
+## Was a working program already there?
+
+The offline `opportunities` command tests one specific possibility. Could the worker have solved a job by just calling a program already in memory?
+
+```sh
+python3 -m genesis2 opportunities examples/workflows/inherited-claude.jsonl --parent examples/native/creation-claude.jsonl
+python3 -m genesis2 --json opportunities examples/workflows/capped-claude.jsonl --entry 800
+```
+
+For the first journal, the worker solved zero of six inherited jobs. A ten-byte invocation of the earlier program at 100 passes every public and private case under the twelve-byte limit. No equivalent program was available in the empty condition. A call to the operator's program at 800 also suffices in the equipped condition. These checks are hypothetical and never count toward the agent's score.
+
+After full offline verification Genesis looks at the actual state before the first attempt on each production job. Pick one `--world` and `--generation`, both starting at one. By default it tries addresses containing an opening parenthesis at cell zero or just after a zero. Literal constants, leading spaces and offsets inside other data may be missed. Use `--entry` to probe any one address across all conditions. Up to 256 candidate calls and 2048 potential public and private evaluations are allowed after replay. A larger scan fails before running the additional probes.
+
+Each hypothetical program is the ASCII text `(call N)` with the candidate address in decimal. The ordinary workflow grader enforces byte limits, solves the public example and checks the private cases from fresh copies. No writes carry into another job. A separate check on each later job starts again from what the agent actually did. There is no simulated alternative history and no estimate of model tokens saved.
+
+The table shows jobs solved in the actual record, jobs with at least one sufficient call, and jobs where a passing agent submission actually invoked such unchanged code in at least one private case. A nested call can qualify. Rejected attempts and failed jobs receive no usage credit. JSON includes all candidates and the recorded provenance of sufficient entries. The author list is a sample with the total author count and a digest of all authors. Use the timeline to inspect individual cells. Success here does not establish that the agent could find the program or that executing it was necessary. The operator sees these results only after the run.
