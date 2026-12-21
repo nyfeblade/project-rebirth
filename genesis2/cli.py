@@ -18,6 +18,7 @@ from . import (
     operator,
     series_cli,
     stream_cli,
+    stream_score,
     assessment_cli,
     qualification,
     pack,
@@ -132,6 +133,7 @@ def parser():
     )
     offline.commands(subs)
     stream_cli.commands(subs, model_arg)
+    stream_score.parser(subs)
     operator.commands(subs, model_arg)
     series_cli.commands(subs, model_arg)
     assessment_cli.commands(subs)
@@ -241,6 +243,8 @@ def live(d, identity, model):
 
 
 def dispatch(a):
+    if a.command == "score-stream":
+        return stream_score.dispatch(a)
     if a.command == "stream":
         return stream_cli.dispatch(a, Docker)
     if a.command == "pack":
@@ -355,6 +359,8 @@ def dispatch(a):
 
 
 def display(data):
+    if data["status"] == "Stream scored":
+        return stream_score.display(data)
     if data.get("format") == stream_cli.stream.FORMAT and data["status"] == "Planned":
         return stream_cli.display(data)
     if data["status"] == "Package plan":

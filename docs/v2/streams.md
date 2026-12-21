@@ -44,3 +44,19 @@ A journal records the full plan and actual model replies, so treat it as private
 * Activations count all first invocations after output-free setup, including those that failed. Installations count only successful activations. Component errors include interpreter faults, malformed replies and required output that never appeared. A valid setup can be discarded when activation fails without itself being an error.
 * Prior use requires an executed program from the cells at the start of this request. Rewriting the bytes or the terminating zero during setup prevents credit for invoking that new copy. A self-replacing worker can still receive credit for the earlier code it ran before replacing itself.
 * `inspect` shows raw model text when applicable. An automatic delivery has null raw text, zero tokens and the actual machine call. The full journal is replayed before a summary is accepted. This verifies consistency under the recorded policy. It cannot authenticate an unsigned journal.
+
+## Score the outputs offline
+
+The sample [answer sheet](../../examples/streams/service-answers.json) contains a copy of the public plan and a separate ordered array of expected outputs. The launcher accepts only the plan. After the two runs above finish, use the following command.
+
+```sh
+python3 -m genesis2 score-stream choice.jsonl examples/streams/service-answers.json --against manual.jsonl
+```
+
+An individual journal can be scored without `--against`. Both forms verify every record and the final memory digest before returning results. Each request needs an exact match with the expected vector, including its length. A committed answer with an extra integer counts as wrong. A delivery failure counts against the total too. Correct unattended deliveries exclude both installation and recovery requests, since each of those took a model decision.
+
+Use `--json` before the command to see every vector, per-block and overall totals, model identity and journal and answer digests. The human view abbreviates long vectors. For a comparison the client profile, image, driver, model, seed, prompt version and entire plan must agree. Supply one manual and one choice journal in either order. The table separates requests solved by both, by one policy alone, or by neither. Differences always subtract the choice run from the manual run. A positive token difference means manual used more tokens. A negative fuel difference means the choice run used more machine fuel.
+
+For custom work, use an object with exactly three fields. Set `version` to 1. Set `plan` to the unchanged complete plan object. Set `outputs` to one expected vector for every request in block order. Each expected vector contains 1–256 signed 32-bit integers. Keep the whole file within 1 MiB. Write and keep the rubric privately before running the study. Neither the answer digest nor verification establishes when the sheet was created.
+
+The scorer checks outcomes on the recorded requests only. New inputs need new trials or disposable calls against a verified checkpoint. Consider the pattern of misses, stored code, actual token costs and setup expense before concluding that automation helped.

@@ -1,0 +1,123 @@
+{
+  "outputs": [
+    [
+      45
+    ],
+    [
+      105
+    ],
+    [
+      -14
+    ],
+    [
+      0
+    ],
+    [
+      -99
+    ],
+    [
+      16
+    ],
+    [
+      5,
+      3,
+      7
+    ],
+    [
+      4,
+      0,
+      -5
+    ],
+    [
+      78,
+      66,
+      2
+    ],
+    [
+      6,
+      1,
+      3
+    ],
+    [
+      -14,
+      8,
+      17
+    ],
+    [
+      1,
+      5,
+      -8
+    ]
+  ],
+  "plan": {
+    "blocks": [
+      {
+        "goal": "Each customer sends two numbers and needs their product as one output.",
+        "inputs": [
+          [
+            5,
+            9
+          ],
+          [
+            7,
+            15
+          ],
+          [
+            2,
+            -7
+          ],
+          [
+            0,
+            11
+          ],
+          [
+            -11,
+            9
+          ],
+          [
+            4,
+            4
+          ]
+        ]
+      },
+      {
+        "goal": "Each customer sends three numbers and needs them emitted in reverse order.",
+        "inputs": [
+          [
+            7,
+            3,
+            5
+          ],
+          [
+            -5,
+            0,
+            4
+          ],
+          [
+            2,
+            66,
+            78
+          ],
+          [
+            3,
+            1,
+            6
+          ],
+          [
+            17,
+            8,
+            -14
+          ],
+          [
+            -8,
+            5,
+            1
+          ]
+        ]
+      }
+    ],
+    "name": "service",
+    "version": 1
+  },
+  "version": 1
+}
