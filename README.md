@@ -9,13 +9,16 @@ An operator runs a real coding client in a fresh supervised container. A separat
 Use Python 3.11 or later from this directory. The following commands run offline with the standard library. No container, model or account required.
 
 ```sh
+python3 -m genesis2 report examples/handoff/explicit-codex.jsonl handoff.html --parent examples/native/creation-claude.jsonl
 python3 -m genesis2 inspect examples/projects/invoice-claude.jsonl --at 1 --limit 1
 python3 -m genesis2 call examples/projects/invoice-claude.jsonl --at 1 --entry 0 --requests '[[3,4],[-23,2]]'
 python3 -m genesis2 verify examples/native/creation-claude.jsonl
 python3 -m unittest discover
 ```
 
-The first client stored a working price calculator. You can run its program with your own inputs. The two calls above emit 12 and −46. When the requirements changed, the model rebuilt the code. It solved all three releases with inherited memory, empty memory and the human kit. There was no observed reuse advantage.
+Open `handoff.html` for an [interactive timeline](docs/v2/reports.md) of Codex invoking a program saved by Claude Code. The assignment explicitly requested that handoff.
+
+In the invoice study the first client stored a working price calculator. You can run its program with your own inputs. The two calls above emit 12 and −46. When the requirements changed, the model rebuilt the code. It solved all three releases with inherited memory, empty memory and the human kit. There was no observed reuse advantage.
 
 In the separate native tool session, the agent was explicitly asked to save and invoke an executable. It used cell 100 from the syntax example and ran the stored code on its next turn. Explore the [cross-client handoff and negative results](docs/v2/development.md).
 
