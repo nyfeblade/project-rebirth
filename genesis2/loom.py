@@ -179,6 +179,7 @@ def _parse(source):
 
 class _World:
     def __init__(self, memory, inputs):
+        self.archive = None
         self.buf = bytearray(memory)
         self.env = {"inp": inputs}
         self.output = []
@@ -321,6 +322,11 @@ class _World:
             _need(len(self.output) + len(values) <= LIMIT, "output limit")
             self.charge(len(values))
             self.output.extend(map(ord, values) if type(a) is str else values)
+        elif name in ("get", "read") and self.archive is not None and _int(a) >= SIZE:
+            n = 1 if name == "get" else self.sequence(_int(args[1]))
+            data = self.archive(a, n)
+            _need(type(data) is bytes and len(data) == n, "archive address out of bounds")
+            return data[0] if name == "get" else data.decode("latin1")
         elif name == "get":
             return self.buf[_addr(a)]
         elif name == "put":
@@ -362,13 +368,14 @@ class _World:
             self.depth -= 1
 
 
-def execute(program: str, inputs: list[int], memory: bytes) -> dict:
+def execute(program: str, inputs: list[int], memory: bytes, *, archive=None) -> dict:
     """Run one transaction. Failed attempts retain cost and attempted calls."""
     world = None
     try:
         _need(type(memory) is bytes and len(memory) == SIZE, "expected 65536 bytes")
         _need(type(inputs) is list and len(inputs) <= LIMIT, "invalid input")
         world = _World(memory, [_int(n) for n in inputs])
+        world.archive = archive
         world.run(program)
     except _Fault as exc:
         error = str(exc)

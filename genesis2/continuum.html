@@ -1,0 +1,66 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
+<meta http-equiv=Content-Security-Policy content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'">
+<title>Continuum · Genesis</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1460px;padding:3vw;background:#101517;color:#e8f1ed;font:15px system-ui}
+header,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,.row{justify-content:space-between}
+h1{font-size:clamp(32px,4vw,56px);letter-spacing:-.05em;margin:6px 0}h2{margin:7px 0}
+small,label{font:12px ui-monospace,monospace;color:#afc1c6;text-transform:uppercase;letter-spacing:1px}
+b{color:#86edbb}p{color:#bccace;line-height:1.55;margin:6px 0 14px}section,nav{background:#1a2225;border:1px solid #334246;border-radius:15px;padding:18px}
+nav{margin:15px 0}main{display:grid;grid-template-columns: minmax(0,1.5fr) minmax(0,1fr);gap:16px}button,select{background:#304045;color:white;border:0;padding:10px;border-radius:7px;cursor:pointer;max-width:100%;font:inherit}
+button:hover{outline:1px solid #a4f1d0}.on{background:#86edbb;color:#122620}input{flex:1;min-width:80px;accent-color:#86edbb}
+pre{background:#101517;color:#d2ddff;padding:15px;overflow:auto;max-height:46vh;font:13px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:8px}#result{color:#ffcd85;max-height:20vh}
+#grid{display:grid;grid-template-columns:repeat(20,1fr);gap:4px;margin:15px 0}#grid button{padding:0;border-radius:3px;aspect-ratio:1;min-height:10px}.pass{background:#86edbb}.tried{background:#ffcd85}#grid .current{outline:2px solid #f9f9ff}#grid .picked{box-shadow:inset 0 0 0 2px #7d87fd}
+#stats{margin:12px 0}#notes{font-size:13px}#reads{overflow-wrap:anywhere}
+@media(max-width:850px){main{grid-template-columns:minmax(0,1fr)}section{padding:12px}body{padding:16px}#grid button{max-height:22px}nav{gap:7px}}
+</style>
+<header><div><small>Genesis / Codex · GPT-6.3-Astra</small><h1>Continuum</h1></div><div><b id=phase>Connecting…</b><p id=now></p></div></header>
+<div class=row id=stats><b id=done>0 / 200 passed</b><label id=archive>104 inherited snapshots</label><label id=time></label></div>
+<nav><button id=prev aria-label="Previous turn">←</button><b id=turn>Waiting</b><button id=next aria-label="Next turn">→</button><input id=range aria-label="Turn" type=range min=1 max=1><button class=on id=live>Follow live</button></nav>
+<main><section><div class=row><label id=action>Submitted Loom source</label><b id=checks></b></div>
+<h2 id=title></h2><pre id=source>Waiting for the first action…</pre><label>Machine output and test feedback</label><pre id=result>—</pre><p id=bytes></p><p id=reads></p></section>
+<section><div class=row><label>200 projects</label><select aria-label="Project" id=pick></select></div><div id=grid></div>
+<small>Mint passed · Amber attempted · White outline active</small><h2 id=name></h2><p id=spec></p><div id=visits></div><p id=notes>Select a square to inspect the brief and jump to a submitted turn. The left panel follows the last completed action. Each row is one product type across 20 simulations.</p></section></main>
+<p>Read-only observer · 64 KiB shared working memory · Earlier programs and images remain readable. Archive reads show access, not proof of reuse.</p>
+<script>
+const jobs=/*JOBS*/[],saved=/*DATA*/null,$=id=>document.getElementById(id),put=(id,x)=>$(id).textContent=x,rows=[],cells=[];
+let s,cursor=0,pos=-1,following=true,chosen=0,online=true;
+jobs.forEach(([name],j)=>{
+ let b=document.createElement('button');b.title=(j+1)+' · '+name;b.setAttribute('aria-label',b.title);b.onclick=()=>{pause();brief(j)};cells.push(b);$('grid').append(b);$('pick').add(new Option(b.title,j))
+});
+function pause(){following=false;$('live').classList.remove('on')}
+function brief(j){
+ chosen=j;$('pick').value=j;put('name',jobs[j][0]);put('spec',jobs[j][1]);
+ cells.forEach((b,k)=>b.classList.toggle('picked',j===k));
+ let v=$('visits');v.replaceChildren();rows.forEach((r,i)=>{if(r.job===j){let b=document.createElement('button');b.textContent='T'+(i+1)+' · '+r.checks+'/24';b.onclick=()=>{pause();show(i)};v.append(b,' ')}})
+}
+function show(i){
+ if(!rows.length)return;
+ pos=Math.max(0,Math.min(rows.length-1,i));let r=rows[pos];$('range').value=pos+1;
+ put('turn','Turn '+(pos+1)+' / '+rows.length);put('title',jobs[r.job][0]);put('action','Archive #'+r.id+' · '+(r.at-r.began).toFixed(1)+'s');
+ put('checks',r.passed?'Passed · 24/24':r.checks+' / 24 checks');put('source',r.program);$('source').scrollTop=0;
+ let out=r.output.every(x=>x===10||x>=32&&x<=126)?String.fromCharCode(...r.output):r.output.join(' ');
+ put('result',[r.error,out,r.failure].filter(Boolean).join('\n')||'All checks passed');
+ put('bytes',r.changed+' changed bytes · '+r.occupied.toLocaleString()+' nonzero bytes · '+r.fuel.toLocaleString()+' fuel');
+ put('reads','Archive reads during development: '+(r.reads.join(', ')||'none')+' · During tests: '+(r.customer_reads.join(', ')||'none'));
+ brief(r.job)
+}
+function status(){
+ if(!s)return;
+ put('phase',!online?'Feed disconnected · retrying':(saved?'Saved replay':s.phase)+(s.retry&&!saved?' until '+new Date(s.retry*1000).toLocaleTimeString():''));
+ put('now',s.job==null?'Queue complete':'#'+(s.job+1)+' · '+jobs[s.job][0]+' · Attempt '+s.attempt);
+ put('time',new Date(Math.max(0,((saved||s.ended?s.updated:Date.now()/1000)-s.start)*1000)).toISOString().slice(11,19)+' elapsed');
+}
+function render(){
+ const passed=new Set(rows.filter(r=>r.passed).map(r=>r.job)),attempted=new Set(rows.map(r=>r.job));
+ put('done',passed.size+' / 200 passed');put('archive','104 Quarry + '+rows.length+' Astra snapshots');
+ cells.forEach((b,j)=>{b.className=passed.has(j)?'pass':attempted.has(j)?'tried':'';b.classList.toggle('current',s.job===j)});
+ $('range').max=Math.max(1,rows.length);
+ if(following&&rows.length&&pos!==rows.length-1)show(rows.length-1);else{brief(chosen);if(pos>=0)put('turn','Turn '+(pos+1)+' / '+rows.length)}
+ status()
+}
+$('prev').onclick=()=>{pause();show(pos-1)};$('next').onclick=()=>{pause();show(pos+1)};$('range').oninput=e=>{pause();show(+e.target.value-1)};
+$('pick').onchange=e=>{pause();brief(+e.target.value)};$('live').onclick=()=>{following=true;$('live').classList.add('on');show(rows.length-1)};
+async function poll(){try{let data=saved||await (await fetch('./events/'+cursor)).json();online=true;for(let e of data){if(e.program)rows.push(e);else s=e;cursor++}if(data.length&&s)render()}catch(e){online=false}status();if(!saved)setTimeout(poll,1500)}
+if(saved)put('live','Latest');setInterval(status,1000);poll()
+</script></html>
