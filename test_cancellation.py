@@ -23,6 +23,8 @@ sys.argv=['genesis2','--json','qualify','unused']
 
 if phase=='ignore':
     signal.signal(sig,signal.SIG_IGN)
+elif phase=='alternate':
+    signal.signal(sig,signal.default_int_handler)
 elif phase=='custom':
     def custom(signum,frame): pass
     signal.signal(sig,custom)
@@ -32,13 +34,17 @@ def note(text):
     with (work/'notes').open('a') as f:print(text,file=f)
 
 def job():
-    if phase in ('ignore','custom'):
+    if phase in ('ignore','custom','alternate'):
         assert signal.getsignal(sig) is before
         return
     test=Lifecycle()
     test.setUp()
+    test.stuck=(phase=="failure")
     run=test.d.run.side_effect
     def observe(*args,**kw):
+        if args[0]=='rm' and phase in ('failure','repeat'):
+            signal.raise_signal(signal.SIGTERM)
+            note('continued rm')
         if args[0]==phase:
             signal.raise_signal(sig)
             note('continued '+phase)
@@ -49,7 +55,7 @@ def job():
             out.put(dict(test=True))
             with test.launch():
                 note('authorized')
-                if phase=='active':
+                if phase in ('active','repeat'):
                     signal.raise_signal(sig)
                 note('after action')
             out.commit()
@@ -75,7 +81,7 @@ class Cancellation(unittest.TestCase):
                 timeout=10,
             )
             work = Path(folder)
-            if phase in ("ignore", "custom"):
+            if phase in ("ignore", "custom", "alternate"):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(
                     (work / "notes").read_text().splitlines(), ["restored"]
@@ -85,8 +91,17 @@ class Cancellation(unittest.TestCase):
             self.assertEqual(result.stderr, b"")
             report = json.loads(result.stdout)
             self.assertIs(report["ok"], False)
-            self.assertIn(name, report["error"])
             notes = (work / "notes").read_text().splitlines()
+            if phase == "failure":
+                self.assertIn("cleanup unconfirmed for session", report["error"])
+                self.assertEqual(notes[-3:], ["continued rm", "done", "restored"])
+                return
+            if phase == "repeat":
+                self.assertIn("SIGTERM", report["error"])
+                self.assertNotIn("continued rm", notes)
+                self.assertEqual(notes[-2:], ["running", "restored"])
+                return
+            self.assertIn(name, report["error"])
             self.assertEqual(notes[-2:], ["absent", "restored"])
             if phase == "active":
                 self.assertNotIn("after action", notes)
@@ -105,3 +120,14 @@ class Cancellation(unittest.TestCase):
             for phase in ("active", "create", "rm", "ignore", "custom"):
                 with self.subTest(name=name, phase=phase):
                     self.probe(name, phase)
+
+    def test_other_handler(self):
+        for name in ("SIGTERM", "SIGHUP"):
+            with self.subTest(name=name):
+                self.probe(name, "alternate")
+
+    def test_repeat_after_unwinding(self):
+        self.probe("SIGINT", "repeat")
+
+    def test_failed_removal_has_priority(self):
+        self.probe("SIGTERM", "failure")

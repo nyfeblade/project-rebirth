@@ -9,9 +9,12 @@ class _Stop:
     def __init__(self):
         self.depth = 0
         self.pending = None
+        self.received = False
 
     def __call__(self, number, frame):
-        if self.depth and self.pending is None:
+        first = not self.received
+        self.received = True
+        if self.depth and first:
             self.pending = number
             return
         raise KeyboardInterrupt(signal.Signals(number).name)
@@ -28,7 +31,9 @@ def managed_stops():
         scope.callback(_active.reset, _active.set(stop))
         for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
             before = signal.getsignal(sig)
-            if before in (signal.SIG_DFL, signal.default_int_handler):
+            if before is signal.SIG_DFL or (
+                sig == signal.SIGINT and before is signal.default_int_handler
+            ):
                 scope.callback(signal.signal, sig, before)
                 signal.signal(sig, stop)
         yield
