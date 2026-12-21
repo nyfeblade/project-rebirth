@@ -14,10 +14,12 @@ MODES = ("next-round", "direct", "delayed")
 
 def post(s, who, text, *, build=None, reply_to=None, at=None, rnd=None):
     messages = s["messages"]
+    partners = s.get("participants", PARTNER)
+    require(who in partners and len(partners) == 2, "Unexpected participant")
     entry = {
         "id": len(messages) + 1,
         "who": who,
-        "to": PARTNER[who],
+        "to": next(k for k in partners if k != who),
         "round": s["round"] if rnd is None else rnd,
         "at": time.time() if at is None else at,
         "message": text,

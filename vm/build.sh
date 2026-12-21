@@ -5,8 +5,10 @@ docker=$2
 mkdir -p "$out"
 flag=""
 if [ "${3:-}" = "--tideglass" ]; then flag="-DTIDEGLASS"; fi
+if [ "${REBIRTH_BACKEND:-apple}" = apple ]; then
 swiftc vm/Launch.swift -o "$out/guest"
 codesign -s - --force --entitlements vm/entitlements.plist "$out/guest"
+fi
 "$docker" run --rm --network none genesis-c-base:local cat /boot/vmlinuz-virt | python3 -c 'import sys,struct,zlib
 b=sys.stdin.buffer.read()
 assert b[4:8]==b"zimg" and b[24:28]==b"gzip"

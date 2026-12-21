@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Rebirth agent exchange v1",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocol","id","experiment","participant","kind","timeout_seconds","prompt"],
+      "properties": {
+        "protocol": {"const": "rebirth/1"},
+        "id": {"type":"string","pattern":"^[0-9a-f]{32}$"},
+        "experiment": {"enum":["loom","quarry","raw-c","team","tideglass"]},
+        "participant": {"type":"string","pattern":"^[A-Za-z][A-Za-z0-9_-]{0,23}$"},
+        "kind": {"enum":["loom","c17","message"]},
+        "timeout_seconds": {"type":"integer","minimum":1},
+        "prompt": {"type":"string","minLength":1}
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocol","id","text","input_tokens","output_tokens"],
+      "properties": {
+        "protocol": {"const":"rebirth/1"},
+        "id": {"type":"string","pattern":"^[0-9a-f]{32}$"},
+        "text": {"type":"string","minLength":1,"pattern":"\\S"},
+        "input_tokens": {"type":"integer","minimum":0,"maximum":1000000000},
+        "output_tokens": {"type":"integer","minimum":0,"maximum":1000000000}
+      }
+    }
+  ]
+}

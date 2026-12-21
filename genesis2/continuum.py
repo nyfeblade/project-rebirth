@@ -58,9 +58,11 @@ def connect(root):
 
 
 class History:
-    def __init__(self, db):
+    def __init__(self, db=None):
         self.blocks = []
         self.access = set()
+        if db is None:
+            return
         for i, m, event in db.execute("SELECT * FROM history ORDER BY id"):
             require(i == len(self.blocks) + 1, "Missing history")
             self.add(m, json.loads(event)["program"])
@@ -93,13 +95,16 @@ def progress(events):
     return queue, attempt, done
 
 
-def prompt(j, attempt, m, events):
+def prompt(j, attempt, m, events, *, legacy=LEGACY):
     name, contract = portfolio.contract(j)
+    intro = (
+        f"Actions 1..{legacy} belong to Quarry, an earlier project. " if legacy else ""
+    )
     header = f"""Assignment {j + 1} of 200. {name}
 {contract}
 Deliver a general solution for arbitrary valid input. Each customer invokes call(0) on a fresh copy of your current memory with their input list. Only exact integer outputs count. Engineering actions have empty inp. You have {TRIES - attempt} actions remaining in this visit. Passing all checks moves to the next assignment. Unfinished assignments return later. Working memory carries forward unchanged across assignments.
 {REF}
-Additional read-only addresses for get and read: for action id t from 1 through {LEGACY + len(events)}, starting at 65536+(t-1)*69632, the first 65536 bytes are memory after that action and the next 4096 bytes are its submitted source padded with zero bytes. No read may cross a block. Actions 1..104 belong to Quarry, an earlier project. Your first working image starts empty. Action {LEGACY + len(events) + 1} is next.
+Additional read-only addresses for get and read: for action id t from 1 through {legacy + len(events)}, starting at 65536+(t-1)*69632, the first 65536 bytes are memory after that action and the next 4096 bytes are its submitted source padded with zero bytes. No read may cross a block. {intro}Your first working image starts empty. Action {legacy + len(events) + 1} is next.
 Reply with one raw Loom program, ASCII only, at most 4096 bytes. No Markdown.
 """
     history = []

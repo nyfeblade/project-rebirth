@@ -37,8 +37,8 @@ function clock(){
  if(!state)return;
  let s=state,end=s.done||saved?s.updated:Date.now()/1000;
  put('phase',!online?'Feed disconnected · retrying':(saved?'Replay · ':'')+(s.done?s.reason:saved?'Through turn '+s.total:s.phase+' · Turn '+s.turn));
- put('clock',new Date(1000*Math.max(0,end-s.start)).toISOString().slice(11,19)+' elapsed · Target '+new Date(s.until*1000).toLocaleTimeString());
- put('cost','CLI estimate $'+s.used.toFixed(2)+' / $'+s.limit);
+ put('clock',new Date(1000*Math.max(0,end-s.start)).toISOString().slice(11,19)+' elapsed'+(s.portable?'':' · Target '+new Date(s.until*1000).toLocaleTimeString()));
+ put('cost',s.portable?s.total+' / '+s.limit+' actions':'CLI estimate $'+s.used.toFixed(2)+' / $'+s.limit);
  put('best','Best checkpoint · '+(s.best?'Turn '+s.best:'pending'));
  if(s.validation)put('foot','Best checkpoint on three unseen databases · '+s.validation.join('/17, ')+'/17 suites passed.');
 }

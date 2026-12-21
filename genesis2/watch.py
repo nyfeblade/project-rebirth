@@ -12,6 +12,7 @@ from .transport import encode
 class Watch:
     def __init__(self, *, port=0):
         self.rows = []
+        self.route = None
         self.delivered = Event()
         self.final = None
         self.viewed = False
@@ -54,6 +55,12 @@ class Watch:
                         b"[" + b",".join(watch.rows[first:end]) + b"]",
                         "application/json",
                     )
+                elif watch.route and self.path.startswith(watch.prefix):
+                    data = watch.route(self.path[len(watch.prefix) :])
+                    if data is None:
+                        self.send_error(404)
+                        return
+                    kind = "text/html"
                 else:
                     self.send_error(404)
                     return

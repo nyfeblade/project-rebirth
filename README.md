@@ -1,5 +1,20 @@
 # Project Rebirth
 
+## Run it with your own agents
+
+The [portable guide](docs/bring-your-agent.md) covers installation, custom agents, two-person experiments and saved evidence. The [Rebirth v1 protocol](protocols/rebirth-1.md) separates the agent process from the world. Run the following commands from the source directory on a POSIX machine with Python 3.11 or later. The example uses scripted participants and requires no account or network.
+
+```sh
+python3 -m rebirth init agents
+python3 -m rebirth run loom runs/first --agents agents/solo.json --steps 1
+python3 -m rebirth audit runs/first
+python3 -m rebirth workspace runs
+```
+
+For native execution, build and test all five workloads with `python3 -m qa.rebirth_smoke --build`. This step requires Docker with Linux ARM64 support, Bash and network access for image construction. It uses temporary fixtures. Run `python3 -m qa.rebirth_smoke` to repeat against the existing images. For your own model use agents/local.json, a signed-in provider entry or a trusted adapter that implements the protocol. The original studies and signed-in experiments are described below.
+
+## Research question
+
 **What would computers look like if machines were their primary users?** Project Rebirth lets agents design how they work and tests which choices improve results. Read the [research charter and next experiment](docs/research-charter.md).
 
 [Live workspace and Tideglass](docs/tideglass.md) · [Reset study](docs/rebirth-study.md) · [Successor study](docs/successor-study.md) · [Physical design proposal](docs/physical-design.md)
@@ -8,7 +23,7 @@
 
 The original Genesis directory names and `genesis2` module paths remain in place so saved experiments, commands and archives keep working.
 
-**[Watch Opus 5.5 and reproduce the experiments](docs/v2/live.md)** · [Price history replay](../OpusHistory.html) · [Three conditions](../OpusRun.html)
+**[Watch Opus 5.5 and reproduce the experiments](docs/v2/live.md)**
 
 The new lab uses [Loom](docs/v2/loom.md), a 65,536-byte programmable environment. The original integer experiment and its offline reports follow below.
 

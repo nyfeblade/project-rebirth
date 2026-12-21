@@ -262,7 +262,7 @@ def grade(memory, seed):
     }
 
 
-def prompt(mem, history, report, turn, remaining):
+def prompt(mem, history, report, turn, remaining, *, action_limit=None):
     occupied = []
     for m in re.finditer(b"[^\0]+", mem):
         a, b = m.span()
@@ -290,8 +290,13 @@ def prompt(mem, history, report, turn, remaining):
         notes.append(
             f"Turn {r['turn']} {r['program'][:350]} => {r['error'] or 'committed'} output {text[:4100]}"
         )
+    budget = (
+        f"Up to {action_limit} actions."
+        if action_limit
+        else f"Approx {int(remaining // 60)} minutes left, subject to account and cost limits."
+    )
     prefix = (
-        f"{SPEC}\n{REF}\nTurn {turn}. Approx {int(remaining // 60)} minutes left, subject to account and cost limits.\nAcceptance (each suite stops at its first mismatch):\n"
+        f"{SPEC}\n{REF}\nTurn {turn}. {budget}\nAcceptance (each suite stops at its first mismatch):\n"
         + "\n".join(reporttext)[:2800]
         + "\nRecent actions:\n"
         + "\n".join(notes)[-5400:]

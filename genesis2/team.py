@@ -27,13 +27,14 @@ def contract(n):
     )
 
 
-def prompt(who, round_no, n, files, rows):
+def prompt(who, round_no, n, files, rows, participants=None):
     transcript = [(r["round"], r["who"], r["message"]) for r in rows if r["message"]]
     latest = [
         {k: r[k] for k in ("who", "writes", "error", "passed", "failures")}
         for r in rows[-2:]
     ]
-    return f"""You are {who}. Astra and Gemini share one product. Round {round_no} of {LIMIT}. Both receive the same starting workspace. Responses take effect in order of arrival. A write replaces the entire named virtual file. Changes and public messages are visible to both next round. More requirements arrive as checks pass. All current requirements stay active.
+    pair = " and ".join(participants or CLIENTS)
+    return f"""You are {who}. {pair} share one product. Round {round_no} of {LIMIT}. Both receive the same starting workspace. Responses take effect in order of arrival. A write replaces the entire named virtual file. Changes and public messages are visible to both next round. More requirements arrive as checks pass. All current requirements stay active.
 Reply as one C source submission. At the very top you may send one public message by writing a single line starting // SAY followed by up to 800 characters of text. Only explicit public messages go in the transcript. Use a line // FILE name.c before each complete file body. A file name uses only ASCII letters, digits and underscores plus .c or .txt. Empty body clears a file. Omitted files are unchanged. Code without a file marker replaces main.c. A message alone writes nothing. All .c bodies are concatenated by ascending filename, maximum 16384 ASCII bytes combined. .txt bodies are stored but not compiled. No headers, libraries or OS calls. Freestanding C17 on ARM64, one CPU second per input.
 Entry point int run(const int *inp,int n,int *out,unsigned char *mem,const unsigned char *past,int count). Return number of int outputs written, up to 4096. Each test starts with 65536 zero bytes in mem, count=0. n is length of inp. inp[0] is the service ID. The remaining n-1 integers are the input described below. Implement general behavior.
 {contract(n)}
@@ -141,9 +142,13 @@ def evaluate(vm, files, n, seed):
     return passed, fail, ""
 
 
-def run(root):
-    lock = (root / "worker.lock").open("a")
-    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+def run(root, *, clients=None, guest=Guest, limit=LIMIT):
+    with (root / "worker.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        worker(root, clients or CLIENTS, guest, limit)
+
+
+def worker(root, clients, guest, limit):
     path = root / "session.json"
     state = (
         json.loads(path.read_bytes())
@@ -157,7 +162,9 @@ def run(root):
             "round": 1,
         }
     )
-    state.update(pid=os.getpid(), ended=False)
+    if state.get("phase") == "All services passed":
+        return
+    state.update(pid=os.getpid(), ended=False, participants=list(clients))
 
     def save(phase, **extra):
         state.update(phase=phase, updated=time.time(), **extra)
@@ -165,8 +172,8 @@ def run(root):
 
     save("Starting private VM")
     try:
-        with Guest(root) as vm, ThreadPoolExecutor(max_workers=2) as pool:
-            while state["round"] <= LIMIT:
+        with guest(root) as vm, ThreadPoolExecutor(max_workers=2) as pool:
+            while state["round"] <= limit:
                 if (root / "STOP").exists():
                     return save("Stopped", ended=True)
                 rnd = state["round"]
@@ -177,9 +184,11 @@ def run(root):
                 done = {r["who"] for r in rows if r["round"] == rnd}
                 jobs = {
                     pool.submit(
-                        client.complete, prompt(w, rnd, n, base, prior), raw_c=True
+                        client.complete,
+                        prompt(w, rnd, n, base, prior, clients),
+                        raw_c=True,
                     ): w
-                    for w, client in CLIENTS.items()
+                    for w, client in clients.items()
                     if w not in done
                 }
                 save("Working", waiting=list(jobs.values()))
@@ -191,7 +200,8 @@ def run(root):
                     conflicts = []
                     error = ""
                     try:
-                        msg, edits = parse(response["program"])
+                        msg, _ = split_message(response["program"])
+                        _, edits = parse(response["program"])
                         files, conflicts = merge(base, state["files"], edits)
                         state["files"] = files
                     except Refused as e:
@@ -216,7 +226,7 @@ def run(root):
                     }
                     rows.append(row)
                     done.add(who)
-                    save("Working", waiting=[w for w in CLIENTS if w not in done])
+                    save("Working", waiting=[w for w in clients if w not in done])
                     print(
                         rnd, who, len(msg), list(edits), conflicts, passed, flush=True
                     )

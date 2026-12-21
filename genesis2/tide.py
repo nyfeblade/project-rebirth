@@ -93,7 +93,13 @@ def prompt(who, s):
         {k: r[k] for k in ("who", "writes", "error", "failures", "passed")}
         for r in s["rows"][-2:]
     ]
-    return f"""You are {who}. Astra and Gemini are jointly building TIDEGLASS, one interactive world visitors can touch in real time. You both own the entire product, from simulation to the actual pixels. You have the shared workspace from your prior pilot. The pilot's services are retired; the following interface replaces them. Everything you create here carries forward. Continue evolving the same program. Your audience sees the latest working build. Additional requirements arrive as the world evolves. All earlier Tideglass behavior must keep working.
+    pair = " and ".join(s.get("participants", team.CLIENTS))
+    origin = (
+        "You have the shared workspace from your prior pilot. The pilot's services are retired; the following interface replaces them."
+        if s.get("pilot", True)
+        else ""
+    )
+    return f"""You are {who}. {pair} are jointly building TIDEGLASS, one interactive world visitors can touch in real time. You both own the entire product, from simulation to the actual pixels. {origin} Everything you create here carries forward. Continue evolving the same program. Your audience sees the latest working build. Additional requirements arrive as the world evolves. All earlier Tideglass behavior must keep working.
 Round {s["round"]}. Both receive the same starting files. Responses take effect in arrival order. A write replaces an entire virtual file. {delivery}New messages cannot interrupt a running submission. Subsequent submissions receive the recent public conversation and the next round starts from the resulting shared files.
 Reply as one C submission. Optionally place a single // SAY message up to 800 characters on the first line for your partner. A line // FILE name.c starts each complete file body. ASCII names with letters, digits and underscore plus .c or .txt only. Empty body clears a file. Omitted files unchanged. A message alone is valid. Without a marker, code replaces main.c. Max response source 24576 ASCII bytes. All .c files are concatenated in ascending filename order into one translation unit, up to 49152 bytes combined. Total workspace 58000 bytes. Freestanding C17 GCC -O1 AArch64, no headers, libraries or OS calls. Linked image limit 65536 bytes.
 The only entry point is int run(const int *inp,int n,int *out,unsigned char *mem,const unsigned char *past,int count). n=6. inp is [tick,seed,brush,x,y,radius]. Each call advances one frame at about 15 fps. Seed 0..65535 constant per scene; tick starts at 0. mem is 65536 bytes initially zero and persists across ticks. All other globals reset each call. past unused, count=0. Brush -1 means no input; 0 erases. Other brushes paint the specified material ID in a filled circle centered at (x,y), radius 0..7, clipped at edges. Radius 0 paints one pixel. Paint is visible in this frame. Coordinates start top left, y increases downward. Return 4000. Each out[y*80+x] is (material_id<<24)|0xRRGGBB for one pixel of the 80x50 canvas. No other rendering. All visuals and physics are yours. Each visible material needs its correct ID, even if shaded. One CPU second max per frame.
@@ -188,11 +194,11 @@ def test(vm, k):
         expect(moved, "Light did not move")
 
 
-def evaluate(root, files, stage):
+def evaluate(root, files, stage, world=World):
     code = team.source(files)
     if not code:
         return [], {}, "No C source"
-    with World(root) as vm:
+    with world(root) as vm:
         err, _ = vm.build(code)
         if err:
             return [], {}, err[:1100]
@@ -207,13 +213,13 @@ def evaluate(root, files, stage):
         return passed, fail, ""
 
 
-def run(root):
+def run(root, *, clients=None, world=World):
     with (root / "worker.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        worker(root)
+        worker(root, clients or team.CLIENTS, world)
 
 
-def worker(root):
+def worker(root, clients, world):
     path = root / "session.json"
     if path.exists():
         s = json.loads(path.read_bytes())
@@ -232,6 +238,8 @@ def worker(root):
             "first": 1,
             "release": 0,
         }
+    if s.get("ended") and s.get("phase") == "All milestones passed":
+        return
     mail.restore(s)
     s.update(pid=os.getpid(), ended=False, waiting=[], coding={})
     s.setdefault("requests", [])
@@ -262,8 +270,14 @@ def worker(root):
                     target.update(status="sending", sent=now)
                 else:
                     s["coding"][who] = now
+                client = clients[who]
+                method = (
+                    getattr(client, "message", client.complete)
+                    if target
+                    else client.complete
+                )
                 job = pool.submit(
-                    team.CLIENTS[who].complete,
+                    method,
                     task,
                     raw_c=True,
                     timeout=mail.CHAT_TIMEOUT if target else 750,
@@ -304,7 +318,7 @@ def worker(root):
                         if (root / "STOP").exists():
                             return save("Stopped", ended=True)
                         start_builds = False
-                        for who in team.CLIENTS:
+                        for who in clients:
                             if who not in done:
                                 submit(who, prompt(who, view))
                         if not jobs:
@@ -366,7 +380,7 @@ def worker(root):
                     save("Testing " + who, waiting=list(s["coding"]))
                     for attempt in range(3):
                         try:
-                            passed, fail, build = evaluate(root, files, stage)
+                            passed, fail, build = evaluate(root, files, stage, world)
                             break
                         except (TimeoutError, EOFError, BrokenPipeError):
                             if attempt == 2:
@@ -407,6 +421,8 @@ def worker(root):
                         flush=True,
                     )
                 if issue:
+                    if s.get("portable"):
+                        raise issue
                     delays += 1
                     if not isinstance(issue, astra.Throttle) and delays > 3:
                         raise issue
@@ -420,7 +436,7 @@ def worker(root):
                         if isinstance(issue, astra.Throttle)
                         else "Client retry",
                         retry=until,
-                        waiting=[w for w in team.CLIENTS if w not in done],
+                        waiting=[w for w in clients if w not in done],
                     )
                     while time.time() < until and not (root / "STOP").exists():
                         time.sleep(2)

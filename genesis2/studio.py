@@ -105,12 +105,12 @@ def icon(d):
     return f'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="{d}"/></svg>'
 
 
-def shell(route, html):
+def shell(route, html, nav=NAV):
     title = "Reports" if route.endswith(".html") else "Methods"
     mark = icon("M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5")
     find = icon("M17 10a7 7 0 11-14 0 7 7 0 1114 0M15 15l6 6")
     links = ""
-    for group, items in NAV:
+    for group, items in nav:
         links += f'<div class="rb-group">{group}</div>'
         for key, name, d in items:
             selected = ""

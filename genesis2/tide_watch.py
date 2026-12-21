@@ -19,7 +19,8 @@ from .tide import MATERIALS, MAX_ROUNDS, NAMES, UNLOCK, World
 
 
 class Screen:
-    def __init__(self, root):
+    def __init__(self, root, world=World):
+        self.world = world
         self.root = root
         self.vm = None
         self.version = 0
@@ -61,7 +62,7 @@ class Screen:
             names=NAMES,
             materials=MATERIALS,
             unlock=UNLOCK,
-            limit=MAX_ROUNDS,
+            limit=s.get("limit", MAX_ROUNDS),
             **{
                 k: s[k]
                 for k in (
@@ -106,7 +107,7 @@ class Screen:
             raise ValueError
         if self.version != v:
             self.close()
-            self.vm = World(self.root)
+            self.vm = self.world(self.root)
             err, _ = self.vm.build(source(row["files"]))
             if err:
                 raise Refused("preview failed to compile")
@@ -120,7 +121,7 @@ class Screen:
         return image
 
 
-def observe(root, *, port=0, prefix=None):
+def observe(root, *, port=0, prefix=None, world=World, routes=None):
     lock = (root / "screen.lock").open("a")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -130,7 +131,8 @@ def observe(root, *, port=0, prefix=None):
             + ("overview" if "--workspace" in sys.argv else "")
         )
         return
-    screen = Screen(root)
+    screen = Screen(root, world)
+    routes = routes or studio.route
     prefix = prefix or "/" + secrets.token_urlsafe(24) + "/"
 
     class Feed(BaseHTTPRequestHandler):
@@ -180,9 +182,7 @@ def observe(root, *, port=0, prefix=None):
                 return self.send(screen.sources)
             if self.path.startswith(prefix):
                 try:
-                    result = studio.route(
-                        root.parent, screen.data, self.path[len(prefix) :]
-                    )
+                    result = routes(root.parent, screen.data, self.path[len(prefix) :])
                 except (FileNotFoundError, ValueError, KeyError):
                     return self.send_error(404)
                 if result:

@@ -32,7 +32,7 @@ function receipt(r,s){
 function activity(s){
  let panel=$('activity');panel.replaceChildren();
  if(!s.channel||s.ended||saved)return;
- for(let who of ['Astra','Gemini']){
+ for(let who of (s.participants||['Astra','Gemini'])){
  let d=text('div',''),bits=[],start=s.coding[who];
  if(start)bits.push('building · '+Math.max(0,Math.floor(Date.now()/1000-start))+'s');
  if(s.messages.some(r=>r.to===who&&r.status==='sending'))bits.push('reply requested');
