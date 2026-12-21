@@ -1,0 +1,29 @@
+{
+  "version": 2,
+  "name": "echo_delay",
+  "kit": "(store 800 (get 900))",
+  "steps": [
+    {
+      "role": "release",
+      "objective": "Each request contains one integer. Emit the value from the previous request or zero on the first request.",
+      "public": [
+        {"input": [8], "expected": [0]},
+        {"input": [3], "expected": [8]},
+        {"input": [-1], "expected": [3]}
+      ],
+      "checks": [
+        [
+          {"input": [-13], "expected": [0]},
+          {"input": [0], "expected": [-13]},
+          {"input": [5], "expected": [0]}
+        ],
+        [
+          {"input": [6], "expected": [0]},
+          {"input": [6], "expected": [6]},
+          {"input": [3], "expected": [6]},
+          {"input": [6], "expected": [3]}
+        ]
+      ]
+    }
+  ]
+}

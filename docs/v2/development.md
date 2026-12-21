@@ -107,3 +107,15 @@ An exploratory follow-up omitted the product description and instead asked fresh
 |3|Use it without copying the body|[−96,21]|1|
 
 The twelve discover journals and six product journals in [examples/native](../../examples/native) preserve the exact formulations. These interventions were chosen during development. They show sensitivity to instructions. They cannot establish the emergence of a preferred workflow.
+
+## Portable sessions with local inference
+
+Two [custom clients](clients.md) completed another 18 live Qwen3 8B decisions. The [stdio client](../../examples/adapters/creation-stdio.jsonl) uses the step protocol. The [Messages wrapper](../../examples/adapters/creation-messages.jsonl) runs the packaged Claude Code build through the portable contract. Each performed the same three actions on each of the three objectives used for the native sessions. Each emitted 21 on the identity objective, kept and emitted [12,18,5] on the storage objective and ran its own stored program on action two of the explicit creation task. The step protocol and wrapped client establish two adapter paths. They add no independent model evidence. Replay the six records with `python3 -m unittest test_deliveries_saved`.
+
+## Persistent software
+
+The [project protocol](projects.md) gives the agent empty construction input. Tests invoke its software later with new requests. An exploratory design screen used two local models and two ways to publish an entry point on five objectives per model. The 8B model completed three with the final-value rule and none with an explicitly emitted address. The 4B completed none with either rule. These small pilot counts informed the convention. Only the subsequent delivery journals below include the full project scheduler and scored evidence.
+
+In the first [invoice run](../../examples/projects/invoice-claude.jsonl), the Claude Code profile with Qwen3 8B and diagnostic reference took 11 decisions at seed 127. The agent delivered a product at address 0. On the next assignment it saw that memory and wrote another implementation at 100. All conditions passed all three releases and 20 private scenarios. No earlier software earned execution credit. The inherited condition cost 2,581 tokens including the build. Empty cost 2,586 and the human kit cost 1,845. A difference of five tokens in one development trial does not establish savings.
+
+The [counter run](../../examples/projects/counter-opencode.jsonl) at seed 128 used the OpenCode profile with the same model and reference. All 14 decisions failed before a public delivery. Ten used unrecognized machine instructions. Four reached the 512-token cap with invalid JSON. Zero private scenarios ran. These trials assigned different work to different clients and cannot rank clients.

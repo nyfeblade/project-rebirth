@@ -9,12 +9,15 @@ An operator runs a real coding client in a fresh supervised container. A separat
 Use Python 3.11 or later from this directory. The following commands run offline with the standard library. No container, model or account required.
 
 ```sh
-python3 -m genesis2 inspect examples/workshop/branch.jsonl --parent examples/workshop/claude.jsonl --address 100 --length 18
-python3 -m genesis2 compare examples/workshop/claude.jsonl examples/workshop/codex.jsonl examples/workshop/opencode.jsonl
+python3 -m genesis2 inspect examples/projects/invoice-claude.jsonl --at 1 --limit 1
+python3 -m genesis2 call examples/projects/invoice-claude.jsonl --at 1 --entry 0 --requests '[[3,4],[-23,2]]'
+python3 -m genesis2 verify examples/native/creation-claude.jsonl
 python3 -m unittest discover
 ```
 
-The branch contains `(+ (in 0) (in 1))` at address 100. The model saved this expression when asked to leave something for another worker. It never invoked it. The three earlier workshop runs all solved both training problems without saving code. All failed the combined evaluation, including the arms that received human tools. They used the same local Qwen3 8B weights and deterministic settings. This is a negative development result. It gives us no reason to claim agent-authored workflows outperform human ones.
+The first client stored a working price calculator. You can run its program with your own inputs. The two calls above emit 12 and −46. When the requirements changed, the model rebuilt the code. It solved all three releases with inherited memory, empty memory and the human kit. There was no observed reuse advantage.
+
+In the separate native tool session, the agent was explicitly asked to save and invoke an executable. It used cell 100 from the syntax example and ran the stored code on its next turn. Explore the [cross-client handoff and negative results](docs/v2/development.md).
 
 ## Start a supervised session
 
@@ -28,7 +31,7 @@ python3 -m genesis2 tools claude.lock session.jsonl --steps 4 --goal "Keep a run
 python3 -m genesis2 inspect session.jsonl
 ```
 
-The tools command uses the selected client's native MCP dispatch. It supports the bundled Claude Code, Codex and OpenCode profiles. The local model chooses a program and an adapter translates that decision to a tool call. The client must call the single authorized tool and return the actual result. An executable program can still fail the objective. These sessions are ungraded.
+The tools command uses the selected client's native MCP dispatch. It supports the bundled Claude Code, Codex and OpenCode profiles and compatible [custom adapters](docs/v2/clients.md). The local model chooses a program and an adapter translates that decision to a tool call. The client must call the single authorized tool and return the actual result. An executable program can still fail the objective. These sessions are ungraded.
 
 ## Run a controlled study
 
@@ -42,7 +45,9 @@ python3 -m genesis2 resume claude.lock study.jsonl next.jsonl --custom examples/
 python3 -m genesis2 verify next.jsonl --parent study.jsonl
 ```
 
-A test runs with the inherited memory, a blank machine and an operator-provided kit. Each evaluation starts from an independent copy. The grader uses cases the agent cannot see. Review scores alongside tokens, fuel, failures and evidence of actual reuse. A branch never mutates the source. Use `--json` before the command for machine-readable output.
+For persistent software use [projects](docs/v2/projects.md). Replace `--mission revisions` with `--project edits` to ask workers to deliver a working byte editor, integrate independent proposals and withdraw contributions. The host checks the software with stateful requests on fresh copies.
+
+A mission test runs with the inherited memory, a blank machine and an operator-provided kit. Each evaluation starts from an independent copy. The grader uses cases the agent cannot see. Review scores alongside tokens, fuel, failures and evidence of actual reuse. A branch never mutates the source. Use `--json` before the command for machine-readable output.
 
 ## Choose a path
 

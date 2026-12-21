@@ -13,7 +13,7 @@ from .reports import compare, summarize
 def selection(sub):
     sub.add_argument("--world", type=int, default=1, help="world number starting at 1")
     sub.add_argument(
-        "--at", type=int, help="select memory after a committed transaction by serial"
+        "--at", type=int, help="select memory after a retained transaction by serial"
     )
 
 
