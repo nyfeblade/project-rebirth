@@ -175,3 +175,28 @@ python3 -m genesis2 inspect examples/workflows/rotation-claude.jsonl --limit 39
 ```
 
 Earlier development panels used six private cases per job. A mutated program with the wrong result when the first input was zero still passed. We added a seventh private case to every job and repeated the studies with the revised generator. The table links to the complete new runs. The same prompts and public inputs make this a regression test of measurement. It is not fresh evidence of generalization.
+
+## Did changing the assignment help?
+
+A fresh Codex client with local Qwen3 8B got a product task or a reversal task, with one preparation and two subsequent jobs per condition. Each assignment either left preparation open, described a handoff to a future operator or explicitly prescribed store and call. Each variant ran with production limits of 12 and 4096 bytes. Each submission got one attempt. Public requests and five private checks per job stayed paired across arms. Run settings were diagnostic reference, seed 405, one world, one worker, one generation. The [12 journals](../../examples/framing) contain all 84 decisions, 46,701 model tokens and the exact prompts' source tasks. These were custom workflow requests using the same public version 3 schema.
+
+With 4096 bytes, inheritance and empty each solved 8 of 12 jobs. Equipped solved 10. At 12 bytes, every production proposal exceeded the limit. Across the panel, no passing job earned private reuse credit. The detailed outcomes show why availability is a separate question.
+
+* In [price preparation](../../examples/framing/price_prescribed_4096.jsonl), stored code used constants 14 and 8 from the example. When asked for a new product it always yielded 112. One equipped submission emitted the correct product twice, directly and through a stored call. It failed the output contract.
+* In [reverse preparation](../../examples/framing/reverse_prescribed_12.jsonl), the requested executable at address 100 worked on new inputs. Preparation also ran it despite instructions asking only for installation. Later proposals ignored the saved program. Replaying a single call passes both jobs under the cap.
+* The distinct [setup](../../examples/framing/reverse_setup_4096.jsonl) and [handoff](../../examples/framing/reverse_handoff_4096.jsonl) variants did not establish a general preference for building tools.
+
+```sh
+python3 -m genesis2 call examples/framing/price_prescribed_4096.jsonl --at 1 --entry 100 --requests '[[-9,2],[3,4]]'
+python3 -m genesis2 call examples/framing/reverse_prescribed_12.jsonl --at 1 --entry 100 --requests '[[-9,2],[3,4]]'
+python3 -m genesis2 opportunities examples/framing/reverse_prescribed_12.jsonl
+```
+
+## When does an agent consider its work done?
+
+The [12 live sessions](../../examples/decisions) use the same two queues, diagnostic reference, local Qwen3 8B, seed 781 and a ten-action shared ceiling on each of six paths. They exercised Claude Code, Codex, OpenCode, Pi, a separate Messages wrapper and the stdio reference client. The portable clients verify the exchange contract. Across all six paths, action text and VM receipts matched within each assignment set. This is a check on integration under a common broker policy. The six repetitions do not constitute six independent models.
+
+* [Independent work](../../examples/decisions/independent-claude.jsonl) took three calls. All goals were declared complete and no memory was written. The first customer got −27. The second got [48,1] instead of [48,46]. The program added −2 to the input count instead of the product.
+* [Directed installation](../../examples/decisions/installation-codex.jsonl) spent nine actions installing the same 61-cell program. The ninth write owned the code called on action ten. The submitted program emitted an extra zero, returning [−27,0]. The final assignment never started. Nine installations touched 549 cells counted across transactions, including unchanged rewrites.
+
+These ungraded sessions used 78 model calls and 49,182 tokens. The endpoint accepted real declarations in both cases. A declaration makes no claim about fitness. Use the [operator guide](tools.md) to reproduce the sessions and [the check suite](../../test_decision_evidence.py) to verify the reported action and score details offline.
