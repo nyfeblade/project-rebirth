@@ -1,0 +1,163 @@
+"""World scheduling and public observations. No host paths or grader calls in prompts."""
+
+import json
+
+from .broker import validate_task
+from .isolation import require
+from .world import World, equipped, submit
+
+
+LIMITS = dict(worlds=100, generations=20, workers=4, tries=4, budget=14000, seed=2**30)
+ARMS = ("inherit", "empty", "equipped")
+PROMPT_VERSION = 1
+REFERENCE = """You have a small integer computer. Return one JSON object with one string field program. Write one executable S-expression. Do not include prose or placeholders. All instructions use prefix notation with parentheses.
+For a different objective, emitting the fourth input plus nine, a valid reply is {"program":"(out (+ (in 3) 9))"}.
+(out n) appends one integer to the output. Returning a number alone does not emit anything. (in i) reads input at zero-based index i. (size) is input length.
+Signed 32-bit integers. For example (+ 4 6) returns 10. Binary operations + - * / % = < >. Comparisons yield 1 or 0. (if condition yes no) selects one branch. (do expr expr ...) runs in order. (while condition body) repeats while nonzero. x0 through x255 are integer registers reset each turn. (set x0 3) assigns 3 to x0.
+There are 4096 persistent integer cells numbered 0 through 4095. (put 70 x0) writes x0 to cell 70; (get 70) reads cell 70. (store 100 expr) saves the given expression as zero-terminated ASCII at address 100 without executing it. (call 100) runs the code there and returns its value, sharing registers, input, output and memory. Choose your own conventions.
+Use printable ASCII on one line, at most 4096 characters and 20000 fuel. No other operations."""
+
+
+def open_goal(text, inputs):
+    require(
+        type(text) is str
+        and text.strip()
+        and len(text) <= 768
+        and text.isascii()
+        and text.isprintable(),
+        "objective needs 1 to 768 printable ASCII characters",
+    )
+    require(
+        type(inputs) is list
+        and len(inputs) <= 32
+        and all(type(n) is int and -(2**31) <= n < 2**31 for n in inputs),
+        "use up to 32 signed integer inputs",
+    )
+    return dict(
+        version=1,
+        name="open",
+        kit="",
+        steps=[dict(role="open", objective=text, input=inputs)],
+    )
+
+
+def reserve(config, mission):
+    require(
+        type(config) is dict and config.keys() == LIMITS.keys(),
+        "invalid world configuration",
+    )
+    for name, cap in LIMITS.items():
+        v = config[name]
+        require(
+            type(v) is int and (0 if name == "seed" else 1) <= v <= cap,
+            "invalid " + name,
+        )
+    per = sum(
+        3 if step["role"] == "test" else config["workers"] for step in mission["steps"]
+    )
+    count = config["worlds"] * config["generations"] * config["tries"] * per
+    require(count <= config["budget"], f"need a budget of at least {count} calls")
+    return count
+
+
+def prompt(state, stage, feedback):
+    """Use only selected public fields. The tests themselves never enter this path."""
+    mode = stage["role"]
+    instructions = {
+        "train": "A correct public result commits your edits for future work.",
+        "test": "Solve for all valid inputs. A public success locks the program for fresh examples. Edits here are temporary.",
+        "open": "Explore freely. Valid edits persist for future turns. There is no automated score.",
+    }
+    lines = [
+        REFERENCE,
+        instructions[mode],
+        "Occupied cells (unlisted cells default to zero unless view truncated):",
+        state.view(),
+    ]
+    if feedback:
+        lines.extend(["Previous transaction discarded. Repair it.", feedback[:900]])
+    lines.extend(
+        ["Objective: " + stage["objective"], "Input: " + json.dumps(stage["input"])]
+    )
+    if mode != "open":
+        lines.append("Expected output: " + json.dumps(stage["expected"]))
+    text = "\n".join(lines)
+    validate_task(text)
+    return text
+
+
+def correction(response, receipt):
+    # Retry feedback is discarded between workers and after any hidden grading.
+    return (
+        "Error: "
+        + receipt["error"]
+        + "\nEmitted: "
+        + str(receipt["output"])[:240]
+        + "\nSubmitted: "
+        + ascii(response["raw"][:450])[:500]
+    )
+
+
+def play(config, mission, ask, emit, *, initial=None):
+    reserve(config, mission)
+    start = initial if initial is not None else World()
+    worlds = [start] * config["worlds"]
+    control = equipped(mission["kit"])
+    serial = 0
+    for generation in range(config["generations"]):
+        for world, state in enumerate(worlds):
+            for index, stage in enumerate(mission["steps"]):
+                testing = stage["role"] == "test"
+                shift = (generation + world + index) % 3
+                order = (
+                    ARMS[shift:] + ARMS[:shift]
+                    if testing
+                    else (stage["role"],) * config["workers"]
+                )
+                for worker, arm in enumerate(order):
+                    scope = {
+                        "inherit": state,
+                        "empty": World(),
+                        "equipped": control,
+                    }.get(arm, state)
+                    feedback = ""
+                    for turn in range(1, config["tries"] + 1):
+                        serial += 1
+                        # Consecutive turns have unique seeds; the three arms are paired.
+                        seed = (
+                            config["seed"]
+                            + (
+                                ((generation * 100 + world) * 32 + index) * 4
+                                + (0 if testing else worker)
+                            )
+                            * 4
+                            + turn
+                        )
+                        text = prompt(scope, stage, feedback)
+                        response = ask(text, seed)
+                        updated, receipt = submit(
+                            scope, stage, response["raw"], str(serial)
+                        )
+                        final = receipt["locked"] or turn == config["tries"]
+                        row = dict(
+                            kind="attempt",
+                            serial=serial,
+                            world=world,
+                            generation=generation,
+                            worker=None if testing else worker,
+                            step=index,
+                            arm=arm,
+                            seed=seed,
+                            turn=turn,
+                            final=final,
+                            answer=response,
+                            receipt=receipt,
+                        )
+                        emit(row)
+                        if final:
+                            if not testing:
+                                state = updated
+                                worlds[world] = state
+                            break
+                        feedback = correction(response, receipt)
+    return worlds
