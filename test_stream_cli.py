@@ -184,3 +184,34 @@ class StreamCli(TestCase):
         self.assertIn(
             "3 component errors", self.command("verify", self.log, human=True)
         )
+
+    def test_viewer_payload_handler_address_zero_and_failed_attempt(self):
+        import base64
+        import re
+
+        self.make.return_value = Client(
+            [
+                raw("(store 0 (if (< (in 0) 0) (do (put 3999 11) (/ 1 0)) (out 7)))"),
+                raw("(store 40 (out 12))"),
+                raw("(out 8)"),
+            ]
+        )
+        self.launch()
+        file = self.root / "trace.html"
+        self.command("report", self.log, file)
+        doc = file.read_text()
+        blob = re.search('<template id="payload">([A-Za-z0-9+/=]+)</template>', doc)
+        assert blob is not None
+        payload = json.loads(base64.b64decode(blob[1], validate=True))
+        setup, repair, auto, final = payload["events"]
+        self.assertEqual(setup["handler"], 0)
+        self.assertEqual(repair["prior"], 0)
+        self.assertEqual(repair["handler"], 40)
+        self.assertEqual([p["retained"] for p in repair["parts"]], [False, True, True])
+        self.assertIn("zero", repair["parts"][0]["error"])
+        self.assertEqual(repair["parts"][0]["writes"], 1)
+        self.assertIsNone(auto["raw"])
+        self.assertEqual(auto["program"], "(call 40)")
+        self.assertEqual(auto["route"], "automatic")
+        self.assertIsNone(final["prior"])
+        self.assertEqual(payload["summary"]["stream"]["recoveries"], 1)

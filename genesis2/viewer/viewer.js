@@ -29,6 +29,7 @@
   }
   const total = field => Object.values(run.arms).reduce((n,r)=>n+r[field],0);
   set("context","World "+data.world+" of "+run.worlds.length+"   /   "+run.format);
+  const stream=run.stream;
   const toolRun=run.format.startsWith("genesis-tools-");
   set("heading",toolRun?"Tool session":name(run.mission));
   set("source",client+"  ·  "+run.model+"  ·  "+run.dispatch+"  ·  "+(run.ancestry==="root"?"Original world":"Parent "+run.ancestry));
@@ -43,7 +44,18 @@
     add(byId("source"),"div",s.actions+"/"+run.config.steps+" actions · "+(run.config.steps-s.actions)+" unused");
     add(byId("source"),"div",reason+" · "+s.declared+"/"+s.goals+" declared · "+s.unstarted+" unstarted · Ungraded");
   }
-  metrics("totals",[["Run calls",num(run.calls)],["Tokens",num(total("tokens"))],["Fuel",num(total("fuel"))],["Elapsed",num(Math.round(run.elapsed))+"s"]]);
+  if(stream){
+    const policy=run.config.manual?"Manual":"Agent choice";
+    set("items","Requests");
+    add(byId("source"),"div",policy+" · "+stream.requests+" requests · "+stream.automatic+" without inference · Ungraded");
+    const costs=byId("costs");
+    add(costs,"h3","Request handling");
+    add(costs,"p",stream.direct+" direct · "+stream.install+" installations · "+stream.automatic+" automatic · "+stream.failed+" failed");
+    add(costs,"p",stream.recoveries+" recoveries in "+stream.interruptions+" interruptions · "+stream.activations+" activations");
+    add(costs,"p",stream.transactions+" VM transactions · "+stream.discarded_transactions+" discarded · "+stream.component_errors+" component errors");
+    add(costs,"p","Successful delivery means output was produced. Use score-stream to check accuracy. Guest time sums supervised decisions only.");
+  }
+  metrics("totals",[[stream?"Decisions":"Run calls",num(run.calls)],["Tokens",num(total("tokens"))],["Fuel",num(total("fuel"))],[stream?"Guest time":"Elapsed",num(Math.round(run.elapsed))+"s"]]);
   const modal=byId("details");
   byId("more").onclick=()=>modal.showModal();
   byId("close").onclick=()=>modal.close();
@@ -73,17 +85,21 @@
   ]);
   const filter=byId("filter"),list=byId("list"),map=byId("map"),cell=byId("cell");
   const context=map.getContext("2d");
-  const keyFor=e=>run.session?"Goal "+e.step:e.arm;
+  const keyFor=e=>stream?e.route:run.session?"Goal "+e.step:e.arm;
   const category=e=>name(keyFor(e));
   if(run.session){
     filter.options[0].textContent="All goals";
     filter.setAttribute("aria-label","Filter by goal");
   }
+  if(stream){
+    filter.options[0].textContent="All routes";
+    filter.setAttribute("aria-label","Filter by delivery route");
+  }
   for(const key of new Set(data.events.map(keyFor))) add(filter,"option",name(key)).value=key;
   let rows=[],index=0,address=0,phase="after",touched,called;
   const current=()=>rows[index];
   const state=()=>data.states[current()[phase]];
-  const outcome=e=>e.passed===null?(e.committed?"Saved":"Fault"):e.passed?"Pass":"Fail";
+  const outcome=e=>stream&&e.committed?"Output":e.passed===null?(e.committed?"Saved":"Fault"):e.passed?"Pass":"Fail";
   const kind=e=>e.passed===null?(e.committed?"":"fail"):e.passed?"pass":"fail";
   function populate(){
     rows=data.events.filter(e=>!filter.value || filter.value===keyFor(e));
@@ -95,7 +111,7 @@
       add(button,"span","#"+e.serial);
       const label=add(button,"span");
       add(label,"strong",category(e));
-      add(label,"small",num(e.tokens)+" tokens");
+      add(label,"small",e.route==="automatic"?"VM only":num(e.tokens)+" tokens");
       add(button,"span",outcome(e)).className="flag "+kind(e);
     });
     set("coverage",rows.length+" of "+data.events.length+" on this page"+(data.next?" · Next --start "+data.next:" · End of world"));
@@ -150,14 +166,25 @@
       const excerpt=edits.slice(0,48).map(([k,v])=>k+" → "+v).join(", ");
       add(container,"p",(e.committed?"Writes · ":"Unsaved changes · ")+excerpt+(edits.length>48?" … Select a cell to inspect more.":""));
     }
-    for(const c of e.calls) add(container,"p","Call "+c.address+" · "+c.origin+" · "+(c.ok?c.bytes+" bytes":c.error));
+    function calls(items){
+      for(const c of items) add(container,"p","Call "+c.address+" · "+c.origin+" · "+(c.ok?c.bytes+" bytes":c.error));
+    }
+    if(stream){
+      add(container,"p","Call origins are relative to each VM transaction. Prior program credit uses the start of the request.");
+      for(const part of e.parts){
+        const label={automatic:"Handler",model:"Model program",activate:"First invocation"}[part.kind];
+        add(container,"p",label+" · "+(part.retained?"kept":"discarded")+" · "+num(part.fuel)+" fuel · "+part.writes+" cells touched"+(part.error?" · "+part.error:""));
+        calls(part.calls);
+      }
+    } else calls(e.calls);
     for(const [field,label] of [["reused","Prior program"],["entry_reused","Prior private entry"],["private_reused","Prior private call"]]){
       for(const u of e[field]||[]) add(container,"p",label+" at "+u.address+" × "+u.count+" · "+u.author_count+" source writer(s) · first "+u.authors.join(", "));
     }
     if(e.example) add(container,"p","Public requests "+e.example.requests+" · "+(e.example.passed?"passed":"failed"));
     if(e.failure) add(container,"p","Public request "+e.failure.index+" emitted "+vector(e.failure.output));
     e.checks.forEach((c,i)=>add(container,"p","Probe "+(i+1)+" · "+(c.passed?"passed":"failed")+" · "+num(c.fuel)+" fuel"+(c.requests?" · "+c.requests+" requests":"")));
-    add(container,"p","Sample seed "+e.seed+" · "+e.input_tokens+" in · "+e.output_tokens+" out · "+e.seconds.toFixed(2)+"s inference");
+    if(e.route==="automatic") add(container,"p","No inference. Reserved seed "+e.seed+" unused.");
+    else add(container,"p","Sample seed "+e.seed+" · "+e.input_tokens+" in · "+e.output_tokens+" out · "+e.seconds.toFixed(2)+"s inference");
   }
   function centerRow(){
     const active=list.children[index];
@@ -171,7 +198,7 @@
     centerRow();
     byId("prev").disabled=i===0;
     byId("next").disabled=i===rows.length-1;
-    set("number","Action "+e.serial+" · "+category(e));
+    set("number",(stream?"Request ":"Action ")+e.serial+" · "+category(e));
     set("status",e.passed===null?(e.committed?"Ungraded":"Fault"):e.passed?"Passed":"Failed");
     byId("status").className=kind(e);
     const position=["Generation "+e.generation, "Step "+e.step];
@@ -179,14 +206,24 @@
     position.push("Attempt "+e.turn);
     const progress=e.advanced?"Declared done":e.finish?"Finish ignored after fault":e.final?"Action limit reached":"Continue";
     set("position",run.session?"Goal "+e.step+" · Action "+e.turn+" · "+progress:toolRun?"":position.join(" · "));
+    if(stream){
+      const interruption=e.prior!==null && e.route!=="automatic";
+      set("position","Block "+e.block+" · Request "+e.position+(interruption?" · Recovery after handler "+e.prior+" stopped":""));
+      set("submission",e.route==="automatic"?"Machine call":"Model program");
+    }
     set("objective",e.task.objective);
     byId("inputs").textContent=e.task.public?e.task.public.map(t=>vector(t.input)+" → "+vector(t.expected)).join("\n"):
       "Input "+vector(e.task.input)+(e.task.expected?" → "+vector(e.task.expected):"");
-    set("tokens",num(e.tokens)+" tokens");
+    set("tokens",e.route==="automatic"?"No model call":num(e.tokens)+" tokens");
     set("code",e.program===null?e.raw:e.program);
     byId("code").scrollTop=0;
     const outcomePanel=byId("outcome");
     outcomePanel.replaceChildren();
+    if(stream){
+      if(e.route==="install") add(outcomePanel,"div","Installed and called code at "+e.handler);
+      if(e.route==="automatic") add(outcomePanel,"div","Ran stored code at "+e.handler);
+      if(e.prior!==null && e.route!=="automatic") add(outcomePanel,"strong","Handler rolled back · "+e.parts[0].error);
+    }
     if(e.error) add(outcomePanel,"strong",e.error);
     if(e.limit!==undefined) add(outcomePanel,"div",(e.source_bytes===null?"Unknown":num(e.source_bytes))+" / "+num(e.limit)+" source bytes · "+num(e.wire_bytes)+" reply bytes");
     if(e.task.public){
@@ -196,14 +233,14 @@
       else if(e.example) add(outcomePanel,"div","Public requests passed "+e.example.requests+"/"+e.task.public.length);
     } else add(outcomePanel,"div","Output "+vector(e.output));
     outcomePanel.scrollTop=0;
-    metrics("metrics",[["Fuel",num(e.fuel)],["Touched",e.touched.length],["VM calls",e.calls.length],["Probes",e.probes]]);
+    metrics("metrics",[["Fuel",num(e.fuel)],["Touched",e.touched.length],["VM calls",e.calls.length],stream?["Stages",e.parts.length]:["Probes",e.probes]]);
     trace(e);
     touched=new Set(e.touched);
     called=new Set();
     for(const call of e.calls){
       for(let j=0;j<call.bytes;j++) called.add(call.address+j);
     }
-    memory("after",e.entry??e.calls.find(c=>c.ok)?.address??e.touched[0]??data.states[e.after].cells.findIndex(Boolean));
+    memory("after",e.handler??e.entry??e.calls.find(c=>c.ok)?.address??e.touched[0]??data.states[e.after].cells.findIndex(Boolean));
   }
   byId("before").onclick=()=>memory("before",address);
   byId("after").onclick=()=>memory("after",address);

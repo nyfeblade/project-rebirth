@@ -60,3 +60,9 @@ Use `--json` before the command to see every vector, per-block and overall total
 For custom work, use an object with exactly three fields. Set `version` to 1. Set `plan` to the unchanged complete plan object. Set `outputs` to one expected vector for every request in block order. Each expected vector contains 1–256 signed 32-bit integers. Keep the whole file within 1 MiB. Write and keep the rubric privately before running the study. Neither the answer digest nor verification establishes when the sheet was created.
 
 The scorer checks outcomes on the recorded requests only. New inputs need new trials or disposable calls against a verified checkpoint. Consider the pattern of misses, stored code, actual token costs and setup expense before concluding that automation helped.
+
+## Inspect a handler
+
+Use `report LOG OUTPUT.html` for a self-contained view. Filter by route, then choose a request. Automatic requests show the machine call and mark the reserved seed as unused. An installation shows the submitted program and the address first called. Look at **Memory** to inspect the executable bytes before and after a request. A program may change itself, and the two views may differ.
+
+Expand **Execution trace** to follow the handler, model action and first invocation in execution order. Each stage identifies retained or discarded work and any error. The call origin is local to that stage. Code written during installation can be marked inherited in the first invocation because the invocation starts a new VM transaction. Only the separate prior-program lines count use of code present before this request. **Run details** lists automatic deliveries, installation attempts and recoveries for the entire journal. The viewer shows delivery status. Use the answer sheet for correctness.
