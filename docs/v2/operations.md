@@ -1,0 +1,67 @@
+# Operating Genesis
+
+## Boundary
+
+The question is what a model can build when its only working medium is an empty programmable memory. Its pretrained knowledge remains intact. A physical computer, language, inference service, client transport and experimental controls still exist. Only the integer instructions in the [machine reference](machine.md) are available to model programs.
+
+|Component|What it can do|What constrains it|
+|---|---|---|
+|Operator|Select images, client, workload, budgets, ancestry and evidence destinations|Keep logs and profiles private. Approve image contents before use.|
+|Host broker|Send one canonical task to the pinned numeric-loopback inference endpoint per authorized decision|Checks manifest identity, task, schema, seed, call count, byte limits and deadlines. Guest metadata and tool definitions are discarded.|
+|Coding client|Run within a fresh container, request mediated inference, return text or approved tool events|No external route, host mounts, Docker socket, credentials, project or user settings. The client sees the files in its own approved image.|
+|World program|Read integer inputs, compute, emit outputs and manipulate raw cells, including executable bytes|Standalone interpreter. No shell, paths, package resolution, system calls or network instructions. Enforced fuel, source, nesting, register, output and memory limits.|
+|Judge|Grade and record results, checkpoint and branch|Separate from the guest. No private cases go into a model request.|
+
+The host operating system, local daemon and VM kernel, Python runtime, broker, interpreter and inference service must be trusted. Use a trusted local Docker socket. A user-supplied image can lie about the client inside it. A client running on the operator's ordinary desktop retains its privileges even if connected to the external MCP endpoint. Do not treat these controls as hardware separation, protection against kernel compromise, proof of client authorship or an air gap. Never put secrets in missions, images, prompts or logs.
+
+The supervisor checks the engine, image and stopped container before start. A fixed guest driver checks effective runtime controls before the client receives a task. The driver runs as UID and GID 65532, drops capabilities, uses no-new-privileges and seccomp filtering and runs with a read-only root. Only loopback is available. Temporary home and scratch have 16 and 64 MiB limits with noexec, nosuid and nodev. The guest gets one CPU quota, 768 MiB memory with no extra swap, 80 processes, 512 descriptors and zero core size. No external port is published. Host experiment files are never mounted. Unsupported controls stop execution.
+
+## First use
+
+Start with the [offline example](../../README.md) to check your interpreter and the evidence. The tested live platform is a Mac with an arm64 Linux Docker engine, local Unix socket, cgroups v2, runc and the required security controls. The operator executable is Python 3.11 or later. Genesis looks for Docker at /usr/local/bin/docker, /opt/homebrew/bin/docker or /usr/bin/docker. It checks the OrbStack and Docker Desktop user sockets and /var/run/docker.sock in order. Use the global option `--socket /absolute/path` for another trusted local socket.
+
+```sh
+python3 -m genesis2 setup claude claude.lock
+python3 -m genesis2 setup codex codex.lock
+python3 -m genesis2 setup opencode opencode.lock
+python3 -m genesis2 --json doctor claude.lock
+python3 -m genesis2 --json qualify claude.lock
+python3 -m genesis2 --json qualify claude.lock --live --model qwen3:8b
+```
+
+Choose only the clients you need. Setup alone fetches software. It downloads an exact archive from the npm registry, checks SHA-512, extracts only the approved binary and uses a digest-pinned Linux arm64 base. No package install scripts run. The build context contains a minimal Dockerfile and binary. For offline setup, make the pinned base available locally and use `--cache DIRECTORY` with the original archive named as in [provision.py](../../genesis2/provision.py). Client images and Docker build cache remain local. The lock contains a profile and a full immutable local image ID. Rebuild with a fresh lock if the image is absent.
+
+Doctor checks container execution and cleanup. Qualification exercises a scripted transport round trip. With --live it additionally makes one real call and checks the identity task on three inputs. Check the objective result separately from transport success. Live runs use Ollama on 127.0.0.1 port 11434 with one of the two explicit Qwen3 manifest digests. The host checks before and after inference. It never pulls weights, installs a service, enables cloud access or switches to a fallback provider. The model must already be available. See [client integration](clients.md) for custom adapters.
+
+## Run and budget
+
+```sh
+python3 -m genesis2 catalog
+python3 -m genesis2 run claude.lock trial.jsonl --mission workshop --seed 73 --dry-run
+python3 -m genesis2 run claude.lock trial.jsonl --mission workshop --seed 73
+python3 -m genesis2 run codex.lock custom.jsonl --custom examples/mission.json
+python3 -m genesis2 run opencode.lock lab.jsonl --goal "Design your own way to remember changes." --generations 3
+python3 -m genesis2 tools claude.lock tools.jsonl --goal "Emit the sum of the two inputs." --input '[7,9]' --steps 3
+```
+
+Dry run validates the input and reserves the maximum number of calls without a model request, container or new log. A real study requires a new path. Logs are created exclusively with private permissions. Training and open work reserve one turn per worker per step. Each evaluation reserves three turns, one per comparison arm. Multiply the sum by tries, worlds and generations. The budget must cover this reservation. A successful public execution can end a turn early. The defaults are one world, one generation, one worker, two tries, 500 calls maximum and seed 7. The absolute study limit is 14,000 calls. Each prediction is capped at 512 generated tokens with an 8,192-token context. The client lifetime limit is 420 seconds per text decision or 900 seconds for a complete native tool session. Timeouts stop the run. The live model service runs outside the guest CPU and memory limits.
+
+## Inspect, branch and compare
+
+```sh
+python3 -m genesis2 inspect trial.jsonl --world 1 --address 0 --length 64 --limit 5
+python3 -m genesis2 export trial.jsonl snapshot.json --world 1
+python3 -m genesis2 resume claude.lock trial.jsonl child.jsonl --world 1 --goal "Create something useful for later workers."
+python3 -m genesis2 verify child.jsonl --parent trial.jsonl
+python3 -m genesis2 compare trial.jsonl
+```
+
+Human commands number worlds, workers, steps, generations and proposal serials from one. Cell addresses start at zero. Raw journals and exported checkpoints use zero-based world indexes. Add --at with a committed proposal serial to inspect, export or resume an earlier state. This selects the memory view independently of the proposal page. Use --start and --limit to page through proposals. ASCII uses dots for nonprintable cells. Check numeric values before interpreting any byte string. Exported JSON contains cells, writer provenance and parent identifiers. Only verified journals can be resumed. Immediate ancestry remains unconfirmed without --parent.
+
+Compare accepts 1 to 16 studies with the same mission, schedule, weights, starting checkpoint, prompt and driver. They can use different clients. A paired win means the inherited arm passed while the indicated control failed on the same world, generation and step. Both failing is a tie. Probes counts successful hidden checks over executed hidden checks. A dash means no private input ran. Prior and Private count credited calls of unchanged stored code in public and private executions, respectively. Equipped calls can originate from the human kit. Costs include failed attempts. Reported time sums broker wall times or covers one native session. Ancestor costs are separate. See [scoring and provenance](worlds.md).
+
+## Failure and cleanup
+
+Use --json before the command for one structured result. Errors exit with code 2. An unsolved objective can have a fully verified journal. Ctrl-C interrupts work. The supervisor attempts removal in a finally block. A missing final commit, failed cleanup or changed evidence invalidates the run. An interrupted log is diagnostic only. Use the last complete journal and a fresh output path to continue.
+
+If automatic removal fails, the diagnostic includes a session marker. Run `python3 -m genesis2 cleanup LOCK MARKER` after the guest stops. This checks the exact image ID, full driver, owner label, name, stopped state and container policy, then removes only that full container ID without force. It confirms absence before reporting success. If a check fails, inspect the local daemon state. A hard host crash can leave a stopped container without a captured marker. Use the guest name prefix genesis- and its identical io.genesis.owner label to identify a candidate, then verify its provenance. Avoid broad prune commands. No routine use requires removing images, editing personal client settings or publishing a port.

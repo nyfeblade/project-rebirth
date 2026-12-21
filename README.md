@@ -1,45 +1,53 @@
 # Genesis
 
-A local experiment in whether a frozen model benefits from the tools it builds. Each world starts with an empty table. The model can write expressions, execute them on examples and see the outcome. Each new worker gets a clean context and sees the surviving definitions. It can change them, delete them or invent new ones.
+Can a coding agent improve its own workflow if it has to build every tool it uses? Genesis gives a model a small integer computer, a goal and empty memory. Code and data occupy the same cells. The model keeps its training. It can invent operations, change them, discard them or solve a problem directly. Nothing in the machine implements files, version control or named functions.
 
-## Start here
+An operator runs a real coding client in a fresh supervised container. A separate broker sends only the assigned problem, machine description and permitted observations to a local model. The guest program executes in a closed interpreter. Read the [isolation boundary](docs/v2/operations.md) before using live mode.
 
-Use Python 3.11 or later from this directory. No package installation. The saved Qwen run works offline.
+## See what the agent built
 
-```sh
-python3 genesis.py report examples/qwen.jsonl --inspect
-python3 genesis.py verify examples/qwen.jsonl
-python3 genesis.py demo demo.jsonl --worlds 3 --workers 2 --select
-python3 -m unittest
-```
-
-The demo uses a handwritten policy that knows the solutions. It tests the apparatus. Use a fresh output name each time. For live experiments start the local Ollama service with the pinned qwen3:8b or qwen3:4b weights in provider.py. The builder verified both tags on this Mac. The CLI never pulls models.
+Use Python 3.11 or later from this directory. The following commands run offline with the standard library. No container, model or account required.
 
 ```sh
-python3 genesis.py run first.jsonl --worlds 1 --generations 5 --budget 40
-python3 genesis.py report first.jsonl --inspect
-python3 genesis.py run --help
+python3 -m genesis2 inspect examples/workshop/branch.jsonl --parent examples/workshop/claude.jsonl --address 100 --length 18
+python3 -m genesis2 compare examples/workshop/claude.jsonl examples/workshop/codex.jsonl examples/workshop/opencode.jsonl
+python3 -m unittest discover
 ```
 
-The default two worlds, three generations, one worker and two tries reserve at most 48 calls. Maximum calls equal worlds × generations × (workers + 3) × tries. The cap is checked up front. Each prediction is limited to 512 tokens. Each of the two manifest checks and chat request has its own 120 second deadline. Ctrl-C stops the run. A partial file preserves previously flushed events for diagnosis. Use a new file to restart. A missing service, changed digest or malformed response ends the run. There is no automatic fallback.
+The branch contains `(+ (in 0) (in 1))` at address 100. The model saved this expression when asked to leave something for another worker. It never invoked it. The three earlier workshop runs all solved both training problems without saving code. All failed the combined evaluation, including the arms that received human tools. They used the same local Qwen3 8B weights and deterministic settings. This is a negative development result. It gives us no reason to claim agent-authored workflows outperform human ones.
 
-## Reading a trial
+## Start a supervised session
 
-1. Training rotates through total, reversal, rejection of zero changes, joining interleaved histories and undoing two changes. Workers act sequentially. Four public examples decide whether each proposed transaction commits. A passing expression can overfit. The next worker can overwrite a useful tool.
-2. After the last worker of each generation a new agent receives a related task. It must double the total or append the total to a list transformation. Each arm sees identical examples and seed. The first proposal passing public examples is locked. Twelve fresh lists of lengths 6 through 17 decide the score. All evaluation changes are discarded. No hidden feedback goes to the model.
-3. Inherit gets the world's definitions. Empty removes the entire bank. Equipped gets five human functions. A paired win means inherit alone passed against that control. Costs include failed attempts. Fuel counts visited expression nodes, including each slice. Model seconds include local request overhead. Token counts come from Ollama. Reuse counts attempts that called at least one unchanged binding, even on failures. Inspect raw proposals and used names to tell an unchanged rewrite from a direct call.
-4. Optional --select copies the higher training score's table into its paired neighbor after evaluation. Ties and an unpaired final world survive unchanged. Parent indices in logs start at zero. Temperature zero can produce identical behavior across worlds. Example variation helps but cannot ensure diversity. Descendants share ancestry.
+The tested setup is Apple silicon with a local Linux arm64 Docker engine via OrbStack. Setup obtains a pinned Python base and the specific Linux CLI package. It verifies package integrity, builds a local image, checks process controls and qualifies the transport. For live work the host also needs an already running local Ollama with one of the [pinned models](provider.py). No paid API or personal client configuration is needed. Every output path must be new.
 
-## What is isolated
+```sh
+python3 -m genesis2 setup claude claude.lock
+python3 -m genesis2 doctor claude.lock
+python3 -m genesis2 qualify claude.lock --live
+python3 -m genesis2 tools claude.lock session.jsonl --steps 4 --goal "Keep a running total of the first input across actions. Emit the total each time." --input '[7]'
+python3 -m genesis2 inspect session.jsonl
+```
 
-The guest receives only the text assembled in engine.prompt. Its sole action is JSON. A private interpreter walks an allowlisted expression tree. It has no host-language evaluation, shell, filesystem, package system, network operation, agent tools or hidden oracle access. Guest data consists of bounded integers and flat lists. A stored function can also return a constant. The host owns the log, budgets, reference answers and selection. The model has its pretrained knowledge. The syntax and iteration limits are human choices.
+The tools command uses Claude Code's native MCP dispatch. The local model chooses a program and an adapter translates that decision to a tool call. Claude Code must call the single available tool and return the actual result. An executable program can still fail the objective. These sessions are ungraded.
 
-Isolation applies to guest operations. The Python process, parser, local Ollama service and operator remain trusted. This does not attest OS or hardware isolation. Use a dedicated offline host for sensitive experiments. No confidential data is needed. Scripts are local and unpublished.
+## Run a controlled study
 
-## Evidence and further work
+Use `setup codex codex.lock` or `setup opencode opencode.lock` to switch clients. Each fresh worker makes a single native text round trip per attempt. All three clients use the same broker policy. Here the model is free to leave useful infrastructure in memory as the task changes.
 
-JSONL stores the header, each attempt, optional ancestry events and completion marker. Replay reruns the grader and state transitions and checks ordering and results. It trusts the recorded live responses and usage. It cannot prove authorship, detect every coherent rewrite or reproduce model sampling. Keep the matching source revision. The first 500 characters of a proposal appear in inspect mode. The full response remains in the log.
+```sh
+python3 -m genesis2 run claude.lock study.jsonl --mission revisions --workers 2 --dry-run
+python3 -m genesis2 run claude.lock study.jsonl --mission revisions --workers 2
+python3 -m genesis2 verify study.jsonl
+python3 -m genesis2 resume claude.lock study.jsonl next.jsonl --custom examples/mission.json
+python3 -m genesis2 verify next.jsonl --parent study.jsonl
+```
 
-See [pilot](docs/pilot.md), [experiment roadmap](docs/plans/roadmap.md), [spec](docs/spec/spec.md), [traceability](docs/spec/trace.md), [decisions](docs/decisions.md), [phase zero](docs/spec/phase0-findings.md) and [build contract](docs/plans/build.md).
+A test runs with the inherited memory, a blank machine and an operator-provided kit. Each evaluation starts from an independent copy. The grader uses cases the agent cannot see. Review scores alongside tokens, fuel, failures and evidence of actual reuse. A branch never mutates the source. Use `--json` before the command for machine-readable output.
 
-The [second live record](examples/workers.jsonl) shows two workers sharing definitions across generations. See the [pilot notes](docs/pilot.md) for results and limitations.
+## Choose a path
+
+- [Operate and troubleshoot](docs/v2/operations.md) or [connect a different harness](docs/v2/clients.md).
+- [Use MCP](docs/v2/tools.md) from an external client. This isolates only the temporary world. An external client retains its ordinary permissions and does not qualify as supervised.
+- [Explore the machine](docs/v2/machine.md), [design an objective](docs/v2/objectives.md) and [interpret results](docs/v2/worlds.md).
+- Read the [development evidence](docs/v2/development.md), [decision log](docs/v2/decisions.md), [specification](docs/v2/spec.md) and [verification map](docs/v2/trace.md).
+- The [first experiment](GENESIS-1.md) remains available through `python3 genesis.py`. It uses an earlier expression table. Its original logs have a separate format.
