@@ -160,6 +160,11 @@ class Chain(unittest.TestCase):
                 fuel=sum(s["fuel"] for s in report["sessions"]),
                 prior_calls=2,
                 cross_session_calls=2,
+                vm_attempted=2,
+                vm_returned=2,
+                vm_faulted=0,
+                vm_unresolved=0,
+                vm_inherited_faults=0,
                 elapsed=3.0,
             ),
         )
