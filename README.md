@@ -41,3 +41,5 @@ Isolation applies to guest operations. The Python process, parser, local Ollama 
 JSONL stores the header, each attempt, optional ancestry events and completion marker. Replay reruns the grader and state transitions and checks ordering and results. It trusts the recorded live responses and usage. It cannot prove authorship, detect every coherent rewrite or reproduce model sampling. Keep the matching source revision. The first 500 characters of a proposal appear in inspect mode. The full response remains in the log.
 
 See [pilot](docs/pilot.md), [experiment roadmap](docs/plans/roadmap.md), [spec](docs/spec/spec.md), [traceability](docs/spec/trace.md), [decisions](docs/decisions.md), [phase zero](docs/spec/phase0-findings.md) and [build contract](docs/plans/build.md).
+
+The [second live record](examples/workers.jsonl) shows two workers sharing definitions across generations. See the [pilot notes](docs/pilot.md) for results and limitations.

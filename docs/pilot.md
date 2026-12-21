@@ -21,3 +21,13 @@ Many invalid attempts referenced a function as a variable or assumed a builtin. 
 
 ## QA record
 The project began with zero tests. Missing modules failed first, then regression cases caught overlapping hidden examples, inadequate history combination, nonprintable source, excess response length and insufficient prompt variation. All 25 tests passed on Python 3.15. Type checking, compilation, fatal-error lint checks and local CLI replay passed. Independent interpreter review exercised 74 targeted cases, three exhaustion probes and 5,000 randomized inputs. The scripted three-world, four-worker, five-generation check passed 60 training and 45 evaluation tasks. Those successes test the machinery only.
+
+## Second live check · Qwen3 4B
+
+Two isolated worlds ran two generations with two sequential training workers per world. Selection was enabled. Each task had one attempt. Replay this independent record offline with `python3 genesis.py report examples/workers.jsonl --inspect`.
+
+Six of eight training tasks passed. Both worlds stored a recursive sum. The next worker saw that definition and added a reversal function. The following generation began with both functions intact. Each world also kept a function named sum_iterative that returned zero for every input. This illustrates why counting definitions exaggerates useful progress. The grader checks the submitted result and permits unused definitions.
+
+All three evaluation conditions failed all four compositions. No inherited function was invoked successfully in those evaluations. The two worlds tied on training in each generation, so neither replaced the other. The transfer test in test_engine.py separately exercises an unequal score. The model, worker count and attempt budget changed together, so this check cannot rank model quality.
+
+A separate scripted run at 100 worlds, four workers and one generation replayed all 400 training and 300 evaluation actions. It checks orchestration at the world limit only.
