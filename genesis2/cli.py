@@ -17,6 +17,7 @@ from . import (
     reports,
     operator,
     series_cli,
+    stream_cli,
     assessment_cli,
     qualification,
     pack,
@@ -130,6 +131,7 @@ def parser():
         "owner", help="exact 32-character session marker from the cleanup error"
     )
     offline.commands(subs)
+    stream_cli.commands(subs, model_arg)
     operator.commands(subs, model_arg)
     series_cli.commands(subs, model_arg)
     assessment_cli.commands(subs)
@@ -239,6 +241,8 @@ def live(d, identity, model):
 
 
 def dispatch(a):
+    if a.command == "stream":
+        return stream_cli.dispatch(a, Docker)
     if a.command == "pack":
         return pack.dispatch(a, Docker)
     if a.command in ("rubric", "assess"):
@@ -351,6 +355,8 @@ def dispatch(a):
 
 
 def display(data):
+    if data.get("format") == stream_cli.stream.FORMAT and data["status"] == "Planned":
+        return stream_cli.display(data)
     if data["status"] == "Package plan":
         return pack.display(data)
     if data["status"] == "Packaged":

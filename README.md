@@ -49,6 +49,14 @@ The agent has ten actions to divide among three [assignments](docs/v2/tools.md).
 
 For control over order as well as time, use `--choose-order` with a [public queue](examples/tickets.json). The agent sees all inputs and can switch between unfinished tasks. The [guide](docs/v2/tools.md#let-the-model-choose-the-order) explains how to audit the choices.
 
+## Can it automate its own work?
+
+A [stream](docs/v2/streams.md) lets the agent handle each incoming request itself or install a program that answers later requests in the interpreter. A working handler can process requests without any inference. Compare with `--manual` on the same plan. Check accuracy separately from model calls.
+
+```sh
+python3 -m genesis2 stream claude.lock examples/streams/service.json service.jsonl --dry-run
+```
+
 ## Can it prepare for future work?
 
 A [recurring workflow](docs/v2/workflows.md) gives the agent a preparation turn and measures whether the investment pays off on later jobs. Try `--workflow orders` with and without a production size limit. Inspect private correctness, actual calls to inherited code and total costs including preparation.

@@ -83,8 +83,17 @@ def commands(subs):
 
 def describe(row):
     a = row["answer"]
+    stream_fields = {}
+    if "route" in row:
+        stream_fields = {
+            k: row[k]
+            for k in ("block", "position", "route", "prior", "handler", "parts")
+        }
+        if a is None:
+            stream_fields["program"] = f"(call {row['prior']})"
     r = row["receipt"]
     return dict(
+        **stream_fields,
         **{
             k: r[k]
             for k in (
@@ -115,9 +124,9 @@ def describe(row):
         arm=row.get("arm", "open"),
         turn=row.get("turn", 1),
         final=row.get("final", True),
-        raw=a["raw"],
-        tokens=a["input"] + a["output"],
-        seconds=a["seconds"],
+        raw=a["raw"] if a is not None else None,
+        tokens=a["input"] + a["output"] if a is not None else 0,
+        seconds=a["seconds"] if a is not None else 0.0,
         passed=r["passed"],
         committed=r["committed"],
         output=r["output"],
@@ -349,6 +358,18 @@ def display(data):
             print(
                 f"          {s['retained']} retained · {s['public_deliveries']} public passes · {s['private_requests']} private requests · {s['private_entry_calls']} prior entry calls · {s['private_prior_calls']} prior nested calls"
             )
+    if "stream" in data:
+        stream = data["stream"]
+        label = "manual" if data["config"]["manual"] else "agent choice"
+        print(
+            f"Stream · {label} · {stream['requests']} requests · {stream['automatic']} without inference · ungraded"
+        )
+        print(
+            f"{stream['direct']} direct · {stream['install']} installations · {stream['failed']} failed deliveries"
+        )
+        print(
+            f"{stream['transactions']} VM transactions · {stream['discarded_transactions']} discarded · {stream['recoveries']}/{stream['interruptions']} interruptions recovered"
+        )
     if "session" in data:
         session = data["session"]
         ceiling = data["config"]["steps"]

@@ -206,9 +206,17 @@ def replay_world(
     path, observe=None, *, parent_path=None, on_commit=None, on_trace=None
 ):
     """Each selected parser independently checks version and full contents."""
-    from . import interactive, initiative, agenda
+    from . import interactive, initiative, agenda, stream
 
     kind = journal_type(path)
+    if kind == stream.FORMAT:
+        return stream.replay(
+            path,
+            observe,
+            on_commit=on_commit,
+            parent_path=parent_path,
+            on_trace=on_trace,
+        )
     if kind in (
         interactive.FORMAT,
         interactive.CONTINUATION,

@@ -11,6 +11,11 @@ MAX_BYTES = 8 << 20
 
 def _task(meta, event):
     """Copy only public objective fields. Training targets and private cases stay out."""
+    if "plan" in meta:
+        block = meta["plan"]["blocks"][event["block"] - 1]
+        return dict(
+            objective=block["goal"], input=block["inputs"][event["position"] - 1]
+        )
     if "mission" in meta:
         stage = meta["mission"]["steps"][event["step"] - 1]
         task = dict(objective=stage["objective"])
@@ -85,8 +90,8 @@ def collect(path, *, parent=None, world=1, start=1, limit=64):
             retained=r.get("retained", r["committed"]),
             changed=r["changed"],
             seed=row["seed"],
-            input_tokens=row["answer"]["input"],
-            output_tokens=row["answer"]["output"],
+            input_tokens=row["answer"]["input"] if row["answer"] is not None else 0,
+            output_tokens=row["answer"]["output"] if row["answer"] is not None else 0,
             public_fuel=r["public_fuel"],
         )
         charge(event)

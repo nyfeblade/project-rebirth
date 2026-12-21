@@ -5,6 +5,7 @@ from dataclasses import replace
 
 from .experiments import replay_world, WORKFLOW
 from .machine import execute
+from .stream import FORMAT as STREAM
 from .evidence import digest
 from .transport import encode
 from .supervisor import expected
@@ -49,19 +50,20 @@ def add(stats, answer, receipt, final):
             ("public_deliveries", int(receipt["locked"])),
         ):
             stats[key] = stats.get(key, 0) + amount
-    stats["attempts"] += 1
+    stats["attempts"] += int(answer is not None)
     stats["tasks"] += int(final)
     if stats["passed"] is not None:
         stats["passed"] += int(receipt["passed"])
     stats["commits"] += int(receipt["committed"])
     if receipt["committed"]:
         stats["writes"] += len(receipt["touched"])
-    for name in ("input", "output"):
-        stats[name + "_tokens"] += answer[name]
-        stats["tokens"] += answer[name]
-    stats["model_seconds"] += answer["seconds"]
-    if "elapsed" in answer:
-        stats["elapsed"] = (stats["elapsed"] or 0.0) + answer["elapsed"]
+    if answer is not None:
+        for name in ("input", "output"):
+            stats[name + "_tokens"] += answer[name]
+            stats["tokens"] += answer[name]
+        stats["model_seconds"] += answer["seconds"]
+        if "elapsed" in answer:
+            stats["elapsed"] = (stats["elapsed"] or 0.0) + answer["elapsed"]
     for name in ("fuel", "public_fuel", "probes"):
         stats[name] += receipt[name]
     stats["probes_passed"] += sum(p["passed"] for p in receipt["checks"])
@@ -83,6 +85,8 @@ def design(meta):
         "digest",
         "parent",
     )
+    if meta["format"] == STREAM:
+        fields += ("plan",)
     return digest(encode({key: meta.get(key) for key in fields}))
 
 
@@ -121,6 +125,17 @@ def summarize(
 ):
     arms = {}
     pairs = {}
+    jobs = dict(
+        requests=0,
+        automatic=0,
+        install=0,
+        direct=0,
+        failed=0,
+        transactions=0,
+        discarded_transactions=0,
+        interruptions=0,
+        recoveries=0,
+    )
 
     def count(row):
         arm = row.get("arm", "open")
@@ -132,6 +147,16 @@ def summarize(
         if final and arm in ("inherit", "empty", "equipped"):
             key = (row["generation"], row["world"], row["step"])
             pairs.setdefault(key, {})[arm] = receipt["passed"]
+        if "route" in row:
+            jobs["requests"] += 1
+            jobs[row["route"]] += 1
+            jobs["transactions"] += len(row["parts"])
+            jobs["discarded_transactions"] += sum(
+                not part["retained"] for part in row["parts"]
+            )
+            if row["prior"] is not None and row["route"] != "automatic":
+                jobs["interruptions"] += 1
+                jobs["recoveries"] += int(receipt["committed"])
         if observe is not None:
             observe(row)
 
@@ -149,6 +174,15 @@ def summarize(
         )
     meta = checked.header
     identity = meta["identity"]
+    if meta["format"] == STREAM:
+        mission = meta["plan"]["name"]
+        dispatch = "text"
+    elif "mission" in meta:
+        mission = meta["mission"]["name"]
+        dispatch = "text"
+    else:
+        mission = "tools"
+        dispatch = meta.get("dispatch", "messages-mcp-1")
     world_stats = [
         dict(world=i, occupied=sum(v != 0 for v in w.cells), digest=w.identity())
         for i, w in enumerate(checked.worlds, 1)
@@ -178,13 +212,11 @@ def summarize(
         ok=True,
         status="Verified",
         prompt_version=meta.get("prompt_version", 1),
-        # Both parsers compare every journal proof to this policy on replay.
+        # All replay parsers compare every journal proof to this policy on replay.
         policy="local-container-1",
         runtime=expected()["kernel"],
         format=meta["format"],
-        dispatch=meta.get("dispatch", "messages-mcp-1")
-        if "mission" not in meta
-        else "text",
+        dispatch=dispatch,
         digest=checked.digest,
         driver=meta["driver"],
         client=identity["profile"]["name"],
@@ -193,7 +225,8 @@ def summarize(
         weight_policy=policy(meta["model"]),
         model_digest=meta["digest"],
         config=meta["config"],
-        mission=meta["mission"]["name"] if "mission" in meta else "tools",
+        mission=mission,
+        **(dict(stream=jobs, graded=False) if meta["format"] == STREAM else {}),
         design=design(meta),
         ancestry=ancestry,
         parent=dict(digest=origin["digest"], at=origin["at"], world=origin["world"] + 1)

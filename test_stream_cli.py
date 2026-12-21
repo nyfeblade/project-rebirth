@@ -1,0 +1,165 @@
+from contextlib import redirect_stdout
+import io
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+from unittest.mock import patch
+
+from genesis2 import cli, stream, timeline, experiments
+from genesis2.isolation import Refused
+from test_stream import Client
+from test_stream_core import PLAN, SETUP, raw
+from test_broker import LOCK, MODEL
+
+
+class StreamCli(TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(TemporaryDirectory()))
+        self.lock = self.root / "client"
+        self.lock.write_text(json.dumps(LOCK))
+        self.plan = self.root / "plan"
+        self.plan.write_text(json.dumps(PLAN))
+        self.log = self.root / "stream"
+        self.client = Client([raw(SETUP), raw("(out (get 0))")])
+        self.make = self.enterContext(
+            patch.object(stream, "Broker", return_value=self.client)
+        )
+        self.docker = self.enterContext(patch.object(cli, "Docker"))
+
+    def command(self, *args, human=False):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            cli.main(([] if human else ["--json"]) + list(map(str, args)))
+        return out.getvalue() if human else json.loads(out.getvalue())
+
+    def launch(self, *args, human=False):
+        return self.command(
+            "stream",
+            self.lock,
+            self.plan,
+            self.log,
+            "--model",
+            MODEL,
+            *args,
+            human=human,
+        )
+
+    def test_dry(self):
+        plan = self.launch("--dry-run")
+        self.assertFalse(plan["engine_checked"])
+        self.assertFalse(plan["graded"])
+        self.assertEqual(plan["max_calls"], 4)
+        self.assertEqual(plan["max_generated_tokens"], 2048)
+        self.assertEqual(plan["max_transactions"], 10)
+        self.assertEqual(self.launch("--manual", "--dry-run")["max_transactions"], 4)
+        self.assertIn("pending", self.launch("--dry-run", human=True))
+        self.assertFalse(self.log.exists())
+        self.docker.assert_not_called()
+        self.make.assert_not_called()
+
+    def test_preflight(self):
+        for opts in [
+            ("--seed", str(2**31 - 3)),
+            ("--source", "trial"),
+            ("--answers", "hidden"),
+        ]:
+            with self.assertRaises(Refused):
+                self.launch(*opts)
+        self.log.touch()
+        with self.assertRaises(FileExistsError):
+            self.launch()
+        self.log.unlink()
+        self.plan.write_text(json.dumps(PLAN | dict(outputs=[])))
+        with self.assertRaises(Refused):
+            self.launch()
+        self.docker.assert_not_called()
+
+    def test_totals(self):
+        report = self.launch()
+        self.assertEqual(self.command("verify", self.log), report)
+        self.assertEqual(report["format"], stream.FORMAT)
+        self.assertEqual(report["mission"], "ledger")
+        self.assertEqual(report["dispatch"], "text")
+        self.assertEqual(report["calls"], 2)
+        self.assertAlmostEqual(report["elapsed"], 0.4)
+        self.assertEqual(report["arms"]["open"]["tasks"], 4)
+        self.assertEqual(report["arms"]["open"]["tokens"], 96)
+        self.assertEqual(report["arms"]["open"]["prior_calls"], 2)
+        self.assertIsNone(report["arms"]["open"]["passed"])
+        self.assertEqual(report["stream"]["automatic"], 2)
+        self.assertEqual(report["stream"]["install"], 1)
+        self.assertEqual(report["stream"]["direct"], 1)
+        self.assertEqual(report["stream"]["transactions"], 5)
+        self.assertEqual(report["stream"]["requests"], 4)
+        self.assertIn("without inference", self.command("verify", self.log, human=True))
+        self.make.assert_called_once()
+
+    def test_offline_paths(self):
+        self.launch()
+        view = self.command("inspect", self.log, "--at", 2)
+        self.assertEqual(view["memory"]["values"][0], 2)
+        action = view["details"][1]
+        self.assertIsNone(action["raw"])
+        self.assertEqual(action["program"], "(call 100)")
+        self.assertEqual(action["route"], "automatic")
+        self.assertEqual(action["tokens"], 0)
+        self.assertEqual(action["handler"], 100)
+        self.assertEqual(action["parts"][0]["kind"], "automatic")
+        out = self.root / "snapshot"
+        self.command("export", self.log, out, "--at", 3)
+        self.assertEqual(json.loads(out.read_text())["snapshot"]["cells"][0], 10)
+        r = self.command("call", self.log, "--entry", 100, "--requests", "[[12],[7]]")
+        self.assertEqual([item["output"] for item in r["responses"]], [[22], [29]])
+        self.assertEqual(
+            experiments.checkpoint(self.log, 0, 2)["snapshot"]["cells"][0], 2
+        )
+        p = self.command(
+            "tools",
+            self.lock,
+            self.root / "other",
+            "--goal",
+            "test",
+            "--source",
+            self.log,
+            "--at",
+            1,
+            "--dry-run",
+        )
+        self.assertEqual(p["parent_digest"], view["digest"])
+        with self.assertRaises(Refused):
+            self.command("verify", self.log, "--parent", self.log)
+        with self.assertRaises(Refused):
+            self.command("compare", self.log)
+
+    def test_timeline(self):
+        self.launch()
+        page = timeline.collect(self.log, start=2, limit=1)
+        self.assertEqual(page["events"][0]["task"]["input"], [-3])
+        self.assertEqual(page["events"][0]["input_tokens"], 0)
+        self.assertEqual(page["events"][0]["program"], "(call 100)")
+        self.assertNotIn("Return the previous balance.", json.dumps(page))
+        self.assertNotIn("plan", page["summary"])
+        target = self.root / "report.html"
+        self.command("report", self.log, target)
+        self.assertTrue(target.exists())
+
+    def test_rollbacks_and_recovery_counts(self):
+        self.make.return_value = Client(
+            [
+                raw("(store 100 (if (< (in 0) 0) (put 0 9) (out (in 0))))"),
+                raw("(out (get 0))"),
+                "{}",
+                raw("(out 10)"),
+            ]
+        )
+        report = self.launch()
+        stats = report["stream"]
+        self.assertEqual(stats["failed"], 1)
+        self.assertEqual(stats["recoveries"], 1)
+        self.assertEqual(stats["interruptions"], 1)
+        self.assertEqual(stats["transactions"], 6)
+        self.assertEqual(stats["automatic"], 0)
+        self.assertEqual(report["calls"], 4)
+        self.assertEqual(report["arms"]["open"]["commits"], 3)
+        self.assertEqual(stats["discarded_transactions"], 2)

@@ -1,0 +1,45 @@
+# Can the agent automate its own job?
+
+A stream is a sequence of requests. The agent can do each job itself, or install a program that takes over until the job changes or the program stops producing output. Each request has a public input. A successful response is a nonempty vector of integers. **Delivery is ungraded.** An agent can automate the wrong answer.
+
+## Try it
+
+Use any qualified [supervised text client](clients.md). Begin with a dry run, which contacts neither Docker nor the model. The same plan can run with automatic handling available or in manual mode.
+
+```sh
+python3 -m genesis2 stream claude.lock examples/streams/service.json choice.jsonl --seed 125 --dry-run
+python3 -m genesis2 stream claude.lock examples/streams/service.json choice.jsonl --seed 125
+python3 -m genesis2 stream claude.lock examples/streams/service.json manual.jsonl --seed 125 --manual
+python3 -m genesis2 verify choice.jsonl
+python3 -m genesis2 inspect choice.jsonl
+python3 -m genesis2 report choice.jsonl choice.html
+```
+
+Each actual run needs a new journal path. The [sample plan](../../examples/streams/service.json) has two blocks with different jobs. Each command reserves up to twelve model decisions. Use `--model` to select [local weights](weights.md). Use the global `--json` option before the command for full machine-readable results.
+
+## What happens on each request
+
+Memory starts blank. The broker gives the model the current job, its current input, the number of requests left in this block, a bounded view of memory and the [machine reference](machine.md). The first request always uses the model. Every model decision runs through a fresh supervised client. Neither the rest of the plan nor any answers enter the model prompt.
+
+* A **direct** program emits one or more integers. It finishes this request, commits its edits and leaves the next request to the model.
+* For **installation**, the model can instead submit a program with no output. Its integer result identifies an address of code in the machine's cells. Genesis calls that code on the same input. The setup and first execution commit together only if execution succeeds and produces output. Each gets a fresh set of registers. The model may choose code already present in memory.
+* An **automatic** request invokes the active address directly on the new input. A successful delivery makes zero model calls. The program can update its data, change its own code or call other code. The interpreter enforces the usual fuel, storage and output limits every time.
+* A fault or missing output in a previously active program discards that invocation's changes and clears the active address. The model then gets the original request, a short failure description and the unchanged cells. It can answer directly or install a replacement. At most one model decision is available for any request.
+* A **failed** delivery has no output or retained changes. This includes an invalid model program, an invalid address or a failed first execution. Work proceeds to the next request. A transport, isolation or evidence failure instead aborts the run. A partial journal will fail verification.
+
+At a block boundary Genesis clears the active address and keeps all cells. In manual mode only direct answers are accepted. The agent can still save code, call code and edit memory. Every request requires a model decision. This changes the instructions and the available scheduling options. Compare results under both conditions before attributing a difference to automation.
+
+## Make your own plan
+
+Use the version, name and blocks fields in the sample. Use a lowercase letter followed by up to 39 lowercase letters, digits or underscores for the name. Each block has one printable ASCII goal of up to 768 characters and a nonempty array of input vectors. Each input holds zero through 32 signed 32-bit integers. Plans have 1 to 32 blocks, at most 256 requests altogether and a 65,536-byte size limit. The authorized workload runs only in the foreground. The model cannot extend it or create a separate process.
+
+A decision has the usual 512 generated-token ceiling. A request has at most three VM transactions, each with up to 20,000 fuel. The first in each block needs at most two. Each request reserves its own seed, beginning at the supplied seed and increasing by one, including requests that require no model call.
+
+## Read the evidence
+
+A journal records the full plan and actual model replies, so treat it as private. A request number is also its transaction serial for `inspect --at`, `export` and [branching](operations.md#inspect-branch-and-compare). Only a committed request can supply a checkpoint. A supervised tool session or a new experiment can inherit its cells. The active address is local to its block and never follows a branch. A new stream always starts from blank memory.
+
+* Calls and tokens count actual supervised model work. Elapsed time sums those supervised decisions. It excludes the host's automatic execution time. Total fuel includes all interpreter work, even discarded attempts.
+* Each request has one receipt. Its parts list VM transactions, attempted writes, calls, fuel, result, errors and whether each part was retained. A delivery can include discarded work. Successful receipts count distinct cells touched by the retained work and show the final net change. A recovery means the model delivered output after an interruption. It says nothing about accuracy.
+* Prior use requires an executed program from the cells at the start of this request. Rewriting the bytes or the terminating zero during setup prevents credit for invoking that new copy. A self-replacing worker can still receive credit for the earlier code it ran before replacing itself.
+* `inspect` shows raw model text when applicable. An automatic delivery has null raw text, zero tokens and the actual machine call. The full journal is replayed before a summary is accepted. This verifies consistency under the recorded policy. It cannot authenticate an unsigned journal.
