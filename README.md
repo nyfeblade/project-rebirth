@@ -6,7 +6,7 @@ An operator runs a real coding client in a fresh supervised container. A separat
 
 ## See what the agent built
 
-Use Python 3.11 or later from this directory. The following commands run offline with the standard library. No container, model or account required.
+Use Python 3.11 or later from this directory. For an offline tour, run `python3 -m qa.tour reports` and open `reports/StartHere.html`. Choose a new directory and keep its files together. The following commands run offline with the standard library. No container, model or account required.
 
 ```sh
 python3 -m genesis2 score-stream examples/streams/planning/once-first.jsonl examples/streams/service-answers.json --against examples/streams/planning/once-first-manual.jsonl --html planning.html
@@ -27,7 +27,7 @@ Open `automation.html` to step through 12 requests handled with two model decisi
 
 Open `handoff.html` for an [interactive timeline](docs/v2/reports.md) of Codex invoking a program saved by Claude Code. The assignment explicitly requested that handoff.
 
-In the invoice study the first client stored a working price calculator. You can run its program with your own inputs. The two calls above emit 12 and −46. When the requirements changed, the model rebuilt the code. It solved all three releases with inherited memory, empty memory and the human kit. There was no observed reuse advantage.
+In the invoice study the first client stored a working price calculator. You can run its program with your own inputs. The two calls above emit 12 and −46. When the requirements changed, the model rebuilt the code. It solved all three releases with inherited memory, empty memory and the human kit. No earlier program earned reuse credit. Including preparation, inherited memory cost 2,581 tokens, empty memory 2,586 and the human kit 1,845.
 
 In the separate native tool session, the agent was explicitly asked to save and invoke an executable. It used cell 100 from the syntax example and ran the stored code on its next turn. Explore the [cross-client handoff and negative results](docs/v2/development.md).
 

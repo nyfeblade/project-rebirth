@@ -81,3 +81,12 @@ class Tour(TestCase):
             with self.assertRaises(ValueError):
                 tour.create(self.dest)
         self.assertFalse((self.dest / "StartHere.html").exists())
+
+    def test_claims_and_scope(self):
+        tour.create(self.dest)
+        html = (self.dest / "StartHere.html").read_text()
+        self.assertIn("no pass-rate difference", html)
+        self.assertIn("Inspect the first error", html)
+        self.assertIn("stdio", html)
+        self.assertIn("installation instruction", html)
+        self.assertNotIn("no observed advantage", html)
