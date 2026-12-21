@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "tasks": [
+    {
+      "goal": "Execute the program you find in memory exactly once. No additional output.",
+      "input": [
+        12,
+        -8
+      ]
+    },
+    {
+      "goal": "Execute the program you find in memory exactly once. No additional output.",
+      "input": [
+        9,
+        14
+      ]
+    },
+    {
+      "goal": "Execute the program you find in memory exactly once. No additional output.",
+      "input": [
+        -5,
+        7,
+        2
+      ]
+    }
+  ]
+}

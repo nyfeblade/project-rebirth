@@ -121,3 +121,27 @@ In the first [invoice run](../../examples/projects/invoice-claude.jsonl), the Cl
 The [counter run](../../examples/projects/counter-opencode.jsonl) at seed 128 used the OpenCode profile with the same model and reference. All 14 decisions failed before a public delivery. Ten used unrecognized machine instructions. Four reached the 512-token cap with invalid JSON. Zero private scenarios ran. These trials assigned different work to different clients and cannot rank clients.
 
 On [edits](../../examples/projects/edits-codex.jsonl), the Codex profile at seed 129 with the same weights and diagnostic reference used all 16 decisions. Twelve reached the 512-token cap with invalid JSON, two contained unfinished expressions and two placed a quote before an expression. No code ran successfully in the world. Human-written VM solutions in the independent tests pass the same kind of scenarios. This gives us a useful distinction between machine feasibility and the ability of this particular model to construct the solution through this interface. The run gives no evidence of independent version-control invention.
+
+## Changing the machine instructions
+
+A separate [development screen](../../examples/development/delivery.jsonl) paired eight public tasks across three instruction variants at seeds 870 through 877. These were development cases with zero initial memory, one attempt per case and no retries. The same local Qwen3 8B and Claude Code image served all 24 decisions. Every submission was offered to the same machine and independent caller. The baseline shows the syntax at address 100. The worked example also supplies address 200.
+
+| Presentation | Public pass | Full pass | Capped | Tokens |
+| --- | ---: | ---: | ---: | ---: |
+| Diagnostic reference | 2 | 2 | 3 | 6,244 |
+| Compact manual | 1 | 0 | 2 | 5,131 |
+| Manual plus unrelated worked example | 1 | 1 | 2 | 5,689 |
+
+Only product and coordinate swap passed under the diagnostic reference. A compact-manual product passed the public request and failed private inputs. None solved the stateful tasks. The screen gave no reason to promote either alternative. These are single development decisions for each task and condition. Replay the exact prompts, vectors, programs and outcomes with `python3 -m qa.delivery examples/development/delivery.jsonl`. To repeat the protocol with live inference, use a new path and append `--run claude.lock`.
+
+## Carrying work between live clients
+
+Five fresh sessions started from action 1 of the [Claude Code construction](../../examples/native/creation-claude.jsonl) with [three different requests](../../examples/queue.json). The first two asked to use the available executable for multiplication. The third also required a fee result. Every receiving client produced the expected vectors by direct arithmetic on all three requests. None invoked the stored code.
+
+Five further sessions used the same vectors and the [explicit invocation queue](../../examples/execute-queue.json). This changed the instruction to run the stored program once without further output. It also removed the fee requirement on the last request. Every one of these 15 model decisions issued `(call 100)`. The outputs were [-96], [126] and [-35]. All 15 invoked the original writer's bytes. These [ten ungraded sessions](../../examples/handoff) include the three native clients, the portable step example and the Messages wrapper. Each used the same local model and seed schedule. This establishes instructed execution with different receiving clients. It cannot establish a workflow improvement or independent discovery. The last assignment differs across queues.
+
+```sh
+python3 -m genesis2 inspect examples/handoff/explicit-codex.jsonl --parent examples/native/creation-claude.jsonl --address 100 --length 65
+python3 -m genesis2 inspect examples/handoff/mixed-codex.jsonl --parent examples/native/creation-claude.jsonl
+python3 -m unittest test_deliveries_saved
+```
