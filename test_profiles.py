@@ -202,7 +202,7 @@ class ProfileTests(unittest.TestCase):
     def test_malformed_parts(self):
         for field in [None, [], True, "bad"]:
             for pos in [1, 2]:
-                rows = [
+                rows: list[dict] = [
                     dict(type="step_start"),
                     dict(type="text", part=dict(text="ok")),
                     dict(type="step_finish", part=dict(reason="stop")),
