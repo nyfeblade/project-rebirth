@@ -12,6 +12,22 @@ This design intentionally standardizes model context for controlled comparisons.
 
 The advertised provider model identifiers only select client protocol behavior. The actual model identity comes from the broker. Ignore synthetic CLI cost fields. Inspect the broker record for the measured usage. A pinned image ID establishes which build was selected. Audit any third-party image before trusting the identity of the client inside.
 
+## Pi through the portable contract
+
+Pi 1.10.0 runs in the supervised guest using its print mode, the [portable profile](../../examples/adapters/pi/profile.json) and a small [launcher](../../examples/adapters/pi/client.py). It uses the same Messages exchange available to any compatible client. No new host dispatch type or tool permission is required.
+
+```sh
+python3 -m genesis2 setup pi pi.lock
+python3 -m genesis2 qualify pi.lock --live
+python3 -m qa.tools pi.lock
+python3 -m genesis2 tools pi.lock continuation.jsonl --source examples/native/creation-claude.jsonl --at 1 --queue examples/execute-queue.json
+python3 -m genesis2 verify continuation.jsonl --parent examples/native/creation-claude.jsonl
+```
+
+The approved image includes Node 24.14.0 and only the Pi distribution bundle and package metadata it needs. For cached setup supply both `node-linux-arm64-24.14.0.tgz` and `pi-coding-agent-1.10.0.tgz` alongside an already available pinned base image. Only setup downloads packages. The guest gets a temporary agent directory and a synthetic model configuration. Text runs disable all tools. For supervised tool sessions the launcher enables just the built-in MCP extension and declares only the direct Genesis tool. A useful diagnostic from the prototype was that a final text reply could arrive even when the extension failed to load. The contract also requires the correct calls and returned observations.
+
+See upstream [CLI options](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/cli.md), [custom model settings](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/models.md) and [MCP exposure](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/mcp.md). These references track upstream changes. The commands above were tested with the exact pinned package. The dispatch label remains portable-messages-contract-1. Only the checked conversation and image identity are verified by the portable contract.
+
 ## Adapting another harness
 
 Supply an approved Linux arm64 image based on the same Python runtime. The profile describes only the executable inside this image. No host executable, credentials, shell snippets, external URLs, global settings, persistent caches or extra volumes are accepted. Package any argument translation in your own in-image executable. Include no secrets or user content. Test the profile before using it for data.

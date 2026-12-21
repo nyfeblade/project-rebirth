@@ -145,3 +145,12 @@ python3 -m genesis2 inspect examples/handoff/explicit-codex.jsonl --parent examp
 python3 -m genesis2 inspect examples/handoff/mixed-codex.jsonl --parent examples/native/creation-claude.jsonl
 python3 -m unittest test_deliveries_saved
 ```
+
+## Additional independent client
+
+After the first five paths, Pi 1.10.0 qualified through the existing portable Messages contract. Its [explicit queue](../../examples/handoff/explicit-pi.jsonl) called cell 100 three times. Its [mixed queue](../../examples/handoff/mixed-pi.jsonl) recomputed each result. Its [invoice run](../../examples/projects/invoice-pi.jsonl) used the same settings as Claude Code. All 11 raw submissions and their interpreter receipts matched, including the failed fee calculation and its successful retry. The broker supplies the same canonical model prompts and weights in this comparison. Identical programs here do not suggest the clients generally behave the same outside Genesis.
+
+```sh
+python3 -m genesis2 compare examples/projects/invoice-claude.jsonl examples/projects/invoice-pi.jsonl
+python3 -m unittest test_pi_evidence
+```

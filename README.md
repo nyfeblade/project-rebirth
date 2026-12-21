@@ -38,7 +38,7 @@ The bundled Claude Code, Codex and OpenCode profiles dispatch native MCP tool ca
 
 ## Run a controlled study
 
-Use `setup codex codex.lock` or `setup opencode opencode.lock` to switch clients. Each fresh worker makes a single native text round trip per attempt. All three clients use the same broker policy. Here the model is free to leave useful infrastructure in memory as the task changes.
+Use `setup codex codex.lock`, `setup opencode opencode.lock` or `setup pi pi.lock` to switch clients. Pi uses the portable Messages adapter with its native MCP extension. Each fresh worker makes a single native text round trip per attempt. All three clients use the same broker policy. Here the model is free to leave useful infrastructure in memory as the task changes.
 
 ```sh
 python3 -m genesis2 run claude.lock study.jsonl --mission revisions --workers 2 --dry-run
