@@ -135,7 +135,10 @@ def check_image(obj, image):
     _fields(obj, dict(Id=image_id(image), Architecture="arm64", Os="linux"))
     cfg = _object(obj.get("Config"))
     require(
-        not any(cfg.get(k) for k in ("Volumes", "OnBuild", "Labels", "ExposedPorts")),
+        cfg.get("OnBuild") in (None, [])
+        and all(
+            cfg.get(k) in (None, {}) for k in ("Volumes", "Labels", "ExposedPorts")
+        ),
         "image has unexpected metadata, volumes, build triggers or ports",
     )
     env = _strings(cfg.get("Env", []))
@@ -280,7 +283,9 @@ def _policy(obj, cid, image, owner, script, *, started):
         ),
     )
     require(
-        not h.get("Mounts") and not h.get("Sysctls") and not h.get("StorageOpt"),
+        h.get("Mounts") in (None, [])
+        and h.get("Sysctls") in (None, {})
+        and h.get("StorageOpt") in (None, {}),
         "unexpected host overrides",
     )
     require(

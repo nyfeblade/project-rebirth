@@ -239,3 +239,24 @@ class Lifecycle(unittest.TestCase):
                 self.assertEqual(self.state, "absent")
                 with self.assertRaises(s.Refused):
                     c.proof()
+
+    def test_optional_policy_shapes(self):
+        for phase in ("created", "running", "done"):
+            for field, empty in (("Mounts", []), ("StorageOpt", {}), ("Sysctls", {})):
+                for value in (False, 0, "", {} if empty == [] else []):
+                    with self.subTest(phase=phase, field=field, value=value):
+                        self.overrides = {phase: ("HostConfig." + field, value)}
+                        with self.assertRaises(s.Refused), self.launch():
+                            pass
+                        self.assertEqual(self.state, "absent")
+
+    def test_start_failure_hint(self):
+        self.c.read.side_effect = s.Refused("guest text")
+        with (
+            self.assertRaisesRegex(s.Refused, "mount.*operations.md") as failure,
+            self.launch(),
+        ):
+            self.fail("authorized")
+        self.assertNotIn("guest text", str(failure.exception))
+        self.c.send.assert_not_called()
+        self.assertEqual(self.state, "absent")

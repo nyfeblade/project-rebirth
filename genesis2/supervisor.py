@@ -141,7 +141,12 @@ def session(d: Docker, image: str, *, timeout: int = 120):
         check_created(obj, cid, image, owner, script)
         require(obj.get("Name") == "/genesis-" + owner, "container name mismatch")
         with d.open("start", "-ia", cid, timeout=timeout) as wire:
-            ready = wire.read()
+            try:
+                ready = wire.read()
+            except Refused:
+                raise Refused(
+                    "guest bootstrap failed before authorization. Check startup deadlines, mount layout and kernel policy in docs/v2/operations.md"
+                ) from None
             require(
                 encode(ready) == encode(expected()), "guest runtime verification failed"
             )

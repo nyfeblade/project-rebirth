@@ -45,6 +45,19 @@ class PolicyTests(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(iso.Refused):
                 iso.check_image(image | change, IMAGE)
 
+    def test_optional_metadata(self):
+        image = dict(Id=IMAGE, Architecture="arm64", Os="linux")
+        for field in ("Volumes", "Labels", "ExposedPorts", "OnBuild"):
+            empty = [] if field == "OnBuild" else {}
+            for value in (None, empty):
+                iso.check_image(image | dict(Config={field: value}), IMAGE)
+            for value in (False, 0, "", {} if empty == [] else []):
+                with (
+                    self.subTest(field=field, value=value),
+                    self.assertRaises(iso.Refused),
+                ):
+                    iso.check_image(image | dict(Config={field: value}), IMAGE)
+
     def test_argument_identity(self):
         for image, label in [
             (IMAGE, "name"),
