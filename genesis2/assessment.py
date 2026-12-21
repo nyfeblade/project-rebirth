@@ -262,7 +262,7 @@ def assess(path, sheet, *, parent=None):
         fuel=sum(r["fuel"] for r in jobs),
         scored=sum(r["status"] != "unscored" for r in jobs),
         matched=sum(r["status"] == "match" for r in jobs),
-        **vm_calls.combine(r for r in jobs),
+        **vm_calls.combine(jobs),
         prior_calls=sum(r["prior_calls"] for r in jobs),
         requires_memory=sum(
             r["status"] == "match" and not r["blank"]["match"] for r in jobs

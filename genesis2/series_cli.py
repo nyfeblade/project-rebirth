@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 
+from . import vm_calls
 from . import operator, schedule, series
 from .broker import driver_id
 from .evidence import read_object
@@ -87,6 +88,7 @@ def display(data):
         print(
             f"{row['index']:>7}   {row['client']:<18} {row['mode']:<10} {used:>7}    {done:>8}   {row['prior_calls']:>5}   {row['cross_session_calls']:>15}"
         )
+        vm_calls.display(row)
     totals = data["totals"]
     print(
         f"{totals['calls']} calls · {totals['tokens']} tokens · {totals['fuel']} fuel · {totals['elapsed']:.2f} s in sessions"

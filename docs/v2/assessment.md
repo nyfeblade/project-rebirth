@@ -73,7 +73,7 @@ Recorded tokens and fuel include setup, failed attempts and unscored tasks. Offl
 
 ## Attempted calls and retained work
 
-The public VM call counts in `--json assess` cover each job and the total. You can also find them by arm in `verify` and by request, block and run in `score-stream`. These count recorded call frames, including nested calls and attempts from failed transactions. Private probes, additional checks and blank-memory replays are excluded.
+The public VM call counts in `--json assess` cover each job and the total. You can also find them by session and total in `verify-series`, by arm in `verify` and by request, block and run in `score-stream`. These count recorded call frames, including nested calls and attempts from failed transactions. Private probes, additional checks and blank-memory replays are excluded. The project customer simulation reports an aggregate number of calls separately in `example.calls`. It has no individual frame traces in the builder receipt and is excluded from these counts.
 
 * `vm_attempted` equals `vm_returned` plus `vm_faulted`. A call can return before a later instruction in the same transaction faults. Its return still counts even if the machine rolls back its effects.
 * `vm_unresolved` counts attempts that faulted before resolving a nonempty, printable, terminated source. An invalid address is one example.

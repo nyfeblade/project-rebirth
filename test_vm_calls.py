@@ -92,3 +92,16 @@ class VMCalls(TestCase):
             self.assertIn("2 VM calls", text.getvalue())
             self.assertIn("2 faulted", text.getvalue())
             self.assertIn("2 on inherited source", text.getvalue())
+
+    def test_series(self):
+        from io import StringIO
+        from contextlib import redirect_stdout
+        from genesis2 import series, series_cli
+
+        result = series.replay(ROOT / "versions/memory/753-1-0")
+        self.assertEqual(observed_counts(result["sessions"][2]), counts(2, 0, 2, 0, 2))
+        self.assertEqual(observed_counts(result["totals"]), counts(2, 0, 2, 0, 2))
+        stream = StringIO()
+        with redirect_stdout(stream):
+            series_cli.display(result)
+        self.assertIn("2 VM calls", stream.getvalue())

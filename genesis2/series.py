@@ -3,6 +3,7 @@
 from pathlib import Path
 import stat
 
+from . import vm_calls
 from . import interactive, reports
 from .broker import driver_id, validate_seed
 from .evidence import Reader, Writer, opened
@@ -143,6 +144,7 @@ def _member(folder, number, slot, parent, mode):
         commits=stats["commits"],
         tokens=stats["tokens"],
         fuel=stats["fuel"],
+        **vm_calls.combine([stats]),
         prior_calls=stats["prior_calls"],
         cross_session_calls=cross_session,
         elapsed=result.session_elapsed,
@@ -205,6 +207,7 @@ def replay(folder):
             "elapsed",
         )
     }
+    totals.update(vm_calls.combine(sessions))
     return summary(meta) | dict(
         status="Verified", digest=digest, sessions=sessions, totals=totals
     )

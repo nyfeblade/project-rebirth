@@ -54,7 +54,7 @@ def _request(row):
 
 def _count(rows):
     return dict(
-        **vm_calls.combine(r for r in rows),
+        **vm_calls.combine(rows),
         requests=len(rows),
         correct=sum(r["correct"] for r in rows),
         failed=sum(not r["delivered"] for r in rows),
