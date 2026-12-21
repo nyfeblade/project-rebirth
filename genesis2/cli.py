@@ -18,6 +18,8 @@ from . import (
     operator,
     series_cli,
     assessment_cli,
+    qualification,
+    interactive,
 )
 from .cancellation import managed_stops
 from .broker import Broker, lock, qualify, validate_lock
@@ -84,7 +86,14 @@ def parser():
     sub = subs.add_parser("qualify", help="require verified client round trip")
     sub.add_argument("lock", type=Path)
     sub.add_argument(
-        "--live", action="store_true", help="include one real pinned model call"
+        "--live",
+        action="store_true",
+        help="include one real pinned model call, plus two with --tools",
+    )
+    sub.add_argument(
+        "--tools",
+        action="store_true",
+        help="test fixed, directed and free-order dispatch in three fresh guests",
     )
     model_arg(sub)
     sub = subs.add_parser(
@@ -279,6 +288,8 @@ def dispatch(a):
                 fixture=fixture,
             )
     identity = validate_lock(read_object(a.lock))
+    if a.command == "qualify" and a.tools:
+        interactive.require_tools(identity)
     name = identity["profile"]["name"]
     with Docker(a.socket) as d:
         if a.command == "cleanup":
@@ -308,8 +319,12 @@ def dispatch(a):
                 image=identity["image"],
                 fixture=qualify(d, identity),
             )
+            if a.tools:
+                result["tools"] = qualification.tools(d, identity)
             if a.live:
                 result["live"] = live(d, identity, a.model)
+                if a.tools:
+                    result["live_tools"] = qualification.live(d, identity, a.model)
             return result
         require(a.command == "benchmark", "unknown operation")
         config = {key: getattr(a, key) for key in [*engine.LIMITS, "select"]}
@@ -364,6 +379,11 @@ def display(data):
         print("Guest root read-only · loopback only · removed")
         if "fixture" in data:
             print("Synthetic round trip verified")
+        if "tools" in data:
+            for item in data["tools"]["sessions"]:
+                print(
+                    f"Synthetic {item['mode']} · {item['actions']}/{item['limit']} actions · {item['commits']} committed · {item['reused']} used prior code"
+                )
         if "live" in data:
             result = data["live"]
             print(result["weight_policy"], "weights ·", result["answer"]["model"])
@@ -372,6 +392,11 @@ def display(data):
                 "passed" if result["objective_passed"] else "failed",
             )
             print(ascii(result["answer"]["raw"][:500]))
+        if "live_tools" in data:
+            info = data["live_tools"]
+            print(
+                f"Live tool dispatch verified · {sum(info['matches'])}/2 outputs correct · {info['input_tokens']} input and {info['output_tokens']} output tokens"
+            )
 
 
 def main(argv=None):

@@ -65,14 +65,19 @@ def validate_config(config):
         validate_seed(config["seed"] + config["steps"] - 1)
 
 
-def header(identity, model, config, driver, version=PROMPT_VERSION, *, parent=None):
-    check_version(version)
-    validate_lock(identity)
+def require_tools(identity):
     profile = identity["profile"]
     require(
         profile["version"] == 2 or profile["name"] in ("claude", "codex", "opencode"),
         "native MCP loop requires a registered native tool client",
     )
+
+
+def header(identity, model, config, driver, version=PROMPT_VERSION, *, parent=None):
+    check_version(version)
+    validate_lock(identity)
+    require_tools(identity)
+    profile = identity["profile"]
     selection = resolve(model)
     require(
         type(driver) is str and re.fullmatch("[0-9a-f]{64}", driver),
@@ -252,6 +257,79 @@ def _finish(meta, session_state, proof, elapsed, seconds):
     return record
 
 
+class _Exchange:
+    """One supervised session. Preserve accounting across a failed dispatch."""
+
+    def __init__(self):
+        self.attempts = 0
+        self.seconds = 0.0
+        self.last: dict | None = None
+
+    def serve(self, docker, meta, state, first, provider, record, start, observe=None):
+        identity = meta["identity"]
+        steps = meta["config"]["steps"]
+        seed = meta["config"]["seed"]
+        directed = isinstance(state, initiative.Session)
+        with session(docker, identity["image"], timeout=900) as client:
+            wire = client.wire
+            wire.send(
+                dict(
+                    op="directed" if directed else "tools",
+                    profile=identity["profile"],
+                    task=first,
+                    steps=steps,
+                )
+            )
+            while not state.done:
+                i = state.used + 1
+                expect(wire, kind="infer", index=i, task=text_id(first))
+                task = state.task()
+                current = seed + i - 1
+                self.attempts += 1
+                self.last = None
+                if isinstance(state, agenda.Session):
+                    answer = provider.ask(
+                        task, current, mode="choice", choices=state.choices
+                    )
+                else:
+                    answer = provider.ask(
+                        task,
+                        current,
+                        mode="decision" if directed else "machine",
+                    )
+                _usage(answer)
+                self.last = answer
+                self.seconds += answer["seconds"]
+                if isinstance(state, agenda.Session):
+                    program = state.select(answer["raw"])["program"]
+                elif directed:
+                    program = initiative.parse(answer["raw"])[0]
+                else:
+                    program = action(answer)
+                wire.send(
+                    dict(
+                        kind="dispatch",
+                        index=i,
+                        program=program,
+                        input=answer["input"],
+                        output=answer["output"],
+                    )
+                )
+                expect(wire, kind="call", index=i, program=program)
+                event, value = state.accept(answer)
+                frame = dict(kind="observation", value=value)
+                if state.done and state.used < steps:
+                    frame["end"] = True
+                wire.send(frame)
+                expect(wire, kind="returned", index=i, sha256=event["returned"])
+                record(event)
+                self.last = None
+                if observe is not None:
+                    observe(deepcopy(event))
+            expect(wire, kind="done", steps=state.used)
+        return _finish(meta, state, client.proof(), monotonic() - start, self.seconds)
+
+
 def run(
     path,
     docker,
@@ -292,77 +370,20 @@ def run(
     meta = header(identity, model, config, driver_id(), version, parent=parent)
     # A caller may reuse its input objects during progress reporting.
     meta = deepcopy(meta)
-    identity = meta["identity"]
     state = _controller(meta)
     first = state.task()
-    seconds = 0.0
     start = monotonic()
     with Writer(path) as out:
         out.put(meta)
         provider = Provider(model)
-        attempts = 0
-        last = None
+        exchange = _Exchange()
         try:
-            with session(docker, identity["image"], timeout=900) as client:
-                wire = client.wire
-                wire.send(
-                    dict(
-                        op="directed" if self_direction or choose_order else "tools",
-                        profile=identity["profile"],
-                        task=first,
-                        steps=steps,
-                    )
-                )
-                while not state.done:
-                    i = state.used + 1
-                    expect(wire, kind="infer", index=i, task=text_id(first))
-                    task = state.task()
-                    current = seed + i - 1
-                    attempts += 1
-                    last = None
-                    if isinstance(state, agenda.Session):
-                        answer = provider.ask(
-                            task, current, mode="choice", choices=state.choices
-                        )
-                    else:
-                        answer = provider.ask(
-                            task,
-                            current,
-                            mode="decision" if self_direction else "machine",
-                        )
-                    _usage(answer)
-                    last = answer
-                    seconds += answer["seconds"]
-                    if isinstance(state, agenda.Session):
-                        program = state.select(answer["raw"])["program"]
-                    elif self_direction:
-                        program = initiative.parse(answer["raw"])[0]
-                    else:
-                        program = action(answer)
-                    wire.send(
-                        dict(
-                            kind="dispatch",
-                            index=i,
-                            program=program,
-                            input=answer["input"],
-                            output=answer["output"],
-                        )
-                    )
-                    expect(wire, kind="call", index=i, program=program)
-                    event, value = state.accept(answer)
-                    frame = dict(kind="observation", value=value)
-                    if state.done and state.used < steps:
-                        frame["end"] = True
-                    wire.send(frame)
-                    expect(wire, kind="returned", index=i, sha256=event["returned"])
-                    out.put(event)
-                    last = None
-                    if observe is not None:
-                        observe(deepcopy(event))
-                expect(wire, kind="done", steps=state.used)
-            out.put(_finish(meta, state, client.proof(), monotonic() - start, seconds))
+            end = exchange.serve(
+                docker, meta, state, first, provider, out.put, start, observe
+            )
+            out.put(end)
         except BaseException:
-            out.failure(attempts=attempts, unconfirmed=last)
+            out.failure(attempts=exchange.attempts, unconfirmed=exchange.last)
             raise
         return out.commit()
 
