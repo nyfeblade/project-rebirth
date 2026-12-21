@@ -79,6 +79,7 @@ def problem(index, seed, test):
         return x, result
 
     public = [case(x) for x in ([], [0], [3, 0, -1, 2], [-3, 4, 0, 0, 1])]
+    public[-1] = case([rng.randint(-13, 5), 4, 0, 0, 1])
     hidden = (
         [
             case([rng.choice([0, rng.randint(-30, 30)]) for _ in range(n)])
@@ -97,7 +98,8 @@ Available operations ONLY: integers, flat lists, + - * // %, comparisons, list i
 Existing definitions: {json.dumps(bank, sort_keys=True)}
 TASK: {instruction}
 Examples [input, expected]: {json.dumps(public)}
-{error}"""
+{error}
+Every function except len must be defined. No sum builtin. Recursion must terminate."""
 
 
 def demo(message, seed):

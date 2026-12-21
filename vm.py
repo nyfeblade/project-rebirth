@@ -6,6 +6,7 @@ import keyword
 import operator
 import re
 import warnings
+from typing import Any
 
 _BINARY = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
            ast.FloorDiv: operator.floordiv, ast.Mod: operator.mod}
@@ -79,7 +80,7 @@ def parse(source, bank):
 def execute(root, x, functions, inherited, used, meter):
     # Explicit continuations keep guest recursion off the host call stack.
     todo = [("visit", root, value(x))]
-    stack = []
+    stack: list[Any] = []  # heterogeneous operands validated by value()
     start = meter[0]
     while todo:
         action, n, arg = todo.pop()

@@ -101,6 +101,7 @@ class Provider:
         if (data.get('model') != self.model or data.get('done') is not True
                 or not isinstance(message, dict) or message.get('tool_calls')
                 or not isinstance(message.get('content'), str)
+                or len(message["content"]) > 65536
                 or type(given) is not int or not 0 <= given <= 8192
                 or type(generated) is not int or not 0 <= generated <= 512):
             raise ValueError('Invalid Ollama completion or token counts')

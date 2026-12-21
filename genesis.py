@@ -76,7 +76,7 @@ def replay(file, observe):
             type(a) is dict
             and set(a) == {"input", "output", "seconds", "raw"}
             and type(a["raw"]) is str
-            and len(a["raw"]) <= 1048576
+            and len(a["raw"]) <= 65536
             and type(a["input"]) is int
             and 0 <= a["input"] <= 8192
             and type(a["output"]) is int

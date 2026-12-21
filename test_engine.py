@@ -85,3 +85,9 @@ class Trials(unittest.TestCase):
         rows = self.trial(policy, tries=1, select=True, generations=2)
         self.assertEqual(rows[8]["parents"], [1, 1])
         self.assertEqual(rows[9]["before"], {"total": e.KIT["total"]})
+
+    def test_machine_prompt(self):
+        self.assertIn('No sum builtin',e.prompt({},'task',[],''))
+
+    def test_public_variation(self):
+        self.assertNotEqual(e.problem(0,7,False)[2], e.problem(0,107,False)[2])

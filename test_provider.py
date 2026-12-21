@@ -73,3 +73,9 @@ class ProviderTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             Provider(NAME).ask('a'*1000000, 1)
         self.assertEqual(self.conn.request.call_count, 1)
+
+    def test_unreplayable_content(self):
+        bad=dict(CHAT,message={'content':'a'*65537})
+        self.queue(reply(TAGS),reply(TAGS),reply(bad),reply(TAGS))
+        with self.assertRaises(ValueError):
+            Provider(NAME).ask('prompt',42)
