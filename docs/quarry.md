@@ -1,6 +1,6 @@
-# Quarry experiment
+# Project Rebirth · Quarry
 
-Quarry gives a signed-in Opus 5.5 instance a continuing engineering job in Loom. Its only durable workspace is a zero-initialized 64 KiB image. The agent owns the schema implementation, algorithms, tools, notes and address layout. Genesis supplies a SQL contract, native dispatch verification and feedback on disposable clones. See the exact contract in `genesis2/quarry.py`.
+Quarry gives a signed-in Opus 5.5 instance a continuing engineering job in Loom. Its only durable workspace is a zero-initialized 64 KiB image. The agent owns the schema implementation, algorithms, tools, notes and address layout. Project Rebirth supplies a SQL contract, native dispatch verification and feedback on disposable clones. See the exact contract in `genesis2/quarry.py`.
 
 Start with a qualified Claude Code lock from the lab. Put it at `../ClaudeCode.lock` and use a new private directory for each experiment. Running the worker consumes subscription usage. Its $25 threshold is based on CLI estimates and cannot control account charges.
 

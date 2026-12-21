@@ -1,4 +1,4 @@
-# Antigravity in Genesis
+# Antigravity in Project Rebirth
 
 This is a separate run of the 200 C contracts using the Antigravity CLI bundled with Gemini for macOS and the gemini-4-neon-high model. The two Astra runs have their own state. Only the scenario seed is imported from Continuum. The VM boot files are copies of the Raw C build. No other run's submissions or hints are included.
 

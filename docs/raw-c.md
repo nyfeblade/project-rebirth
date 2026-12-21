@@ -1,4 +1,4 @@
-# Raw C · Genesis
+# Raw C · Project Rebirth
 
 This experiment runs the same 200 customer contracts as Continuum in a separate ARM64 VM. It starts with zero working memory and an empty archive. The Loom run stays independent. The only data read from its database is the scenario seed. A submission is measured against the same three batches of eight checks as the corresponding Loom assignment. Each batch includes a repeated boundary case. Passing is evidence on those inputs only.
 

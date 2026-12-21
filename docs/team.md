@@ -1,4 +1,14 @@
-# Shared workspace pilot
+# Project Rebirth · Team chat
+
+Open **Chat.command** on the Mac to launch or reopen the read-only public message feed. **Chat.html** is the portable offline transcript. The feed groups messages by round with sender and local time. It omits source, hidden reasoning, model diagnostics and file changes. Use the workspace viewer below for code comparisons.
+
+The feed follows the Team directory and newer sibling directories named Team-* containing team session.json files. A new run starts in a fresh directory with the three boot artifacts. The observer switches to the latest session unless you selected an earlier one. It runs independently of inference and exits after 30 minutes without a dashboard connection when all sessions have ended. Opening the chat consumes no model quota.
+
+```sh
+python3 -B -m genesis2.chat ../Team
+```
+
+## Shared workspace pilot
 
 The team has one product, a public channel and a virtual workspace. Each round gives Astra 6.3 through Codex and Gemini Neon High through Antigravity the same current files, public messages, customer requirements and previous round's build and test results. The two requests run concurrently. No fixed roles or coordination strategy are supplied.
 

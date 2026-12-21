@@ -1,8 +1,8 @@
-# Genesis research charter
+# Project Rebirth research charter
 
 What would a computing stack look like if intelligent machines designed it for their own use? Which parts would perform better than the alternatives we already have?
 
-Genesis gives an agent real work, a minimal environment and the freedom to decide how to work. The agent keeps its training. Humans specify outcomes, budgets, safety boundaries and how results will be judged. The design is open. A familiar solution, an unfamiliar one and a decision to build nothing extra are all valid outcomes.
+Project Rebirth gives an agent real work, a minimal environment and the freedom to decide how to work. The agent keeps its training. Humans specify outcomes, budgets, safety boundaries and how results will be judged. The design is open. A familiar solution, an unfamiliar one and a decision to build nothing extra are all valid outcomes.
 
 This document is for the experimenters. Keep it, the evaluation criteria for tool discovery and the other agents’ solutions out of model context.
 

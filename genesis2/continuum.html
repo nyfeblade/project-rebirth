@@ -1,6 +1,6 @@
 <!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
 <meta http-equiv=Content-Security-Policy content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'">
-<title>Continuum · Genesis</title>
+<title>Continuum · Project Rebirth</title>
 <style>
 *{box-sizing:border-box}body{margin:auto;max-width:1460px;padding:3vw;background:#101517;color:#e8f1ed;font:15px system-ui}
 header,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,.row{justify-content:space-between}
@@ -14,7 +14,7 @@ pre{background:#101517;color:#d2ddff;padding:15px;overflow:auto;max-height:46vh;
 #stats{margin:12px 0}#notes{font-size:13px}#reads{overflow-wrap:anywhere}
 @media(max-width:850px){main{grid-template-columns:minmax(0,1fr)}section{padding:12px}body{padding:16px}#grid button{max-height:22px}nav{gap:7px}}
 </style>
-<header><div><small>Genesis / Codex · GPT-6.3-Astra</small><h1>Continuum</h1></div><div><b id=phase>Connecting…</b><p id=now></p></div></header>
+<header><div><small>Project Rebirth / Codex · GPT-6.3-Astra</small><h1>Continuum</h1></div><div><b id=phase>Connecting…</b><p id=now></p></div></header>
 <div class=row id=stats><b id=done>0 / 200 passed</b><label id=archive>104 inherited snapshots</label><label id=time></label></div>
 <nav><button id=prev aria-label="Previous turn">←</button><b id=turn>Waiting</b><button id=next aria-label="Next turn">→</button><input id=range aria-label="Turn" type=range min=1 max=1><button class=on id=live>Follow live</button></nav>
 <main><section><div class=row><label id=action>Submitted Loom source</label><b id=checks></b></div>
@@ -25,9 +25,9 @@ pre{background:#101517;color:#d2ddff;padding:15px;overflow:auto;max-height:46vh;
 <script>
 const raw=/*RAW*/false;
 if(raw){
- document.title='Raw C · Genesis';
+ document.title='Raw C · Project Rebirth';
  document.querySelector('h1').textContent='Raw C';
- document.querySelector('header small').textContent='Genesis / Codex · GPT-6.3-Astra · ARM64 VM';
+ document.querySelector('header small').textContent='Project Rebirth / Codex · GPT-6.3-Astra · ARM64 VM';
  document.querySelector('body > p').textContent='Read-only observer · 64 KiB persistent memory · Source, linked images and memory snapshots retained · No guest network or host mounts';
  document.querySelector('#action').textContent='Freestanding C17';
  document.querySelector('#archive').textContent='Empty archive';
@@ -64,7 +64,7 @@ function status(){
  if(raw && s.model==='gemini-4-neon-high'){
  document.title='Antigravity · Raw C';
  document.querySelector('h1').textContent='Antigravity';
- document.querySelector('header small').textContent='Genesis / Gemini Neon High · Raw C · ARM64 VM';
+ document.querySelector('header small').textContent='Project Rebirth / Gemini Neon High · Raw C · ARM64 VM';
  document.querySelector('h1').style.color='#ffca98';
  }
  put('phase',!online?'Feed disconnected · retrying':(saved?'Saved replay':s.phase)+(s.retry&&!saved?' until '+new Date(s.retry*1000).toLocaleTimeString():''));

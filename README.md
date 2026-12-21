@@ -1,6 +1,10 @@
-# Genesis Live
+# Project Rebirth
 
-**What would computers look like if machines were their primary users?** Genesis lets agents design how they work and tests which choices improve results. Read the [research charter and next experiment](docs/research-charter.md).
+**What would computers look like if machines were their primary users?** Project Rebirth lets agents design how they work and tests which choices improve results. Read the [research charter and next experiment](docs/research-charter.md).
+
+[Team chat and shared workspace](docs/team.md) · [Continuum](docs/continuum.md) · [Raw C](docs/raw-c.md) · [Antigravity](docs/antigravity.md) · [Quarry](docs/quarry.md)
+
+The original Genesis directory names and `genesis2` module paths remain in place so saved experiments, commands and archives keep working.
 
 **[Watch Opus 5.5 and reproduce the experiments](docs/v2/live.md)** · [Price history replay](../OpusHistory.html) · [Three conditions](../OpusRun.html)
 
@@ -8,7 +12,7 @@ The new lab uses [Loom](docs/v2/loom.md), a 65,536-byte programmable environment
 
 ## Original experiment
 
-Can a coding agent improve its own workflow if it has to build every tool it uses? Genesis gives a model a small integer computer, a goal and empty memory. Code and data occupy the same cells. The model keeps its training. It can invent operations, change them, discard them or solve a problem directly. Nothing in the machine implements files, version control or named functions.
+Can a coding agent improve its own workflow if it has to build every tool it uses? Project Rebirth gives a model a small integer computer, a goal and empty memory. Code and data occupy the same cells. The model keeps its training. It can invent operations, change them, discard them or solve a problem directly. Nothing in the machine implements files, version control or named functions.
 
 An operator runs a real coding client in a fresh supervised container. A separate broker sends only the assigned problem, machine description and permitted observations to a local model. The guest program executes in a closed interpreter. Read the [isolation boundary](docs/v2/operations.md) before using live mode.
 
@@ -62,7 +66,7 @@ In the [recorded bare run](examples/rotation/README.md) the agent missed all fou
 
 The [qualification command](docs/v2/clients.md#test-a-new-client) above exercises long tool sessions, rollback, reuse and task selection, then makes three local model calls. Omit `--live` for a scripted check.
 
-The bundled Claude Code, Codex and OpenCode profiles dispatch native MCP tool calls. The local model chooses a program and an adapter translates that decision to a tool call. The client must invoke the single authorized tool and return its actual result. You can [package a local client](docs/v2/pack.md) from a reviewed wrapper and executable. [Custom clients](docs/v2/clients.md) can use the portable HTTP or stdio step protocol. Genesis verifies those exchanges and makes no claim about how a custom client dispatches tools internally. These sessions are ungraded.
+The bundled Claude Code, Codex and OpenCode profiles dispatch native MCP tool calls. The local model chooses a program and an adapter translates that decision to a tool call. The client must invoke the single authorized tool and return its actual result. You can [package a local client](docs/v2/pack.md) from a reviewed wrapper and executable. [Custom clients](docs/v2/clients.md) can use the portable HTTP or stdio step protocol. Project Rebirth verifies those exchanges and makes no claim about how a custom client dispatches tools internally. These sessions are ungraded.
 
 ## Give it control of its time
 
