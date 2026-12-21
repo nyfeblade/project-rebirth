@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from . import strategies
 from . import vm_calls
 from . import stream, stream_core
 from .evidence import digest, read_object
@@ -29,6 +30,7 @@ def parser(subs):
 
 def _request(row):
     receipt = row["receipt"]
+    planning = strategies.facts(row)
     answer = row["answer"]
     interrupted = row["prior"] is not None and answer is not None
     return dict(
@@ -43,8 +45,11 @@ def _request(row):
         interrupted=interrupted,
         recovered=interrupted and receipt["committed"],
         inference=answer is not None,
-        tokens=answer["input"] + answer["output"] if answer is not None else 0,
-        elapsed=answer["elapsed"] if answer is not None else 0.0,
+        strategy=row.get("strategy"),
+        planning=planning,
+        calls=int(answer is not None) + int(planning is not None),
+        tokens=strategies.usage(row, "input") + strategies.usage(row, "output"),
+        elapsed=strategies.usage(row, "elapsed"),
         transactions=len(row["parts"]),
         fuel=receipt["fuel"],
         **vm_calls.observe(receipt["calls"]),
@@ -61,7 +66,12 @@ def _count(rows):
         wrong=sum(r["delivered"] and not r["correct"] for r in rows),
         automatic=sum(not r["inference"] for r in rows),
         automatic_correct=sum(not r["inference"] and r["correct"] for r in rows),
-        calls=sum(r["inference"] for r in rows),
+        calls=sum(r["calls"] for r in rows),
+        planning_calls=sum(r["planning"] is not None for r in rows),
+        planning_tokens=sum(
+            r["planning"]["tokens"] for r in rows if r["planning"] is not None
+        ),
+        code_calls=sum(r["inference"] for r in rows),
         interruptions=sum(r["interrupted"] for r in rows),
         recoveries=sum(r["recovered"] for r in rows),
         **{
@@ -92,9 +102,12 @@ def _score(path, sheet, explain):
     for n in range(1, len(header["plan"]["blocks"]) + 1):
         blocks.append(dict(block=n, **_count([r for r in rows if r["block"] == n])))
     mode = "manual" if header["config"]["manual"] else "choice"
-    design = header | dict(config=dict(seed=header["config"]["seed"]))
+    design = header | dict(
+        config={k: v for k, v in header["config"].items() if k != "manual"}
+    )
     return encode(design), dict(
         mode=mode,
+        order=header["config"].get("order"),
         model=header["model"],
         model_digest=header["digest"],
         seed=header["config"]["seed"],
@@ -134,7 +147,7 @@ def score(log, sheet, against=None, *, explain=False):
         alternate, other = _score(against, sheet, explain)
         require(
             design == alternate,
-            "different plan, client, seed, model, driver or prompt version",
+            "different plan, client, seed, model, driver, order or prompt version",
         )
         comparison = _compare(run, other)
         runs.append(other)
@@ -193,6 +206,10 @@ def display(data):
             )
         totals = run["totals"]
         vm_calls.display(totals)
+        if run["order"]:
+            print(
+                f"Strategy order {run['order']} · {totals['planning_calls']} planning decisions · {totals['planning_tokens']} planning tokens · {totals['code_calls']} code decisions"
+            )
         print(
             f"{totals['correct']}/{totals['requests']} correct · {totals['automatic_correct']} correct without inference · {totals['automatic']} unattended"
         )

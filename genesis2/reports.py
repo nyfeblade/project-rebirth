@@ -37,6 +37,17 @@ def counters(graded):
     )
 
 
+def charge(stats, answer):
+    stats["attempts"] += int(answer is not None)
+    if answer is not None:
+        for name in ("input", "output"):
+            stats[name + "_tokens"] += answer[name]
+            stats["tokens"] += answer[name]
+        stats["model_seconds"] += answer["seconds"]
+        if "elapsed" in answer:
+            stats["elapsed"] = (stats["elapsed"] or 0.0) + answer["elapsed"]
+
+
 def add(stats, answer, receipt, final):
     if "source_bytes" in receipt:
         for field in ("source_bytes", "wire_bytes", "over_limit", "retained"):
@@ -52,20 +63,13 @@ def add(stats, answer, receipt, final):
             ("public_deliveries", int(receipt["locked"])),
         ):
             stats[key] = stats.get(key, 0) + amount
-    stats["attempts"] += int(answer is not None)
     stats["tasks"] += int(final)
     if stats["passed"] is not None:
         stats["passed"] += int(receipt["passed"])
     stats["commits"] += int(receipt["committed"])
     if receipt["committed"]:
         stats["writes"] += len(receipt["touched"])
-    if answer is not None:
-        for name in ("input", "output"):
-            stats[name + "_tokens"] += answer[name]
-            stats["tokens"] += answer[name]
-        stats["model_seconds"] += answer["seconds"]
-        if "elapsed" in answer:
-            stats["elapsed"] = (stats["elapsed"] or 0.0) + answer["elapsed"]
+    charge(stats, answer)
     for name in ("fuel", "public_fuel", "probes"):
         stats[name] += receipt[name]
     stats["probes_passed"] += sum(p["passed"] for p in receipt["checks"])
@@ -131,6 +135,12 @@ def summarize(
     pairs = {}
     jobs = dict(
         requests=0,
+        code_calls=0,
+        planning_calls=0,
+        planning_tokens=0,
+        plans_once=0,
+        plans_batch=0,
+        plans_invalid=0,
         automatic=0,
         install=0,
         direct=0,
@@ -155,6 +165,15 @@ def summarize(
             pairs.setdefault(key, {})[arm] = receipt["passed"]
         if "route" in row:
             jobs["requests"] += 1
+            jobs["code_calls"] += int(row["answer"] is not None)
+            if row.get("planning") is not None:
+                plan = row["planning"]
+                charge(arms[arm], plan["answer"])
+                jobs["planning_calls"] += 1
+                jobs["planning_tokens"] += (
+                    plan["answer"]["input"] + plan["answer"]["output"]
+                )
+                jobs["plans_" + plan["choice"]] += 1
             jobs[row["route"]] += 1
             jobs["transactions"] += len(row["parts"])
             jobs["activations"] += sum(

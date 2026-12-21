@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from . import strategies
 from . import vm_calls
 from .evidence import write_object
 from .experiments import checkpoint
@@ -90,6 +91,10 @@ def describe(row):
             k: row[k]
             for k in ("block", "position", "route", "prior", "handler", "parts")
         }
+        if "strategy" in row:
+            stream_fields.update(
+                strategy=row["strategy"], planning=strategies.facts(row)
+            )
         if a is None:
             stream_fields["program"] = f"(call {row['prior']})"
     r = row["receipt"]
@@ -126,8 +131,8 @@ def describe(row):
         turn=row.get("turn", 1),
         final=row.get("final", True),
         raw=a["raw"] if a is not None else None,
-        tokens=a["input"] + a["output"] if a is not None else 0,
-        seconds=a["seconds"] if a is not None else 0.0,
+        tokens=strategies.usage(row, "input") + strategies.usage(row, "output"),
+        seconds=strategies.usage(row, "seconds"),
         passed=r["passed"],
         committed=r["committed"],
         output=r["output"],
@@ -363,6 +368,10 @@ def display(data):
     if "stream" in data:
         stream = data["stream"]
         label = "manual" if data["config"]["manual"] else "agent choice"
+        if "order" in data["config"]:
+            print(
+                f"Strategy order {data['config']['order']} · {stream['planning_calls']} planning decisions · {stream['planning_tokens']} planning tokens · {stream['code_calls']} code decisions"
+            )
         print(
             f"Stream · {label} · {stream['requests']} requests · {stream['automatic']} without inference · ungraded"
         )

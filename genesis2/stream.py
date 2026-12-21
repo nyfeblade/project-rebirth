@@ -4,7 +4,7 @@ from copy import deepcopy
 import json
 import re
 
-from . import stream_core as core
+from . import strategies, stream_core as core
 from .broker import (
     Broker,
     driver_id,
@@ -66,12 +66,18 @@ def prompt(task, state, reason, manual):
     return task_text
 
 
-def header(identity, model, plan, *, manual, seed, driver=None):
+def header(identity, model, plan, *, manual, seed, driver=None, order=None):
     validate_lock(identity)
     selection = resolve(model)
     count = len(list(core.requests(plan)))
     require(type(manual) is bool, "invalid stream policy")
     validate_seed(seed)
+    config = dict(manual=manual, seed=seed)
+    if order is not None:
+        require(order in strategies.ORDERS, "invalid strategy order")
+        config["order"] = order
+        if not manual:
+            count += len(plan["blocks"])
     validate_seed(seed + count - 1)
     if driver is None:
         driver = driver_id()
@@ -85,8 +91,8 @@ def header(identity, model, plan, *, manual, seed, driver=None):
         model=model,
         digest=selection.digest,
         driver=driver,
-        prompt_version=1,
-        config=dict(manual=manual, seed=seed),
+        prompt_version=2 if order is not None else 1,
+        config=config,
         plan=plan,
     )
 
@@ -106,17 +112,56 @@ def _validate(obj):
         manual=config.get("manual"),
         seed=config.get("seed"),
         driver=obj["driver"],
+        order=config.get("order"),
     )
     require(encode(obj) == encode(meta), "invalid stream metadata")
     return meta
 
 
-def _transition(meta, state, task, ask):
+def planning_calls(meta):
+    if "order" in meta["config"] and not meta["config"]["manual"]:
+        return len(meta["plan"]["blocks"])
+    return 0
+
+
+def _plan(meta, task, count, ask):
+    config = meta["config"]
+    public = strategies.question(task, config["order"])
+    seed = config["seed"] + count + task["block"] - 1
+    answer = ask(public, seed)
+    validate_answer(
+        answer,
+        public,
+        seed,
+        meta["identity"],
+        meta["model"],
+        "strategy",
+        meta["driver"],
+    )
+    return dict(
+        kind="strategy",
+        block=task["block"],
+        seed=seed,
+        answer=answer,
+        choice=strategies.select(answer["raw"]),
+    )
+
+
+def _annotate(meta, event, strategy, planning):
+    # The authenticated planning frame is written just once, before the job.
+    # Attach it to this request only for the observer and offline accounting.
+    if "order" in meta["config"]:
+        return event | dict(strategy=strategy or "manual", planning=planning)
+    return event
+
+
+def _transition(meta, state, task, ask, strategy=None):
     config = meta["config"]
     seed = config["seed"] + task["serial"] - 1
 
     def decide(reason):
-        public = prompt(task, state, reason, config["manual"])
+        public_task = strategies.advise(task, strategy) if strategy else task
+        public = prompt(public_task, state, reason, config["manual"])
         answer = ask(public, seed)
         validate_answer(
             answer,
@@ -146,21 +191,53 @@ def run(path, docker, meta, *, observe=None):
     with Writer(path) as out:
         out.put(meta)
         client = Broker(docker, meta["identity"], meta["model"], budget=len(tasks))
+        overhead = planning_calls(meta)
+        planner = (
+            Broker(
+                docker,
+                meta["identity"],
+                meta["model"],
+                budget=overhead,
+                mode="strategy",
+            )
+            if overhead
+            else None
+        )
         confirmed = 0
+        strategy = None
+        current = client
+
+        def attempts():
+            return client.requests + (planner.requests if planner is not None else 0)
+
         try:
             for task in tasks:
+                planning = None
+                if planner is not None and task["position"] == 1:
+                    out.check_custody()
+                    current = planner
+                    planning = _plan(meta, task, len(tasks), planner.ask)
+                    out.put(planning)
+                    confirmed += 1
+                    strategy = planning["choice"]
                 out.check_custody()
-                state, event = _transition(meta, state, task, client.ask)
+                current = client
+                state, event = _transition(meta, state, task, client.ask, strategy)
                 out.put(event)
                 confirmed += int(event["answer"] is not None)
                 if observe is not None:
-                    observe(deepcopy(event))
-            require(confirmed == client.requests, "inconsistent stream decisions")
+                    observe(deepcopy(_annotate(meta, event, strategy, planning)))
+            require(confirmed == attempts(), "inconsistent stream decisions")
             out.put(_end(state, confirmed))
         except BaseException:
             out.failure(
-                attempts=client.requests,
-                unconfirmed=client.last_usage if client.requests > confirmed else None,
+                attempts=attempts(),
+                unconfirmed=current.last_usage if attempts() > confirmed else None,
+                **(
+                    dict(mode="strategy" if current is planner else "machine")
+                    if overhead
+                    else {}
+                ),
             )
             raise
         return out.commit()
@@ -173,12 +250,26 @@ def replay(path, observe=None, *, on_commit=None, parent_path=None, on_trace=Non
         meta = _validate(reader.take())
         state = core.State()
         calls = 0
-        for task in core.requests(meta["plan"]):
+        tasks = list(core.requests(meta["plan"]))
+        strategy = None
+        for task in tasks:
+            planning = None
+            if planning_calls(meta) and task["position"] == 1:
+                record = reader.take()
+                planning = _plan(
+                    meta, task, len(tasks), lambda *_: record.get("answer")
+                )
+                require(encode(record) == encode(planning), "strategy replay mismatch")
+                strategy = planning["choice"]
+                calls += 1
             before = state.world
             row = reader.take()
-            state, event = _transition(meta, state, task, lambda *_: row.get("answer"))
+            state, event = _transition(
+                meta, state, task, lambda *_: row.get("answer"), strategy
+            )
             require(encode(row) == encode(event), "stream request replay mismatch")
             calls += int(event["answer"] is not None)
+            event = _annotate(meta, event, strategy, planning)
             if on_trace is not None:
                 on_trace(deepcopy(event), before, state.world)
             if on_commit is not None and event["receipt"]["committed"]:

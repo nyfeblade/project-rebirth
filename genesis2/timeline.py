@@ -1,5 +1,6 @@
 """Collect a finite, operator-only window onto a fully verified world journal."""
 
+from . import strategies
 from .actions import parse_program
 from .isolation import require, Refused
 from .offline import describe
@@ -90,8 +91,8 @@ def collect(path, *, parent=None, world=1, start=1, limit=64):
             retained=r.get("retained", r["committed"]),
             changed=r["changed"],
             seed=row["seed"],
-            input_tokens=row["answer"]["input"] if row["answer"] is not None else 0,
-            output_tokens=row["answer"]["output"] if row["answer"] is not None else 0,
+            input_tokens=strategies.usage(row, "input"),
+            output_tokens=strategies.usage(row, "output"),
             public_fuel=r["public_fuel"],
         )
         charge(event)

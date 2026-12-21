@@ -48,3 +48,27 @@ def advise(task, strategy):
         "invalid": "",
     }[strategy]
     return task | {"goal": prefix + task["goal"]}
+
+
+def facts(row):
+    """Bounded planner metadata. Keep raw planner text out of all previews."""
+    plan = row.get("planning")
+    if plan is None:
+        return None
+    reply = plan["answer"]
+    return dict(
+        seed=plan["seed"],
+        input=reply["input"],
+        output=reply["output"],
+        tokens=reply["input"] + reply["output"],
+        seconds=reply["seconds"],
+        elapsed=reply["elapsed"],
+    )
+
+
+def usage(row, key):
+    program = row["answer"]
+    plan = row.get("planning")
+    return (program[key] if program is not None else 0) + (
+        plan["answer"][key] if plan else 0
+    )
