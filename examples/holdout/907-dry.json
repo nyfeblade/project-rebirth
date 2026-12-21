@@ -1,0 +1,1 @@
+{"ok": true, "status": "Planned", "prompt_version": 3, "client": "claude", "model": "qwen3:8b", "weight_policy": "built-in", "mission": "holdout", "format": "genesis-world-v1", "max_calls": 10, "max_generated_tokens": 5120, "image": "sha256:7f1974e86fd9635b0ebd8a5083afb9b5037a89826cfb58aa34047426c9d852a0", "parent_digest": null, "isolation": "supervised", "engine_checked": false}

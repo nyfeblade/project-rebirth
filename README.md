@@ -101,6 +101,8 @@ For persistent software use [projects](docs/v2/projects.md). Replace `--mission 
 
 A mission test runs with the inherited memory, a blank machine and an operator-provided kit. Each evaluation starts from an independent copy. The grader uses cases the agent cannot see. Review scores alongside tokens, fuel, failures and evidence of actual reuse. A branch never mutates the source. Use `--json` before the command for machine-readable output.
 
+In a [frozen three-seed trial](examples/holdout/README.md), none of 30 model decisions produced an executable submission. No private tests ran. The study includes every attempt, an independent check of the answers and separate costs for each condition.
+
 ## Choose a path
 
 - [Run a series](docs/v2/series.md) of up to 64 fresh supervised clients sharing only the machine memory. Replay all handoffs offline with `python3 -m genesis2 verify-series examples/series/explicit`.
