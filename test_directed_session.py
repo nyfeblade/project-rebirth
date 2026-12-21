@@ -264,3 +264,17 @@ class DirectedSession(unittest.TestCase):
                 self.assertIn(f"{len(flags)}/{limit} actions", buf.getvalue())
                 self.assertIn(f"{limit - len(flags)} unused", buf.getvalue())
                 self.log.unlink()
+
+    def test_last_action_progress(self):
+        import io
+        from contextlib import redirect_stdout
+        from genesis2 import operator, reports
+
+        self.study(steps=2, actions=[("1", False)] * 2)
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            reports.summarize(self.log, observe=operator.progress)
+        first, last = buf.getvalue().splitlines()
+        self.assertIn("continue", first)
+        self.assertIn("action limit reached", last)
+        self.assertNotIn("continue", last)

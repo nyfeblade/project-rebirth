@@ -164,6 +164,8 @@ def progress(row):
             if row["advanced"]
             else "finish ignored"
             if row["finish"]
+            else "action limit reached"
+            if row["final"]
             else "continue"
         )
         outcome = f"goal {row['step'] + 1} · {outcome} · {status}"
