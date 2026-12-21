@@ -162,3 +162,9 @@ class ScheduleTests(unittest.TestCase):
         ]:
             with self.subTest(length=len(text)), self.assertRaises(Refused):
                 s.open_goal(text, vector)
+
+    def test_continuation_targets_stay_private(self):
+        example = MISSION["steps"][0] | dict(expected=[91181919])
+        self.assertNotIn("91181919", s.prompt(World(), example, ""))
+        control = MISSION["steps"][1] | dict(expected=[91181919])
+        self.assertIn("91181919", s.prompt(World(), control, ""))

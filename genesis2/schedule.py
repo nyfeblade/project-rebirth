@@ -64,7 +64,7 @@ def prompt(state, stage, feedback):
     """Use only selected public fields. The tests themselves never enter this path."""
     mode = stage["role"]
     instructions = {
-        "train": "A correct public result commits your edits for future work.",
+        "train": "Correct output commits your edits for future work. The target is not shown.",
         "test": "Solve for all valid inputs. A public success locks the program for fresh examples. Edits here are temporary.",
         "open": "Explore freely. Valid edits persist for future turns. There is no automated score.",
     }
@@ -79,7 +79,7 @@ def prompt(state, stage, feedback):
     lines.extend(
         ["Objective: " + stage["objective"], "Input: " + json.dumps(stage["input"])]
     )
-    if mode != "open":
+    if mode == "test":
         lines.append("Expected output: " + json.dumps(stage["expected"]))
     text = "\n".join(lines)
     validate_task(text)

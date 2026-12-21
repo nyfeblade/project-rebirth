@@ -142,3 +142,19 @@ class Experiments(unittest.TestCase):
             lab.validate_mission(self.open | dict(kit="(put 0 7)"))
         with self.assertRaises(Refused):
             lab.validate_mission(MISSION | dict(name="open", steps=self.open["steps"]))
+
+    def test_rewritten_hidden_metrics(self):
+        self.run_fake(self.log)
+        events = [
+            json.loads(line)["event"] for line in self.log.read_bytes().splitlines()
+        ][:-1]
+        target = next(row for row in events if row.get("arm") == "inherit")
+        self.assertTrue(target["receipt"]["private_reused"])
+        target["receipt"]["private_reused"] = []
+        altered = self.base / "altered"
+        with Writer(altered) as w:
+            for row in events:
+                w.put(row)
+            w.commit()
+        with self.assertRaises(Refused):
+            lab.replay(altered)

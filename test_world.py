@@ -136,3 +136,50 @@ class WorldTests(unittest.TestCase):
             self.assertEqual(state, old)
             self.assertFalse(row["passed"])
             self.assertFalse(row["committed"])
+
+    def test_hidden_reuse_separate_from_public(self):
+        initial = w.equipped("(store 100 (+ (in 0) 1))")
+        task = step(
+            "test",
+            [0],
+            [1],
+            [dict(input=[1], expected=[2]), dict(input=[2], expected=[3])],
+        )
+        _, private = act(initial, "(out (if (in 0) (call 100) 1))", task)
+        self.assertTrue(private["passed"])
+        self.assertFalse(private["reused"])
+        self.assertEqual(private["private_reused"][0]["count"], 2)
+        self.assertEqual(private["private_reused"][0]["authors"], ["kit"])
+        self.assertEqual([r["calls"] for r in private["checks"]], [1, 1])
+        self.assertEqual(
+            private["public_fuel"] + sum(r["fuel"] for r in private["checks"]),
+            private["fuel"],
+        )
+        _, public = act(initial, "(out (if (in 0) (+ 1 (in 0)) (call 100)))", task)
+        self.assertTrue(public["passed"])
+        self.assertTrue(public["reused"])
+        self.assertFalse(public["private_reused"])
+        self.assertEqual([r["calls"] for r in public["checks"]], [0, 0])
+
+    def test_private_attempts_distinguished(self):
+        initial = w.equipped("(store 100 (+ (in 0) 1))")
+        task = step(
+            "test",
+            [0],
+            [1],
+            [dict(input=[1], expected=[2]), dict(input=[2], expected=[3])],
+        )
+        for src in [
+            "(out (if (in 0) (do (call 100) (/ 1 0)) 1))",
+            "(out (if (in 0) (do (call 100) 10) 1))",
+        ]:
+            _, result = act(initial, src, task)
+            self.assertFalse(result["passed"])
+            self.assertEqual(result["private_reused"], [])
+            self.assertEqual([c["prior_calls"] for c in result["checks"]], [1, 1])
+        _, changed = act(
+            initial, "(do (store 100 (+ (in 0) 1)) (out (call 100)))", task
+        )
+        self.assertTrue(changed["passed"])
+        self.assertEqual(changed["private_reused"], [])
+        self.assertEqual([c["prior_calls"] for c in changed["checks"]], [0, 0])

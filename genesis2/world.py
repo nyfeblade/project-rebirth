@@ -115,7 +115,7 @@ def equipped(program):
 
 
 def _reused(state, calls):
-    found: dict[tuple,dict] = {}
+    found: dict[tuple, dict] = {}
     for call in calls:
         if (
             call["ok"]
@@ -159,12 +159,34 @@ def submit(state: World, step: dict, raw: str, writer: str):
     locked = not error
     fuel = public["fuel"]
     probes = []
+    prior: dict[tuple, dict] = {}
     if locked and mode == "test":
         for case in step["checks"]:
             test = execute(program, case["input"], state.cells)
             fuel += test["fuel"]
             passed = test["ok"] and test["output"] == case["expected"]
-            probes.append(dict(passed=passed, receipt=digest(encode(test))))
+            calls = test["calls"]
+            eligible = [
+                c
+                for c in calls
+                if c["origin"] == "inherited" and not c["terminator_written"]
+            ]
+            if passed:
+                for use in _reused(state, calls):
+                    key = (use["address"], use["sha256"])
+                    if key not in prior:
+                        prior[key] = use
+                    else:
+                        prior[key]["count"] += use["count"]
+            probes.append(
+                dict(
+                    passed=passed,
+                    receipt=digest(encode(test)),
+                    calls=len(calls),
+                    prior_calls=len(eligible),
+                    fuel=test["fuel"],
+                )
+            )
             if not passed:
                 error = "held-out failure"
     committed = locked and mode != "test"
@@ -179,6 +201,8 @@ def submit(state: World, step: dict, raw: str, writer: str):
         value=public["value"],
         error=error,
         fuel=fuel,
+        public_fuel=public["fuel"],
+        private_reused=list(prior.values()) if not error else [],
         probes=len(probes),
         checks=probes,
         calls=public["calls"],
