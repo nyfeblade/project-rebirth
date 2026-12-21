@@ -5,6 +5,7 @@ import json
 import keyword
 import operator
 import re
+import warnings
 
 _BINARY = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
            ast.FloorDiv: operator.floordiv, ast.Mod: operator.mod}
@@ -39,9 +40,11 @@ def valid_name(name):
 
 
 def parse(source, bank):
-    require(type(source) is str and source.isascii() and len(source) <= 240,
+    require(type(source) is str and source.isascii() and source.isprintable() and "#" not in source and len(source) <= 240,
             "expression must be ASCII, at most 240 characters")
-    tree = ast.parse(source.strip(), mode="eval").body
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", SyntaxWarning)
+        tree = ast.parse(source.strip(), mode="eval").body
 
     def validate(n, depth):
         require(depth <= 40, "expression depth exceeds 40")

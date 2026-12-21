@@ -73,3 +73,8 @@ class MachineTests(unittest.TestCase):
         r = check("a(x)", write={"a":"a(x)"})
         self.assertFalse(r["ok"])
         self.assertEqual(r["fuel"], 5000)
+
+class SourceTests(unittest.TestCase):
+    def test_printable(self):
+        for expr in ['x # secret','x #\x1b[1m','x\n']:
+            self.assertFalse(check(expr)['ok'])
