@@ -37,8 +37,9 @@ def validate_mission(obj):
     return validate(obj)
 
 
-def _initial(parent):
+def initial_world(parent, parent_path=None):
     if parent is None:
+        require(parent_path is None, "world has no parent")
         return World()
     require(
         type(parent) is dict
@@ -54,7 +55,11 @@ def _initial(parent):
         and re.fullmatch("[0-9a-f]{64}", parent["digest"]),
         "invalid checkpoint source",
     )
-    return World.restore(parent["snapshot"]).rebase(parent["digest"])
+    state = World.restore(parent["snapshot"]).rebase(parent["digest"])
+    if parent_path is not None:
+        verified = checkpoint(parent_path, parent["world"], parent["at"])
+        require(encode(parent) == encode(verified), "parent checkpoint mismatch")
+    return state
 
 
 def header(identity, model, config, mission, parent, driver, version=PROMPT_VERSION):
@@ -92,7 +97,7 @@ def run(
     version=PROMPT_VERSION,
 ):
     meta = header(identity, model, config, mission, parent, driver_id(), version)
-    initial = _initial(parent)
+    initial = initial_world(parent)
     with Writer(path) as out:
         out.put(meta)
         client = Broker(docker, identity, model, budget=config["budget"])
@@ -153,11 +158,7 @@ def replay(path, observe=None, *, parent_path=None, on_commit=None):
         require(
             encode(meta) == encode(canonical), "unsupported world version or metadata"
         )
-        initial = _initial(parent)
-        if parent_path is not None:
-            require(parent is not None, "world has no parent")
-            verified = checkpoint(parent_path, parent["world"], parent["at"])
-            require(encode(parent) == encode(verified), "parent checkpoint mismatch")
+        initial = initial_world(parent, parent_path)
         pending = []
 
         def answer(prompt, seed):
@@ -197,9 +198,10 @@ def replay_world(path, observe=None, *, parent_path=None, on_commit=None):
     from . import interactive
 
     kind = journal_type(path)
-    if kind == interactive.FORMAT:
-        require(parent_path is None, "tool session has no parent")
-        return interactive.replay(path, observe, on_commit=on_commit)
+    if kind in (interactive.FORMAT, interactive.CONTINUATION):
+        return interactive.replay(
+            path, observe, on_commit=on_commit, parent_path=parent_path
+        )
     require(kind in (FORMAT, DELIVERY), "expected a world or tool session journal")
     return replay(path, observe, parent_path=parent_path, on_commit=on_commit)
 

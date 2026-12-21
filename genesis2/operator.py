@@ -41,9 +41,20 @@ def commands(subs, model_arg):
         sub.add_argument("--seed", type=int, default=7)
         sub.add_argument("--input", help="JSON array of up to 32 integers for --goal")
         if name == "tools":
-            sub.add_argument("--goal", required=True, help="ungraded objective")
+            choice = sub.add_mutually_exclusive_group(required=True)
+            choice.add_argument("--goal", help="ungraded objective")
+            choice.add_argument(
+                "--queue", type=Path, help="one public goal and input per action"
+            )
             sub.add_argument(
-                "--steps", type=int, default=3, help="1 to 10 native dispatches"
+                "--source", type=Path, help="continue a verified retained world"
+            )
+            selection(sub)
+            sub.set_defaults(world=None)
+            sub.add_argument(
+                "--steps",
+                type=int,
+                help="1 to 10 native dispatches, default 3 with --goal",
             )
             continue
         group = sub.add_mutually_exclusive_group(required=True)
@@ -80,6 +91,20 @@ def mission(a):
     if a.project:
         return catalog.build(a.project, a.seed)
     return objectives.build(a.mission, a.seed)
+
+
+def _tool_config(a):
+    if a.queue is not None:
+        require(
+            a.steps is None and a.input is None, "queue sets its own steps and input"
+        )
+        queue = read_object(a.queue)
+        stages = interactive.queue_stages(queue)
+        return dict(queue=queue, seed=a.seed, steps=len(stages))
+    inputs = mission(a)["steps"][0]["input"]
+    return dict(
+        steps=3 if a.steps is None else a.steps, goal=a.goal, inputs=inputs, seed=a.seed
+    )
 
 
 def progress(row):
@@ -121,23 +146,32 @@ def dispatch(a, docker):
         raise FileExistsError("choose a fresh journal path")
     identity = validate_lock(read_object(a.lock))
     version = schedule.REFERENCES[a.reference]
-    study = mission(a)
     parent = None
     source = None
-    if a.command == "resume":
+    if a.command in ("resume", "tools"):
         source = a.source
-        parent = experiments.checkpoint(source, a.world - 1, a.at)
+        if source is not None:
+            world = 1 if a.world is None else a.world
+            parent = experiments.checkpoint(source, world - 1, a.at)
+        else:
+            require(
+                a.at is None and a.world is None, "--at and --world require --source"
+            )
     if a.command == "tools":
-        config = dict(
-            steps=a.steps, goal=a.goal, inputs=study["steps"][0]["input"], seed=a.seed
+        config = _tool_config(a)
+        meta = interactive.header(
+            identity, a.model, config, driver_id(), version, parent=parent
         )
-        interactive.header(identity, a.model, config, driver_id(), version)
-        maximum = a.steps
+        maximum = config["steps"]
         label = "tools"
+        kind = meta["format"]
+        study = None
     else:
+        study = mission(a)
         config = {key: getattr(a, key) for key in schedule.LIMITS}
         maximum = schedule.reserve(config, study)
         label = study["name"]
+        kind = experiments.DELIVERY if study["version"] == 2 else experiments.FORMAT
     plan = dict(
         ok=True,
         status="Planned",
@@ -145,11 +179,7 @@ def dispatch(a, docker):
         client=identity["profile"]["name"],
         model=a.model,
         mission=label,
-        format=interactive.FORMAT
-        if a.command == "tools"
-        else experiments.DELIVERY
-        if study["version"] == 2
-        else experiments.FORMAT,
+        format=kind,
         max_calls=maximum,
         max_generated_tokens=512 * maximum,
         image=identity["image"],
@@ -165,7 +195,14 @@ def dispatch(a, docker):
     with docker(a.socket) as d:
         if a.command == "tools":
             fp = interactive.run(
-                a.log, d, identity, a.model, **config, observe=observe, version=version
+                a.log,
+                d,
+                identity,
+                a.model,
+                **config,
+                observe=observe,
+                version=version,
+                parent=parent,
             )
         else:
             fp = experiments.run(

@@ -15,18 +15,56 @@ from .broker import (
 )
 from .endpoint import observation
 from .evidence import Reader, Writer, opened, digest
-from .experiments import Result
+from .experiments import Result, initial_world
 from .isolation import require
 from .schedule import open_goal, prompt, check_version, PROMPT_VERSION
 from .diagnostics import feedback
 from .supervisor import expected, session
 from .transport import encode
-from .world import World, submit
+from .world import submit
 
 FORMAT = "genesis-tools-v1"
 
 
-def header(identity, model, config, driver, version=PROMPT_VERSION):
+CONTINUATION = "genesis-tools-v2"
+
+
+def queue_stages(queue):
+    require(
+        type(queue) is dict
+        and set(queue) == {"version", "tasks"}
+        and type(queue["version"]) is int
+        and queue["version"] == 1,
+        "invalid task queue",
+    )
+    items = queue["tasks"]
+    require(
+        type(items) is list and 1 <= len(items) <= 10, "use 1 through 10 queued tasks"
+    )
+    result = []
+    for item in items:
+        require(
+            type(item) is dict and set(item) == {"goal", "input"}, "invalid queued task"
+        )
+        result.append(open_goal(item["goal"], item["input"])["steps"][0])
+    return result
+
+
+def _stages(config):
+    if "queue" in config:
+        require(
+            set(config) == {"steps", "queue", "seed"}, "invalid queue configuration"
+        )
+        stages = queue_stages(config["queue"])
+        require(len(stages) == config["steps"], "wrong queue length")
+        return stages
+    require(
+        set(config) == {"steps", "goal", "inputs", "seed"}, "invalid tool configuration"
+    )
+    return open_goal(config["goal"], config["inputs"])["steps"] * config["steps"]
+
+
+def header(identity, model, config, driver, version=PROMPT_VERSION, *, parent=None):
     check_version(version)
     validate_lock(identity)
     profile = identity["profile"]
@@ -40,15 +78,13 @@ def header(identity, model, config, driver, version=PROMPT_VERSION):
         "driver identity missing",
     )
     require(
-        type(config) is dict and set(config) == {"steps", "seed", "goal", "inputs"},
-        "invalid tool configuration",
-    )
-    open_goal(config["goal"], config["inputs"])
-    validate_seed(config["seed"])
-    require(
-        type(config["steps"]) is int and 1 <= config["steps"] <= 10,
+        type(config) is dict
+        and type(config.get("steps")) is int
+        and 1 <= config["steps"] <= 10,
         "use 1 through 10 native actions",
     )
+    _stages(config)
+    validate_seed(config["seed"])
     validate_seed(config["seed"] + config["steps"] - 1)
     dialect = {"codex": "responses-mcp-1", "opencode": "chat-mcp-1"}.get(
         profile["name"]
@@ -59,8 +95,10 @@ def header(identity, model, config, driver, version=PROMPT_VERSION):
             if profile["protocol"] == "stdio"
             else f"portable-{profile['protocol']}-contract-1"
         )
+    modern = parent is not None or "queue" in config
     return dict(
-        format=FORMAT,
+        format=CONTINUATION if modern else FORMAT,
+        **({"parent": parent} if modern else {}),
         **({"dispatch": dialect} if dialect else {}),
         **({"prompt_version": version} if version != 1 else {}),
         identity=identity,
@@ -155,24 +193,27 @@ def run(
     identity,
     model,
     *,
-    goal,
-    inputs,
+    goal=None,
+    inputs=None,
+    queue=None,
+    parent=None,
     steps,
     seed,
     observe=None,
     version=PROMPT_VERSION,
 ):
-    meta = header(
-        identity,
-        model,
-        dict(goal=goal, inputs=inputs, steps=steps, seed=seed),
-        driver_id(),
-        version,
-    )
-    world = World()
-    stage = open_goal(goal, inputs)["steps"][0]
+    if queue is not None:
+        require(
+            goal is None and inputs is None, "queue includes its own goals and inputs"
+        )
+        config = dict(queue=queue, steps=steps, seed=seed)
+    else:
+        config = dict(goal=goal, inputs=inputs, steps=steps, seed=seed)
+    meta = header(identity, model, config, driver_id(), version, parent=parent)
+    world = initial_world(parent)
+    stages = _stages(config)
     previous = None
-    first = _prompt(world, stage, None, 1, steps, version)
+    first = _prompt(world, stages[0], None, 1, steps, version)
     seconds = 0.0
     start = monotonic()
     with Writer(path) as out:
@@ -190,6 +231,7 @@ def run(
                 )
                 for i in range(1, steps + 1):
                     expect(wire, kind="infer", index=i, task=text_id(first))
+                    stage = stages[i - 1]
                     task = _prompt(world, stage, previous, i, steps, version)
                     current = seed + i - 1
                     attempts += 1
@@ -227,21 +269,27 @@ def run(
         return out.commit()
 
 
-def replay(path, observe=None, *, on_commit=None):
+def replay(path, observe=None, *, on_commit=None, parent_path=None):
     with opened(path) as source:
         reader = Reader(source)
         meta = reader.take()
         config = meta.get("config")
         version = meta.get("prompt_version", 1)
         canonical = header(
-            meta.get("identity"), meta.get("model"), config, meta.get("driver"), version
+            meta.get("identity"),
+            meta.get("model"),
+            config,
+            meta.get("driver"),
+            version,
+            parent=meta.get("parent"),
         )
         require(encode(meta) == encode(canonical), "unsupported tool session")
-        stage = open_goal(config["goal"], config["inputs"])["steps"][0]
-        world = World()
+        stages = _stages(config)
+        world = initial_world(meta.get("parent"), parent_path)
         previous = None
         seconds = 0.0
         for i in range(1, config["steps"] + 1):
+            stage = stages[i - 1]
             task = _prompt(world, stage, previous, i, config["steps"], version)
             row = reader.take()
             world, event, _ = transaction(
@@ -257,4 +305,6 @@ def replay(path, observe=None, *, on_commit=None):
         end = reader.take()
         wanted = footer(meta, world, end.get("proof"), end.get("elapsed"), seconds)
         require(encode(end) == encode(wanted), "tool session end mismatch")
-        return Result(meta, reader.finish(), (world,), False, end["elapsed"])
+        return Result(
+            meta, reader.finish(), (world,), parent_path is not None, end["elapsed"]
+        )
