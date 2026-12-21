@@ -2,6 +2,7 @@
 
 import json
 
+from .projects import construct
 from .broker import validate_task
 from .diagnostics import feedback as diagnostic
 from .isolation import require
@@ -56,7 +57,8 @@ def reserve(config, mission):
             "invalid " + name,
         )
     per = sum(
-        3 if step["role"] == "test" else config["workers"] for step in mission["steps"]
+        3 if step["role"] in ("test", "release") else config["workers"]
+        for step in mission["steps"]
     )
     count = config["worlds"] * config["generations"] * config["tries"] * per
     require(count <= config["budget"], f"need a budget of at least {count} calls")
@@ -71,10 +73,57 @@ def check_version(version):
     return version
 
 
+def _delivery_prompt(state, stage, feedback, version):
+    def compact(vector):
+        return json.dumps(vector, separators=(",", ":"))
+
+    requests = [
+        compact(r["input"]) + " -> " + compact(r["expected"]) for r in stage["public"]
+    ]
+    lines = [
+        REFERENCE if version == 1 else REFERENCE + "\n" + SEQUENCE,
+        "Occupied cells (unlisted cells default to zero unless view truncated):",
+        state.view(),
+        "Build a persistent executable in memory. The final value of your construction program must be the address where the new executable starts. Do not emit output during construction. The value returned by store is its address. The caller will invoke the code later.",
+        "Construction has empty input. Valid writes persist. Each scenario starts from a copy of your delivery. Requests in a scenario share cells. Each starts with zero registers and empty output. A public pass locks delivery.",
+    ]
+    if feedback:
+        lines.append(feedback[:900])
+    lines += [
+        "Objective: " + stage["objective"],
+        "Public scenario, input -> output:",
+        *requests,
+    ]
+    text = "\n".join(lines)
+    validate_task(text)
+    return text
+
+
+def _repair(response, receipt, version):
+    explain = diagnostic if version == 3 else correction
+    if "entry" not in receipt:
+        return explain(response, receipt)
+    status = (
+        "Valid writes retained."
+        if receipt["committed"]
+        else "Construction rolled back."
+    )
+    fail = receipt["failure"]
+    if fail:
+        status += (
+            f" Caller request {fail['index']} emitted "
+            + str(fail["output"])[:150]
+            + "."
+        )
+    return status + "\n" + explain(response, receipt)
+
+
 def prompt(state, stage, feedback, *, version=PROMPT_VERSION):
     """Use only selected public fields. The tests themselves never enter this path."""
     check_version(version)
     mode = stage["role"]
+    if mode in ("build", "release"):
+        return _delivery_prompt(state, stage, feedback, version)
     instructions = {
         "train": "Correct output commits your edits for future work. The target is not shown.",
         "test": "Solve for all valid inputs. A public success locks the program for fresh examples. Edits here are temporary.",
@@ -121,7 +170,8 @@ def play(
     for generation in range(config["generations"]):
         for world, state in enumerate(worlds):
             for index, stage in enumerate(mission["steps"]):
-                testing = stage["role"] == "test"
+                testing = stage["role"] in ("test", "release")
+                delivery = stage["role"] in ("build", "release")
                 shift = (generation + world + index) % 3
                 order = (
                     ARMS[shift:] + ARMS[:shift]
@@ -135,6 +185,7 @@ def play(
                         "equipped": control,
                     }.get(arm, state)
                     feedback = ""
+                    written: set[int] = set()
                     for turn in range(1, config["tries"] + 1):
                         serial += 1
                         # Consecutive turns have unique seeds; the three arms are paired.
@@ -149,9 +200,24 @@ def play(
                         )
                         text = prompt(scope, stage, feedback, version=version)
                         response = ask(text, seed)
-                        updated, receipt = submit(
-                            scope, stage, response["raw"], str(serial)
-                        )
+                        if delivery:
+                            updated, receipt = construct(
+                                scope,
+                                stage,
+                                response["raw"],
+                                str(serial),
+                                earlier=written,
+                            )
+                            if receipt["committed"]:
+                                written.update(receipt["touched"])
+                            receipt["retained"] = receipt["committed"] and arm in (
+                                "inherit",
+                                "build",
+                            )
+                        else:
+                            updated, receipt = submit(
+                                scope, stage, response["raw"], str(serial)
+                            )
                         final = receipt["locked"] or turn == config["tries"]
                         row = dict(
                             kind="attempt",
@@ -168,16 +234,17 @@ def play(
                             receipt=receipt,
                         )
                         emit(row)
+                        if delivery:
+                            scope = updated
+                            retained = receipt["retained"]
+                        else:
+                            retained = not testing and receipt["committed"]
+                        if retained:
+                            state = updated
+                            worlds[world] = state
+                            if on_commit is not None:
+                                on_commit(world, serial, state)
                         if final:
-                            if not testing:
-                                state = updated
-                                worlds[world] = state
-                                if on_commit is not None and receipt["committed"]:
-                                    on_commit(world, serial, state)
                             break
-                        feedback = (
-                            diagnostic(response, receipt)
-                            if version == 3
-                            else correction(response, receipt)
-                        )
+                        feedback = _repair(response, receipt, version)
     return worlds

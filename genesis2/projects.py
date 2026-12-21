@@ -135,7 +135,7 @@ def _exercise(state, setup, entry, case, prior=None):
     return result, error, failure
 
 
-def construct(state: World, stage, raw, writer):
+def construct(state: World, stage, raw, writer, *, earlier=()):
     """Commit valid construction. Judge only a copy. No private result gates edits."""
     current, r = submit(state, dict(role="open", input=[]), raw, writer)
     error = r["error"]
@@ -154,14 +154,13 @@ def construct(state: World, stage, raw, writer):
             )
             r["public_fuel"] += example["fuel"]
     locked = not error
+    written = set(earlier).union(r["touched"])
     checks = []
     entries: dict[tuple, dict] = {}
     helpers: dict[tuple, dict] = {}
     if locked:
         for case in stage["checks"]:
-            check, _, _ = _exercise(
-                current, r["touched"], entry, case, (entries, helpers)
-            )
+            check, _, _ = _exercise(current, written, entry, case, (entries, helpers))
             checks.append(check)
         if not all(check["passed"] for check in checks):
             error = "held-out failure"

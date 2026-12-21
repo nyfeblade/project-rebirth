@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import re
 
 from provider import DIGESTS
+from . import projects
 from .broker import Broker, driver_id, validate_answer, validate_lock
 from .evidence import Reader, Writer, opened
 from .isolation import Refused, require
@@ -15,10 +16,13 @@ from .transport import encode
 from .world import World
 
 FORMAT = "genesis-world-v1"
+DELIVERY = "genesis-delivery-v1"
 
 
 def validate_mission(obj):
     require(type(obj) is dict, "expected a mission object")
+    if obj.get("version") == projects.VERSION:
+        return projects.validate(obj)
     steps = obj.get("steps")
     if (
         type(steps) is list
@@ -59,7 +63,7 @@ def header(identity, model, config, mission, parent, driver, version=PROMPT_VERS
     reserve(config, mission)
     require(type(model) is str and model in DIGESTS, "unsupported model")
     return dict(
-        format=FORMAT,
+        format=DELIVERY if mission["version"] == projects.VERSION else FORMAT,
         prompt_version=check_version(version),
         identity=identity,
         model=model,
@@ -196,7 +200,7 @@ def replay_world(path, observe=None, *, parent_path=None, on_commit=None):
     if kind == interactive.FORMAT:
         require(parent_path is None, "tool session has no parent")
         return interactive.replay(path, observe, on_commit=on_commit)
-    require(kind == FORMAT, "expected a world or tool session journal")
+    require(kind in (FORMAT, DELIVERY), "expected a world or tool session journal")
     return replay(path, observe, parent_path=parent_path, on_commit=on_commit)
 
 
@@ -214,5 +218,5 @@ def checkpoint(path, world=0, at=None):
     if at is None:
         selected = result.worlds[world]
     if selected is None or (at is not None and type(at) is not int):
-        raise Refused("select a committed training or open transaction for that world")
+        raise Refused("select a retained world transaction for that world")
     return dict(world=world, at=at, digest=result.digest, snapshot=selected.snapshot())
