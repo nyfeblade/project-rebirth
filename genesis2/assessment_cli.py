@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from . import vm_calls
 from . import assessment
 from .evidence import write_object, read_object, digest
 from .transport import encode
@@ -81,6 +82,7 @@ def display(data):
             f"{row['commits']:>7}  {action:>6}  {empty:<6} {ratios:<6} {output} {note}".rstrip()
         )
     t = data["totals"]
+    vm_calls.display(t["vm_calls"])
     print(
         f"{t['matched']}/{t['scored']} matched · {t['requires_memory']} lost the match on blank memory"
     )

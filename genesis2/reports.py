@@ -3,6 +3,7 @@
 from copy import deepcopy
 from dataclasses import replace
 
+from . import vm_calls
 from .experiments import replay_world, WORKFLOW
 from .machine import execute
 from .stream import FORMAT as STREAM
@@ -29,6 +30,7 @@ def counters(graded):
         writes=0,
         probes=0,
         probes_passed=0,
+        vm_calls=vm_calls.observe(),
         prior_calls=0,
         private_prior_calls=0,
         reuse_transactions=0,
@@ -67,6 +69,9 @@ def add(stats, answer, receipt, final):
     for name in ("fuel", "public_fuel", "probes"):
         stats[name] += receipt[name]
     stats["probes_passed"] += sum(p["passed"] for p in receipt["checks"])
+    stats["vm_calls"] = vm_calls.combine(
+        (stats["vm_calls"], vm_calls.observe(receipt["calls"]))
+    )
     stats["prior_calls"] += sum(r["count"] for r in receipt["reused"])
     stats["private_prior_calls"] += sum(r["count"] for r in receipt["private_reused"])
     stats["reuse_transactions"] += int(

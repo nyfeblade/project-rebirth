@@ -4,6 +4,7 @@ from copy import deepcopy
 from pathlib import Path
 import stat
 
+from . import vm_calls
 from . import interactive, series
 from .evidence import digest, read_object
 from .isolation import require
@@ -33,6 +34,7 @@ def _session(path, parent=None):
             advanced=row.get("advanced"),
             program=row["program"],
             committed=receipt["committed"],
+            vm_calls=vm_calls.observe(receipt["calls"]),
             prior_calls=sum(entry["count"] for entry in receipt["reused"]),
             fuel=receipt["fuel"],
             output=receipt["output"],
@@ -235,6 +237,7 @@ def _job(n, j, mode, item, actions):
         action=selected["index"] if selected else None,
         output=output,
         earlier_match=earlier,
+        vm_calls=vm_calls.combine(event["vm_calls"] for event, _ in actions),
         prior_calls=prior,
         requested=len(expected["checks"]) if expected else 0,
         blank=blank,
@@ -259,6 +262,7 @@ def assess(path, sheet, *, parent=None):
         fuel=sum(r["fuel"] for r in jobs),
         scored=sum(r["status"] != "unscored" for r in jobs),
         matched=sum(r["status"] == "match" for r in jobs),
+        vm_calls=vm_calls.combine(r["vm_calls"] for r in jobs),
         prior_calls=sum(r["prior_calls"] for r in jobs),
         requires_memory=sum(
             r["status"] == "match" and not r["blank"]["match"] for r in jobs
