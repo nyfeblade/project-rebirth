@@ -10,7 +10,7 @@ import sys
 
 import engine
 from provider import DIGESTS
-from . import benchmark, experiments, offline, reports
+from . import benchmark, experiments, offline, reports, operator
 from .broker import Broker, lock, qualify, validate_lock
 from .evidence import read_object, write_object
 from .isolation import Refused, require
@@ -79,6 +79,7 @@ def parser():
         "--parent", type=Path, help="confirm immediate parent against its full journal"
     )
     offline.commands(subs)
+    operator.commands(subs, model_arg)
     sub = subs.add_parser(
         "mcp", help="serve a temporary world on stdio (external client, unsupervised)"
     )
@@ -174,6 +175,8 @@ def live(d, identity, model):
 
 
 def dispatch(a):
+    if a.command in operator.COMMANDS or a.command == "catalog":
+        return operator.dispatch(a, Docker)
     if a.command in ("inspect", "compare", "export"):
         return offline.dispatch(a)
     if a.command == "verify":
@@ -251,6 +254,8 @@ def dispatch(a):
 
 
 def display(data):
+    if data["status"] in ("Planned", "Available"):
+        return operator.display(data)
     if "runs" in data or "mission" in data or data["status"] == "Exported":
         return offline.display(data)
     print(data["status"], "·", data["client"], "·", data["image"])
