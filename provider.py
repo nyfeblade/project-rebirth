@@ -85,14 +85,21 @@ class Provider:
                 return
         raise ValueError(f'Expected local {self.model} with digest {self.digest}')
 
-    def ask(self, prompt, seed):
+    def ask(self, prompt, seed, *, mode="benchmark"):
+        if mode == "machine":
+            schema = dict(type="object", required=["program"], additionalProperties=False,
+                          properties={"program":dict(type="string")})
+        elif mode == "benchmark":
+            schema = SCHEMA
+        else:
+            raise ValueError("Unsupported action type")
         start = monotonic()
         if not isinstance(prompt, str) or len(prompt) > 32768 or type(seed) is not int:
             raise ValueError('Invalid inference request')
         self._check()
         data = _request(dict(
             model=self.model, messages=[dict(role='user', content=prompt)],
-            stream=False, think=False, format=SCHEMA,
+            stream=False, think=False, format=schema,
             options=dict(temperature=0, num_predict=512, num_ctx=8192, seed=seed),
         ))
         self._check()
