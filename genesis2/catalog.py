@@ -3,9 +3,10 @@
 import random
 
 from .isolation import require
+from .histories import archive, quotes
 from .projects import VERSION, validate
 
-PROJECTS = ("invoice", "counter", "edits")
+PROJECTS = ("invoice", "counter", "edits", "quotes", "archive")
 
 
 def _stage(objective, public, checks=None):
@@ -149,6 +150,12 @@ def _edits(rng):
 def build(name, seed):
     require(type(name) is str and name in PROJECTS, "unknown project")
     require(type(seed) is int and 0 <= seed <= 2**30, "invalid project seed")
-    make = {"invoice": _invoice, "counter": _counter, "edits": _edits}[name]
+    make = {
+        "invoice": _invoice,
+        "counter": _counter,
+        "edits": _edits,
+        "quotes": quotes,
+        "archive": archive,
+    }[name]
     kit, steps = make(random.Random(seed))
     return validate(dict(version=VERSION, name=name, kit=kit, steps=steps))
