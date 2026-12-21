@@ -1,6 +1,6 @@
 # A machine specification without worked examples
 
-Can a coding agent build a workflow with only a description of the machine, the objective, the current input and what it has left in memory? These are development experiments with a completely blank starting world. Every decision used a new supervised Claude Code process and a broker-supplied prompt with local Qwen3 8B. All decisions in each run used the same frozen guest image and driver. The client received no private grading data. See the exact [reference](../../genesis2/stream_bare.py).
+Can a coding agent build a workflow with only a description of the machine, the objective, the current input and what it has left in memory? These are development experiments with a completely blank starting world. In the first four runs each decision used a new supervised Claude Code process and a broker-supplied prompt with local Qwen3 8B. All decisions in each run used the same frozen guest image and driver. The client received no private grading data. See the exact [reference](../../genesis2/stream_bare.py).
 
 ## Replay two comparisons
 
@@ -46,7 +46,7 @@ After observing the 8B service results and its manual approval run, we repeated 
 
 The single correct lookup was request 13. Every delivered answer in that run was the vector [0]. No cell write was retained. The price recorded in the external answer sheet for ID 91 happened to be zero. A correct answer in this case supplies no evidence of memory.
 
-In the manual approvals run, request 11 wrote an executable at address 0 and invoked it immediately. It returned the supplied ID 632 instead of the price 47. The final cells contained the program `(set x0 (in 0))`. No later action successfully invoked previously stored code. None of the four 4B runs automated a later request.
+In the manual approvals run, request 11 wrote an executable at address 0 and invoked it immediately. It returned the supplied ID 632 instead of the price 47. The final cells contained the program `(set x0 (in 0))`. Five later calls to that stored code returned successfully on requests 25, 26, 27, 28 and 32. Each call was part of a second attempt. Each updated a temporary register and emitted nothing, so the enclosing delivery failed. The committed reuse counter is zero despite those successful calls. None of the four 4B runs automated a later request.
 
 ```sh
 python3 -m genesis2 inspect examples/bare/4b/approvals-manual.jsonl --start 11 --limit 1

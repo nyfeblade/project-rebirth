@@ -83,3 +83,22 @@ class Replication(TestCase):
                 self.assertEqual(
                     [r["actual"] for r in run["requests"] if r["delivered"]], [[0]] * 7
                 )
+
+    def test_returning_without_emitting(self):
+        rows = []
+        stream.replay(DIR / "4b" / "approvals-manual.jsonl", rows.append)
+        reference = rows[10]["receipt"]["calls"][0]["sha256"]
+        serials = []
+        for row in rows[11:]:
+            for call in row["receipt"]["calls"]:
+                serials.append(row["serial"])
+                self.assertEqual(row["attempt"], 2)
+                self.assertTrue(call["ok"])
+                self.assertEqual(call["origin"], "inherited")
+                self.assertEqual(call["sha256"], reference)
+                self.assertFalse(call["terminator_written"])
+                self.assertFalse(row["receipt"]["committed"])
+                self.assertEqual(row["receipt"]["error"], "manual request needs output")
+                self.assertEqual(row["receipt"]["output"], [])
+        self.assertEqual(serials, [25, 26, 27, 28, 32])
+        self.assertIn("Five later calls", (DIR / "README.md").read_text())
