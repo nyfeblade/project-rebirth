@@ -48,11 +48,11 @@
     const table=add(add(block,"div"),"table");
     table.parentElement.className="scroll";
     const header=add(add(table,"thead"),"tr");
-    for(const key of ["Condition","Source bytes","Over limit","Unmeasured","Tokens","Public fuel"]) add(header,"th",key);
+    for(const key of ["Condition","Source bytes","Over limit","Unmeasured","Tokens","Public fuel","Writes"]) add(header,"th",key);
     const body=add(table,"tbody");
     for(const arm of ["inherit","empty","equipped"]){
       const r=costs[arm],tr=add(body,"tr");
-      for(const value of [name(arm),num(r.source_bytes),num(run.arms[arm].over_limit+(arm==="inherit"?(run.arms.prepare?.over_limit||0):0)),num(r.unmeasured),num(r.tokens),num(r.public_fuel)]) add(tr,"td",value);
+      for(const value of [name(arm),num(r.source_bytes),num(run.arms[arm].over_limit+(arm==="inherit"?(run.arms.prepare?.over_limit||0):0)),num(r.unmeasured),num(r.tokens),num(r.public_fuel),num(r.writes)]) add(tr,"td",value);
     }
   }
   metrics("meta",[

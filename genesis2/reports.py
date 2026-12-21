@@ -103,6 +103,7 @@ def workflow_cost(meta, arms):
                 "source_bytes",
                 "unmeasured",
                 "wire_bytes",
+                "writes",
                 "public_fuel",
                 "tokens",
                 "attempts",

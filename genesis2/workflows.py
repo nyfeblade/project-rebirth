@@ -139,6 +139,10 @@ def build(name, seed, limit=SOURCE):
             request(goal, s, n)
             for s, n in ((1, 0), (1, -4), (-1, 7), (-1, -3), (1, 1), (1, 13))
         ]
+        # Cover the other zero position without perturbing the public sequence.
+        tasks.append(
+            dict(input=[0, -(i + 1)], expected=[0] if goal == product else [0, 5])
+        )
         example = request(goal, 1, rng.randint(2, 9))
         steps.append(
             dict(role="work", objective=goal, **example, checks=tasks, limit=limit)

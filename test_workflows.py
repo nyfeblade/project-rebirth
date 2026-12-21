@@ -157,3 +157,13 @@ class Workflows(unittest.TestCase):
                     self.assertTrue(any(ok))
                 self.assertEqual(job, copy)
                 self.assertTrue(execute(job["kit"])["ok"])
+
+    def test_probes_cover_zero_in_each_position(self):
+        for name in wf.CATALOG:
+            for seed in (0, 7, 397, 2**30):
+                for stage in wf.build(name, seed)["steps"]:
+                    if stage["role"] == "work":
+                        for i in range(2):
+                            self.assertTrue(
+                                any(case["input"][i] == 0 for case in stage["checks"])
+                            )

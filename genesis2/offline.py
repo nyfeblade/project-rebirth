@@ -329,7 +329,7 @@ def display(data):
         for arm in ("inherit", "empty", "equipped"):
             cost = c[arm]
             print(
-                f"  {arm:9} {cost['source_bytes']} source bytes · {cost['unmeasured']} unmeasurable · {cost['tokens']} tokens · {cost['public_fuel']} public fuel"
+                f"  {arm:9} {cost['source_bytes']} source bytes · {cost['unmeasured']} unmeasurable · {cost['tokens']} tokens · {cost['public_fuel']} public fuel · {cost['writes']} writes"
             )
         if c["prior_investment_unknown"]:
             print("Parent investment unknown and excluded")

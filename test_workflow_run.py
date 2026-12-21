@@ -120,6 +120,9 @@ class WorkflowRun(unittest.TestCase):
             execute(SAVE)["fuel"] + stats["arms"]["equipped"]["public_fuel"],
         )
         self.assertEqual(costs["kit"]["source_bytes"], len(SAVE))
+        self.assertEqual(costs["inherit"]["writes"], len(PRODUCT) + 1)
+        self.assertEqual(costs["equipped"]["writes"], len(PRODUCT) + 1)
+        self.assertEqual(costs["empty"]["writes"], 0)
         self.assertFalse(costs["prior_investment_unknown"])
         empty = stats["arms"]["empty"]
         self.assertEqual(empty["over_limit"], 1)
