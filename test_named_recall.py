@@ -17,6 +17,7 @@ class NamedRecall(TestCase):
             ("address", (1197, 1469), (112, 84, 16, 8, 8, 16)),
         ):
             counts = Counter()
+            calls = Counter()
             for seed, a, b in product(seeds, range(2), range(2)):
                 key = f"{seed}-{a}-{b}"
                 path = ROOT / variant / key
@@ -41,6 +42,11 @@ class NamedRecall(TestCase):
                         not row["receipt"]["committed"] for row in rows
                     )
                     self.assertEqual(job["prior_calls"], 0)
+                    calls.update(
+                        (call["origin"], call["ok"], call["error"])
+                        for row in rows
+                        for call in row["receipt"]["calls"]
+                    )
                     if pos in (0, 1, 3):
                         self.assertEqual(actual["expect"]["output"], [])
                         continue
@@ -61,6 +67,12 @@ class NamedRecall(TestCase):
                         )
                     else:
                         counts["unfinished"] += 1
+            self.assertEqual(
+                calls,
+                {("inherited", False, "input index out of range"): 4}
+                if variant == "memory"
+                else {("invalid", False, "call address out of range"): 30},
+            )
             self.assertEqual(
                 tuple(
                     counts[k]

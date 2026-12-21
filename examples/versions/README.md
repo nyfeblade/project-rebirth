@@ -15,7 +15,7 @@ python3 -m genesis2 assess examples/versions/address/1197-1-1 examples/versions/
 python3 -m unittest test_named_recall
 ```
 
-In the first series the model wrote `(put 10 (in 0))`, then a different client process wrote to cell 20. On the third assignment the agent submitted `(out (get 10))` and emitted 47. It still returned 47 after a third version was saved. All four successful lookup programs lost their matches on a blank copy. This shows a dependence on earlier work. No stored code was called in either study. The agent chose a simple data layout. It did not implement a general version control system.
+In the first series the model wrote `(put 10 (in 0))`, then a different client process wrote to cell 20. On the third assignment the agent submitted `(out (get 10))` and emitted 47. It still returned 47 after a third version was saved. All four successful lookup programs lost their matches on a blank copy. This shows a dependence on earlier work. Across both studies no call to stored code succeeded. Four calls in the memory study entered inherited code and faulted on a missing input. Thirty calls in the address study failed address validation before execution. The prior-call counter credits successful reuse only. The agent chose a simple data layout. It did not implement a general version control system.
 
 ## What changed the result?
 
