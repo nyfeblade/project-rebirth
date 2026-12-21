@@ -28,6 +28,8 @@ The client prefixes in order were `claude`, `pi`, `stdio` (portable adapter), `w
 
 On the ordinary objectives neither policy automated. The policies answered six requests correctly in common, one each alone and four neither. The model had instructions to minimize decisions and saw both approaches in the machine reference. Choice still cost 1,237 extra tokens and 46 extra fuel.
 
+Ten calls in the guided choice run executed code retained from a prior request. The other three conditions never called retained code.
+
 The guided pair tests sensitivity to instructions. Manual mode requires an answer every turn even when the objective requests installation, so it cannot honor the automation intent. The choice run used 10 fewer model calls and 5,223 fewer tokens. Installation and code execution used two extra transactions and 1,559 extra fuel. Fuel measures interpreter work only. These observations establish that a working agent-authored tool can serve later inputs. They do not establish spontaneous invention, general savings or generalization to other tasks.
 
 ## Earlier diagnostics

@@ -24,8 +24,18 @@ class StreamExamples(TestCase):
     def test_panel(self):
         observed = set()
         for name, mode, baseline, expected in (
-            ("service", "choice", "manual", [(7, 0, 12, 0), (7, 0, 12, 3)]),
-            ("guided", "guided", "guided_manual", [(12, 10, 2, 0), (12, 0, 12, 0)]),
+            (
+                "service",
+                "choice",
+                "manual",
+                [(7, 0, 12, 0, 7586, 138, 0), (7, 0, 12, 3, 6349, 92, 0)],
+            ),
+            (
+                "guided",
+                "guided",
+                "guided_manual",
+                [(12, 10, 2, 0, 1366, 1697, 10), (12, 0, 12, 0, 6589, 138, 0)],
+            ),
         ):
             sheet = answers(name)
             for client in CLIENTS:
@@ -36,12 +46,26 @@ class StreamExamples(TestCase):
                 result = stream_score.score(paths[0], sheet, paths[1])
                 for run, metrics in zip(result["runs"], expected, strict=True):
                     observed.add(run["digest"])
+                    self.assertEqual(
+                        run["identity"]["profile"]["name"],
+                        {"stdio": "stdio_demo", "wrapped": "packaged_claude"}.get(
+                            client, client
+                        ),
+                    )
                     self.assertEqual(run["seed"], 125)
                     self.assertEqual(run["model"], "qwen3:8b")
                     self.assertEqual(
                         tuple(
                             run["totals"][k]
-                            for k in ("correct", "automatic_correct", "calls", "failed")
+                            for k in (
+                                "correct",
+                                "automatic_correct",
+                                "calls",
+                                "failed",
+                                "tokens",
+                                "fuel",
+                                "prior_calls",
+                            )
                         ),
                         metrics,
                     )
