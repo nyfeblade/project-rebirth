@@ -41,9 +41,26 @@ LIVE_TASK = """Return JSON containing a nonempty S-expression string in program.
 Objective: Emit the first input value unchanged. The output must depend on the input."""
 
 
+class _Scalar(argparse.Action):
+    """Check options argparse actually consumed, never scan literal task text."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        if option_string is not None:
+            require(self.dest not in parser.seen, f"duplicate option {option_string}")
+            parser.seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 class Parser(argparse.ArgumentParser):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, allow_abbrev=False, **kwargs)
+        # Replace only the default store action. Lists and switches keep their
+        # declared semantics. Each subparser maintains its own option scope.
+        self.register("action", None, _Scalar)
+
+    def parse_known_args(self, args=None, namespace=None):
+        self.seen: set[str] = set()
+        return super().parse_known_args(args, namespace)
 
     def error(self, message):
         raise Refused(message)

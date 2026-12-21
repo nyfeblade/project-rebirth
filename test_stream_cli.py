@@ -45,6 +45,17 @@ class StreamCli(TestCase):
             human=human,
         )
 
+    def test_duplicate_options(self):
+        for opts in [
+            ("--repairs", "0", "--repairs=2"),
+            ("--model=qwen3:8b",),
+            ("--seed=10", "--seed", "10"),
+        ]:
+            with self.subTest(opts=opts), self.assertRaisesRegex(Refused, "duplicate"):
+                self.launch("--dry-run", *opts)
+        self.assertFalse(self.log.exists())
+        self.docker.assert_not_called()
+
     def test_dry(self):
         plan = self.launch("--dry-run")
         self.assertFalse(plan["engine_checked"])

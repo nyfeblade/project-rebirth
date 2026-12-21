@@ -134,3 +134,7 @@ The [test executable](../../qa/boundary_client.py) runs once per session under t
 | Another clean start | Matching completion | 1 |
 
 The controller requires the expected session outcome and fixture count, and independently rechecks removal even on failed exchanges. Failures in these probes end the command. A refusal by itself cannot pinpoint the failed guest instruction. The fixture tests two transports of one test executable. Other client images still require review and qualification. A client executable is an OS process with access to its own image and private scratch. Only the model's submitted program is restricted to the integer machine.
+
+## Command options
+
+Supply each single-valued option once, including the client package pin, socket, model and limits. A second value is refused even if it matches the first. Repeat `--tool` to compare multiple entries with `challenge`. Boolean switches are idempotent. The verifier checks each requested identity at most once.

@@ -78,6 +78,16 @@ class Packaging(TestCase):
             )
         return json.loads(out.getvalue())
 
+    def test_pin_cannot_be_overridden(self):
+        original = self.invoke("--dry-run")["pin"]
+        self.wrapper.write_text("different bytes")
+        changed = self.invoke("--dry-run")["pin"]
+        self.assertNotEqual(original, changed)
+        with self.assertRaisesRegex(Refused, "duplicate"):
+            self.invoke("--pin", original, "--pin=" + changed)
+        self.assertFalse(self.lock.exists())
+        self.docker.assert_not_called()
+
     def test_plan_captures_all_bytes_without_docker(self):
         plan = self.invoke("--dry-run", "--binary", self.binary)
         self.assertTrue(plan["ok"])
