@@ -10,6 +10,25 @@ A failed VM operation returns an error observation and rolls back writes. An inv
 
 Run `python3 -m qa.tools LOCK` to exercise the maximum ten dispatches with scripted decisions through the actual client executable. This check uses no inference. It intentionally fails one transaction and verifies eight later calls to an earlier stored expression.
 
+## Let the model decide how long to spend
+
+`--self-directed` gives the model a single action budget. For example, the [independent queue](../../examples/independent.json) has three assignments. The operator supplies the work and up to ten actions. The model decides how many actions to spend on each. It can finish all three in as few as three calls or spend its whole budget on the first one. Cells persist across assignments.
+
+```sh
+python3 -m genesis2 tools claude.lock jobs.jsonl --self-directed --queue examples/independent.json --steps 10 --reference diagnostic --dry-run
+python3 -m genesis2 tools claude.lock jobs.jsonl --self-directed --queue examples/independent.json --steps 10 --reference diagnostic
+python3 -m genesis2 --json verify jobs.jsonl
+python3 -m genesis2 report jobs.jsonl jobs.html
+```
+
+For a single assignment, replace `--queue examples/independent.json` with `--goal "..." --input '[3,5]'`. A shared budget must fit at least one action per assignment and cannot exceed ten. It defaults to ten. The same `--source`, `--world`, `--at` and `--parent` options below apply. Fixed mode is still the default without this flag.
+
+Every model decision includes one program and a boolean finish field. Only the program reaches the machine. The broker enforces the declared budget and order. A valid transaction with finish false commits and stays on the current assignment. With finish true it also advances the queue. A VM fault rolls back that action and ignores the finish signal. Malformed responses and transport errors abort the session. The agent sees its current assignment, input, remaining allowance through the action index, memory and bounded recent feedback. When it advances, the broker omits the previous response and outputs. Future objectives and their data are withheld until needed. A single real client handles the session. A new assignment within it does not restart the client process.
+
+A declaration can be wrong. This mode is ungraded. For the independent queue, check whether customer output is [-27] followed on the final job by [48,46]. The [installation queue](../../examples/installation.json) explicitly prescribes storage and invocation as a control. Check for [-27] and [48] and inspect the origin of each invocation. For hidden-input evaluation use a [workflow](workflows.md) or [project](projects.md).
+
+New self-directed journals use genesis-tools-v3. Inspect `session.reason` in the verification JSON. A value of declared means every assignment received an accepted finish signal. A value of limit means the budget ran out first. A verified limit record can have unfinished work and even unstarted assignments. Inspect `session.declared`, `session.unstarted` and the individual finish and advanced flags. The last observation must return through the harness, the client must acknowledge the stop and the container must exit and be removed. The offline verifier reconstructs each decision, assignment, state change and stop point. A missing suffix cannot be a successful early stop.
+
 ## Continuing another worker's work
 
 A new client can inherit memory from an earlier tool session, project or world. This example starts Codex from the first successful construction by Claude Code. It requests two products with new inputs, then adds a fee requirement. Both client profiles use local weights. Use a [qualified lock](clients.md) and a new log path.
@@ -27,7 +46,7 @@ The client starts with the first task and a fixed total number of actions. The b
 
 Use `--source` with either a queue or a repeated goal. A source undergoes full replay before any model call. Select a world with `--world` (default 1) and optionally a retained transaction serial with `--at` (default final memory). Only cells transfer to the new agent. The host records original authors using the source journal digest. The fresh client receives no prior conversation, credentials or hidden grader fields. It may see anything the earlier worker wrote into those cells.
 
-Queues and continuations use genesis-tools-v2. An independent session with a single goal retains the original format. Replay checks the embedded state and events. Supply `--parent` to verify the immediate source against the original file. Earlier ancestry requires a separate check at each link.
+Fixed queues and fixed continuations use genesis-tools-v2. An independent session with a single goal retains the original format. Replay checks the embedded state and events. Supply `--parent` to verify the immediate source against the original file. Earlier ancestry requires a separate check at each link.
 
 ## Existing external clients
 

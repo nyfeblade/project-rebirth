@@ -36,6 +36,15 @@ python3 -m genesis2 inspect session.jsonl
 
 The bundled Claude Code, Codex and OpenCode profiles dispatch native MCP tool calls. The local model chooses a program and an adapter translates that decision to a tool call. The client must invoke the single authorized tool and return its actual result. [Custom clients](docs/v2/clients.md) can use the portable HTTP or stdio step protocol. Genesis verifies those exchanges and makes no claim about how a custom client dispatches tools internally. These sessions are ungraded.
 
+## Give it control of its time
+
+```sh
+python3 -m genesis2 tools claude.lock jobs.jsonl --self-directed --queue examples/independent.json
+python3 -m genesis2 report jobs.jsonl jobs.html
+```
+
+The agent has ten actions to divide among three [assignments](docs/v2/tools.md). It can continue working, declare a job finished or run out of time. A declaration is ungraded. The report shows each action, output and memory change.
+
 ## Can it prepare for future work?
 
 A [recurring workflow](docs/v2/workflows.md) gives the agent a preparation turn and measures whether the investment pays off on later jobs. Try `--workflow orders` with and without a production size limit. Inspect private correctness, actual calls to inherited code and total costs including preparation.

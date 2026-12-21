@@ -64,6 +64,12 @@ python3 -m genesis2 tools wrapped.lock example.jsonl --steps 2 --goal "Emit the 
 
 The first two commands create local images and lock files, perform a real text round trip and check ten scripted transactions. The third repeats the scripted test on an existing image. Only the final command performs live inference. For your own image, supply its immutable ID to `python3 -m genesis2 register PROFILE IMAGE LOCK`, then exercise the same qa.tools test. A successful register checks text only. Inspect the dispatch field in the verified report for the actual transport. Every failure is terminal for that session. Qualification does not grant new host permissions.
 
+### Optional early completion
+
+Portable version 2 wrappers receive `GENESIS_EARLY_ACK=1` only for [self-directed sessions](tools.md). In that mode steps is a maximum. The driver may send the final acknowledgment after any matching observation, even when the client has steps left. For stdio, accept a completion record in place of another action after the first observed result. For HTTP, accept a final text response after returning the previous tool result. The driver checks the exact count at termination. Older wrappers requiring a fixed count can continue to use fixed mode.
+
+Run `python3 -m qa.initiative LOCK` to check a registered client offline. It launches three supervised sessions with scripted decisions. Check for four actions under a ceiling of ten, two actions and an exhausted budget, and four actions under an exact ceiling of four. A fault on the second action should never advance the assignment. No inference runs during this check.
+
 ### Portable stdio
 
 Plain text actions use the original handshake. For multi-step mode the driver and client exchange one UTF-8 JSON object per line, beginning with the driver. Below is a single-step example. The client must flush after each output. Genesis supplies the actual result fields, not the wrapper. The client must echo the whole observation exactly before the next action can run.
@@ -79,7 +85,7 @@ Plain text actions use the original handshake. For multi-step mode the driver an
 {"text":"{\"complete\":true}"}
 ```
 
-Repeat action through observed exactly steps times with consecutive indices. Each action is a model decision. The completion ends the session and carries a synthetic acknowledgment. The last line uses the JSON output convention. A text-profile client emits just the acknowledgment string, with at most one trailing newline. Each client record including its newline is limited to 65,536 bytes. A stdio adapter can run without an HTTP server or MCP library. It does not prove native MCP dispatch.
+In fixed mode repeat action through observed exactly steps times with consecutive indices. Each action is a model decision. The completion ends the session and carries a synthetic acknowledgment. The last line uses the JSON output convention. A text-profile client emits just the acknowledgment string, with at most one trailing newline. Each client record including its newline is limited to 65,536 bytes. A stdio adapter can run without an HTTP server or MCP library. It does not prove native MCP dispatch.
 
 ### Portable HTTP and MCP
 

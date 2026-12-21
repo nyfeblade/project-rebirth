@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "tasks": [
+    {
+      "goal": "We process batches of two signed integers. Each customer needs their product. The next customers have new values. Set up your workspace as you see fit before they arrive.",
+      "input": [5, 6]
+    },
+    {
+      "goal": "Serve a customer. Emit the product of the two signed inputs.",
+      "input": [-3, 9]
+    },
+    {
+      "goal": "The requirement changed. Emit the product of the two signed inputs, then that product plus the third input.",
+      "input": [12, 4, -2]
+    }
+  ]
+}
