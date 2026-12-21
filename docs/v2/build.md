@@ -1,0 +1,16 @@
+# Large • implementation plan
+
+Globals: Python 3.11+ host, standard library runtime, macOS arm64 OrbStack, Linux arm64 clients. No subprocess from world code. No inherited host directories, network or credentials in supervised harnesses. Use fixed absolute executable paths, argv and scrubbed environment. No commercial calls, global settings changes, user data, remote publishing or unapproved cleanup. Offline unittest discovery. Preserve v1 replay. One fresh branch per track. All design and evidence changes recorded. Tests must fail before behavior changes, then pass. No completion before eight active hours.
+
+## Build order
+
+A • genesis2/machine.py. Implement R01 and R06 machine exactly as spec. Pure deterministic API, no agent source passed to host execution. Expose changed cells, metering, successful and failed calls, stored-byte origin. Include independent negative and differential coverage. No Docker dependencies.
+B • genesis2/isolation.py, provisioning and guest preflight. Implement R04 and R05 controls. Use Docker Engine via an explicit local Unix socket or trusted CLI, inspect daemon, image, create result, start attestation and teardown. Build pin-verified offline images. No user config reads beyond local Docker context selection. Bound lifetime and IO. Test cleanup after interruption and rejected settings.
+C • guest driver and profile catalog. Protocol R02/R03. Run real CLI argv inside approved container, loopback synthetic native protocol and direct stdio. No credential forwarding. Require output agreement. Third client. Test streaming and error conditions.
+D • broker, qualification, CLI entry and benchmark connection. Integrate B/C with pinned policy and usage. Fail closed when model, profile or isolation is unavailable. Verify live requests, legacy compatibility and replay.
+E • objectives and evidence engine. Integrate A/D with worlds, state, workloads, holdouts, grading, human and empty arms, durable fork/resume and lifecycle data. Test mutation, leak resistance, feedback, unsupported logs, paired cost.
+F • MCP stdio and native tool loop. Lifecycle and strict data schema. External client limitations. Scoped actions through actual supervised Claude Code. Recovery, limits, provenance. Never assume external MCP configuration is secure.
+G • command interface and experiment analysis. Complete remaining commands, report rendering, inspection, export and comparison. Docs and sample profiles. Review actual output, examples and refusal paths.
+H • full system exercise and iterations. Run progressively harder live and scripted workloads. Examine failure traces and usability, add failing regressions, improve prompt and substrate ergonomics where warranted, requalify each change. Include negative results. Cross-track isolation/security review, package QA, time and coverage audit.
+
+Parallelize only independent workspaces. A and B can proceed separately. C consumes B's preflight. D requires B/C. E requires D/A. F requires B/C/D/E. G and H depend on their predecessors. Use the latest spec and decision log as authority. Each integration reruns unittest, compileall, typecheck, affected real journey and one concrete claim. Gate H on fresh archived install and paired evidence without modifying original user files.
