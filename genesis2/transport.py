@@ -209,6 +209,7 @@ class Channel:
         return writable
 
     def _write(self, data):
+        require(type(data) is bytes, "expected raw bytes")
         stream = self.process.stdin
         assert stream is not None
         self.remaining()
@@ -238,7 +239,7 @@ class Channel:
         require(len(data) <= FRAME, "oversized outgoing frame")
         require(self.send_frames > 0, "outgoing frame budget exceeded")
         self.send_frames -= 1
-        decode(data)  # Apply the peer's text and nesting constraints before writing.
+        require(decode(data) == record, "outgoing frame must round-trip exactly")
         self._write(data + b"\n")
 
     def read(self) -> dict:

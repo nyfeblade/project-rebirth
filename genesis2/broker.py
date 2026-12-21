@@ -64,9 +64,10 @@ def _usage(value):
 
 
 def validate_task(task):
+    require(type(task) is str, "expected text task")
+    check_text(task)
     require(
-        type(task) is str
-        and 0 < len(task.encode()) <= 7168
+        0 < len(task.encode()) <= 7168
         and not any(ord(ch) < 32 and ch not in "\n\t" for ch in task)
         and task == task.strip(),
         "task must be trimmed UTF-8 text within 7168 bytes",

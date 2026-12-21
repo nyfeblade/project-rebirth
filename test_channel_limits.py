@@ -66,3 +66,24 @@ class Limits(unittest.TestCase):
         item = {"🕙": ["ä", "𐀀", "\\ud800"]}
         self.assertEqual(decode(encode(item)), item)
         self.assertEqual(decode(b'{"a":"\\ud83d\\ude00"}'), {"a": "😀"})
+
+    def test_typed_memoryviews_are_not_raw_bytes(self):
+        with (
+            patch("genesis2.transport.SEND_BYTES", 4),
+            pipe("import sys;sys.stdin.buffer.read()", timeout=2) as c,
+        ):
+            with self.assertRaises(Refused):
+                c.collect(memoryview(bytes(16)).cast("I"))
+
+    def test_exact_python_text(self):
+        from genesis2.broker import validate_task
+
+        for text in ("\ud83d\ude00", "\ud800"):
+            with self.subTest(task=ascii(text)), self.assertRaises(Refused):
+                validate_task(text)
+            with (
+                self.subTest(message=ascii(text)),
+                pipe("import sys;sys.stdin.buffer.read()", timeout=2) as c,
+            ):
+                with self.assertRaises(Refused):
+                    c.send({"data": [text]})
