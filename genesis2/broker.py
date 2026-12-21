@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
 import hashlib
 import math
 import re
@@ -187,7 +188,7 @@ class Broker:
             "unsupported model or action mode",
         )
         self.docker = docker
-        self.identity = validate_lock(identity)
+        self.identity = deepcopy(validate_lock(identity))
         self.model = model
         self.mode = mode
         self.budget = budget

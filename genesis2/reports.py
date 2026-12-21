@@ -1,5 +1,8 @@
 """Compute bounded, verified summaries. Keep evaluation arms and costs separate."""
 
+from copy import deepcopy
+from dataclasses import replace
+
 from .experiments import replay_world, WORKFLOW
 from .machine import execute
 from .evidence import digest
@@ -136,7 +139,14 @@ def summarize(
         path, count, parent_path=parent, on_commit=on_commit, on_trace=on_trace
     )
     if finish is not None:
-        finish(checked)
+        # Worlds are immutable. Isolate the mutable metadata before notification.
+        finish(
+            replace(
+                checked,
+                header=deepcopy(checked.header),
+                session_summary=deepcopy(checked.session_summary),
+            )
+        )
     meta = checked.header
     identity = meta["identity"]
     world_stats = [

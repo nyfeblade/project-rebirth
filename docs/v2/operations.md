@@ -88,3 +88,7 @@ Run the operator as its own CLI process with the default SIGCHLD disposition. Th
 This cleanup covers processes remaining in the outstanding local command's group. It cannot supervise independently detached processes, the Docker daemon or the model service. The separate guest lifecycle and recovery checks above apply even when the local command fails.
 
 Each local command has a deadline up to 900 seconds and separate inbound and outbound allowances of at most 4 MiB each. Inbound bytes include stderr. Framed traffic is limited to 32 messages per direction and 1 MiB per JSON object, with aggregate byte limits counting the newline. Model replies and wire strings must contain valid Unicode. These limits cover communication between the launcher and the local command. The guest separately checks each client protocol.
+
+## Python progress callbacks
+
+The command line owns its reservation. Applications importing the Python modules should also keep configuration objects private. Live scheduling takes a copy of the validated job data and client lock for the run. Progress and trace observers receive detached records, so annotating an event in place cannot change retention, the next prompt or verification. A progress event may arrive before the final commit. Trust the completed replay for analysis. An exception raised by an observer stops processing. Python callbacks run in the trusted operator process, outside the agent container. Only use callbacks you trust.

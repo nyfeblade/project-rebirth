@@ -1,5 +1,6 @@
 """World scheduling and public observations. No host paths or grader calls in prompts."""
 
+from copy import deepcopy
 import json
 
 from .projects import construct
@@ -186,6 +187,8 @@ def play(
     on_trace=None,
     version=PROMPT_VERSION,
 ):
+    # Keep reservations and retry state private from caller-owned containers.
+    config, mission = deepcopy((config, mission))
     reserve(config, mission)
     start = initial if initial is not None else World()
     worlds = [start] * config["worlds"]
@@ -270,9 +273,9 @@ def play(
                             answer=response,
                             receipt=receipt,
                         )
-                        emit(row)
+                        emit(deepcopy(row))
                         if on_trace is not None:
-                            on_trace(row, scope, updated)
+                            on_trace(deepcopy(row), scope, updated)
                         if delivery or workflow:
                             scope = updated
                             retained = receipt["retained"]

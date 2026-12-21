@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
 import engine
 from .models import resolve
 
@@ -26,7 +27,8 @@ def header(identity, model, config, driver):
 
 
 def run(path, docker, identity, model, config, observe):
-    meta = header(identity, model, config, driver_id())
+    meta = deepcopy(header(identity, model, config, driver_id()))
+    config, identity = meta["config"], meta["identity"]
     with Writer(path) as file:
         file.put(meta)
         client = Broker(
@@ -35,7 +37,7 @@ def run(path, docker, identity, model, config, observe):
 
         def record(row):
             file.put(row)
-            observe(row)
+            observe(deepcopy(row))
 
         try:
             engine.Play(config, client.ask, record)
@@ -73,7 +75,7 @@ def verify(path, observe):
         def check(row):
             actual = pending.pop() if pending else reader.take()
             require(encode(row) == encode(actual), "benchmark replay mismatch")
-            observe(row)
+            observe(deepcopy(row))
 
         engine.Play(config, answer, check)
         return meta, reader.finish()

@@ -1,5 +1,6 @@
 """An ungraded supervised coding client session with native MCP tool dispatch."""
 
+from copy import deepcopy
 import re
 from time import monotonic
 
@@ -289,6 +290,9 @@ def run(
     else:
         config = dict(goal=goal, inputs=inputs, steps=steps, seed=seed)
     meta = header(identity, model, config, driver_id(), version, parent=parent)
+    # A caller may reuse its input objects during progress reporting.
+    meta = deepcopy(meta)
+    identity = meta["identity"]
     state = _controller(meta)
     first = state.task()
     seconds = 0.0
@@ -354,7 +358,7 @@ def run(
                     out.put(event)
                     last = None
                     if observe is not None:
-                        observe(event)
+                        observe(deepcopy(event))
                 expect(wire, kind="done", steps=state.used)
             out.put(_finish(meta, state, client.proof(), monotonic() - start, seconds))
         except BaseException:
@@ -386,12 +390,12 @@ def replay(path, observe=None, *, on_commit=None, parent_path=None, on_trace=Non
             event, _ = state.accept(row.get("answer"))
             require(encode(row) == encode(event), "tool action replay mismatch")
             if on_trace is not None:
-                on_trace(event, before, state.world)
+                on_trace(deepcopy(event), before, state.world)
             seconds += row["answer"]["seconds"]
             if on_commit is not None and event["receipt"]["committed"]:
                 on_commit(0, state.used, state.world)
             if observe is not None:
-                observe(event)
+                observe(deepcopy(event))
         end = reader.take()
         wanted = _finish(meta, state, end.get("proof"), end.get("elapsed"), seconds)
         require(encode(end) == encode(wanted), "tool session end mismatch")
