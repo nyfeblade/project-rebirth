@@ -61,6 +61,12 @@ function show(i){
 }
 function status(){
  if(!s)return;
+ if(raw && s.model==='gemini-4-neon-high'){
+ document.title='Antigravity · Raw C';
+ document.querySelector('h1').textContent='Antigravity';
+ document.querySelector('header small').textContent='Genesis / Gemini Neon High · Raw C · ARM64 VM';
+ document.querySelector('h1').style.color='#ffca98';
+ }
  put('phase',!online?'Feed disconnected · retrying':(saved?'Saved replay':s.phase)+(s.retry&&!saved?' until '+new Date(s.retry*1000).toLocaleTimeString():''));
  put('now',s.job==null?'Queue complete':'#'+(s.job+1)+' · '+jobs[s.job][0]+' · Attempt '+s.attempt);
  put('time',new Date(Math.max(0,((saved||s.ended?s.updated:Date.now()/1000)-s.start)*1000)).toISOString().slice(11,19)+' elapsed');

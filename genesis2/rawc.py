@@ -102,16 +102,28 @@ def storage(root):
     return db, seed
 
 
-def worker(root):
+def worker(root, provider=astra):
     lock = (root / "worker.lock").open("a")
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     db, seed = storage(root)
+    with db:
+        db.execute("CREATE TABLE IF NOT EXISTS provider(model TEXT NOT NULL)")
+        if not db.execute("SELECT 1 FROM provider").fetchone():
+            require(
+                provider is astra or not db.execute("SELECT 1 FROM history").fetchone(),
+                "Use an empty run for a new provider",
+            )
+            db.execute("INSERT INTO provider VALUES (?)", (provider.MODEL,))
+    require(
+        db.execute("SELECT model FROM provider").fetchone()[0] == provider.MODEL,
+        "Wrong provider for archive",
+    )
     events = [
         json.loads(x[0]) for x in db.execute("SELECT event FROM history ORDER BY id")
     ]
     state = {
         "pid": os.getpid(),
-        "model": astra.MODEL,
+        "model": provider.MODEL,
         "start": events[0]["began"] if events else time.time(),
         "retry": 0,
         "job": 0,
@@ -166,9 +178,15 @@ def worker(root):
                     return status("Stopped by operator", ended=True)
                 j = queue[0]
                 now = time.time()
-                status("Astra is writing C")
+                status(
+                    "Astra is writing C"
+                    if provider is astra
+                    else "Antigravity is writing C"
+                )
                 try:
-                    answer = astra.complete(prompt(events, j, attempt, mem), raw_c=True)
+                    answer = provider.complete(
+                        prompt(events, j, attempt, mem), raw_c=True
+                    )
                 except (astra.Throttle, TimeoutError, subprocess.TimeoutExpired) as exc:
                     attempts += 1
                     delay = (
@@ -209,6 +227,7 @@ def worker(root):
                 else:
                     new, binary, r = assess(vm, src, mem, j, seed)
                 r.update(
+                    model=provider.MODEL,
                     program=src,
                     id=len(events) + 1,
                     job=j,
@@ -245,4 +264,9 @@ def worker(root):
 
 
 if __name__ == "__main__":
-    worker(Path(sys.argv[1]).resolve())
+    from . import antigravity
+
+    worker(
+        Path(sys.argv[1]).resolve(),
+        antigravity if "--antigravity" in sys.argv else astra,
+    )
