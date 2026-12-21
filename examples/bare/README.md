@@ -32,3 +32,26 @@ python3 -m genesis2 stream claude.lock examples/bare/approvals.json fresh-approv
 ```
 
 Use a new destination for each run. Append `--manual` to require a model decision on every request. Remove `--dry-run` for live work with a qualified local profile. The order used was service choice, service manual, approvals manual and approvals choice. Approval attempts could be retried once only on a delivery failure. The 8B trials used prompt version 4 and no planning calls. Only the plan goes into the live command. The model never receives the score. Local logs are unsigned and do not prove authorship or the time of a trial.
+
+## Smaller-model replication
+
+After observing the 8B service results and its manual approval run, we repeated all four jobs with the same frozen harness and a second local model. The four [replication journals](4b/) used the pinned Qwen3 4B model. Outside model identity and manifest, the corresponding headers match. This is an exploratory follow-up.
+
+| Job and policy | Correct | Wrong | Failed | Model decisions | Tokens | Machine fuel |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Service, agent choice | 0 | 0 | 12 | 12 | 6,857 | 0 |
+| Service, manual | 0 | 0 | 12 | 12 | 6,285 | 0 |
+| Approvals, agent choice | 1 | 6 | 25 | 59 | 34,921 | 21 |
+| Approvals, manual | 0 | 10 | 22 | 62 | 34,264 | 438 |
+
+The single correct lookup was request 13. Every delivered answer in that run was the vector [0]. No cell write was retained. The price recorded in the external answer sheet for ID 91 happened to be zero. A correct answer in this case supplies no evidence of memory.
+
+In the manual approvals run, request 11 wrote an executable at address 0 and invoked it immediately. It returned the supplied ID 632 instead of the price 47. The final cells contained the program `(set x0 (in 0))`. No later action successfully invoked previously stored code. None of the four 4B runs automated a later request.
+
+```sh
+python3 -m genesis2 inspect examples/bare/4b/approvals-manual.jsonl --start 11 --limit 1
+python3 -m genesis2 score-stream examples/bare/4b/approvals-choice.jsonl examples/bare/approvals-answers.json --against examples/bare/4b/approvals-manual.jsonl
+python3 -m unittest test_bare_replication
+```
+
+For a live replication, use the commands above with fresh destinations and `--model qwen3:4b`. This study held the client fixed. It cannot compare the coding ability of different commercial harnesses.
