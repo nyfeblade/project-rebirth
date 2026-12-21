@@ -11,10 +11,10 @@ from tempfile import TemporaryDirectory
 from genesis2.provision import BASE
 from genesis2.supervisor import Docker, Refused, session
 
-CLIENT = r"""
+CLIENT = r"""#!/usr/local/bin/python3 -I
 import json,sys,os
 task=json.loads(sys.stdin.readline())
-mode=sys.argv[1]
+mode=task['text']
 if os.environ.get('GENESIS_QA_CANARY') is not None:
     raise SystemExit(10)
 if mode=='flood':
@@ -41,11 +41,11 @@ def verify(d, image, mode):
         name="portable",
         protocol="stdio",
         output="json",
-        argv=["/usr/local/bin/python3", "-I", "/opt/adapter.py", mode],
+        argv=["/opt/adapter.py"],
     )
     try:
         with session(d, image, timeout=15) as client:
-            client.wire.send(dict(op="run", profile=profile, task="Test"))
+            client.wire.send(dict(op="run", profile=profile, task=mode))
             request = client.wire.read()
             if request.get("kind") != "inference":
                 raise Refused("no inference")
@@ -60,7 +60,7 @@ def verify(d, image, mode):
     else:
         if mode != "ok" or not client.proof()["removed"]:
             raise RuntimeError("unexpected successful client")
-        print(mode, "verified", requested)
+        print(mode, "verified", requested, client.proof())
     if requested != int(mode not in ("flood", "bad-request")):
         raise RuntimeError("incorrect number of model requests")
 
@@ -74,6 +74,7 @@ def main():
             "FROM " + BASE + "\nCOPY adapter.py /opt/adapter.py\n"
         )
         (root / "adapter.py").write_text(CLIENT)
+        (root / "adapter.py").chmod(0o755)
         image = (
             d.run(
                 "build",

@@ -13,12 +13,14 @@ def qualification(docker, name, image):
     with session(docker, image, timeout=60) as client:
         client.wire.send(dict(op="run", profile=builtin(name), task=task))
         request = client.wire.read()
-        assert (
+        if not (
             request["kind"] == "inference"
             and request["task_sha256"] == hashlib.sha256(task.encode()).hexdigest()
-        )
+        ):
+            raise RuntimeError("client did not request the supplied task")
         client.wire.send(dict(kind="completion", raw=raw, input=5, output=3))
-        assert client.wire.read() == dict(kind="result", text=raw)
+        if client.wire.read() != dict(kind="result", text=raw):
+            raise RuntimeError("client did not return the approved completion")
     print(
         json.dumps(dict(client=name, request=request, proof=client.proof())), flush=True
     )

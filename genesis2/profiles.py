@@ -1,6 +1,7 @@
 """Client wire contracts. Also loaded verbatim by the isolated Python driver."""
 
 import json
+import math
 import re
 
 if __package__:
@@ -55,6 +56,13 @@ def validate(obj):
             r"/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*", args[0]
         )
     )
+    allowed = [[]]
+    if obj["protocol"] != "stdio":
+        allowed += [
+            ["--base", "{endpoint}"],
+            ["--base", "{endpoint}", "--model", "{model}"],
+        ]
+    ensure(args[1:] in allowed, "use a fixed in-image wrapper for client settings")
     return obj
 
 
@@ -166,9 +174,20 @@ def no_duplicates(pairs):
     return obj
 
 
+def finite_number(raw):
+    number = float(raw)
+    ensure(math.isfinite(number), "non-finite number")
+    return number
+
+
 def parse_line(raw):
     try:
-        obj = json.loads(raw.decode("utf-8"), object_pairs_hook=no_duplicates)
+        obj = json.loads(
+            raw.decode("utf-8"),
+            object_pairs_hook=no_duplicates,
+            parse_float=finite_number,
+            parse_constant=finite_number,
+        )
     except (ValueError, RecursionError):
         raise Refused("invalid client JSON") from None
     ensure(type(obj) is dict, "invalid client event")
@@ -190,6 +209,7 @@ def answer(style, raw):
             and row.get("type") == "result"
             and row.get("subtype") == "success"
             and row.get("is_error") is False
+            and type(row.get("num_turns")) is int
             and row.get("num_turns") == 1
             and row.get("permission_denials") == [],
             "invalid Claude result",
@@ -215,7 +235,8 @@ def answer(style, raw):
     elif style == "opencode":
         ensure(
             [r.get("type") for r in rows] == ["step_start", "text", "step_finish"]
-            and rows[-1].get("part", {}).get("reason") == "stop",
+            and all(type(r.get("part")) is dict for r in rows[1:])
+            and rows[-1]["part"].get("reason") == "stop",
             "invalid OpenCode turn",
         )
         text = rows[1].get("part", {}).get("text")

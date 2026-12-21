@@ -160,3 +160,53 @@ class ProfileTests(unittest.TestCase):
                 else:
                     self.assertEqual(mime, "application/json")
                     self.assertIsInstance(json.loads(body), dict)
+
+    def test_credentials_never_profile_arguments(self):
+        for args in [
+            ["--api-key", "synthetic-test"],
+            ["--url", "https://user:pw@example.org"],
+            ["--base", "https://example.org"],
+            ["--settings", "config.json"],
+        ]:
+            with self.subTest(flag=args[0]), self.assertRaises(Refused):
+                p.validate(
+                    dict(
+                        version=1,
+                        name="clean",
+                        protocol="chat",
+                        output="text",
+                        argv=["/opt/agent", *args],
+                    )
+                )
+
+    def test_numbers_must_be_exact(self):
+        for raw in [b'{"n":NaN}', b'{"n":Infinity}', b'{"n":1e9999}']:
+            with self.subTest(raw=raw), self.assertRaises(Refused):
+                p.parse_line(raw)
+        for turns in (1.0, True):
+            with self.subTest(turns=turns), self.assertRaises(Refused):
+                p.answer(
+                    "claude",
+                    events(
+                        dict(
+                            type="result",
+                            subtype="success",
+                            is_error=False,
+                            result="ok",
+                            num_turns=turns,
+                            permission_denials=[],
+                        )
+                    ),
+                )
+
+    def test_malformed_parts(self):
+        for field in [None, [], True, "bad"]:
+            for pos in [1, 2]:
+                rows = [
+                    dict(type="step_start"),
+                    dict(type="text", part=dict(text="ok")),
+                    dict(type="step_finish", part=dict(reason="stop")),
+                ]
+                rows[pos]["part"] = field
+                with self.subTest(pos=pos), self.assertRaises(Refused):
+                    p.answer("opencode", events(*rows))
