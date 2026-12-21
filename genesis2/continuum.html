@@ -23,6 +23,16 @@ pre{background:#101517;color:#d2ddff;padding:15px;overflow:auto;max-height:46vh;
 <small>Mint passed · Amber attempted · White outline active</small><h2 id=name></h2><p id=spec></p><div id=visits></div><p id=notes>Select a square to inspect the brief and jump to a submitted turn. The left panel follows the last completed action. Each row is one product type across 20 simulations.</p></section></main>
 <p>Read-only observer · 64 KiB shared working memory · Earlier programs and images remain readable. Archive reads show access, not proof of reuse.</p>
 <script>
+const raw=/*RAW*/false;
+if(raw){
+ document.title='Raw C · Genesis';
+ document.querySelector('h1').textContent='Raw C';
+ document.querySelector('header small').textContent='Genesis / Codex · GPT-6.3-Astra · ARM64 VM';
+ document.querySelector('body > p').textContent='Read-only observer · 64 KiB persistent memory · Source, linked images and memory snapshots retained · No guest network or host mounts';
+ document.querySelector('#action').textContent='Freestanding C17';
+ document.querySelector('#archive').textContent='Empty archive';
+ document.querySelector('style').textContent+='h1{color:#a6c4ff}body{background:#10141e}section,nav{background:#19202e}';
+}
 const jobs=/*JOBS*/[],saved=/*DATA*/null,$=id=>document.getElementById(id),put=(id,x)=>$(id).textContent=x,rows=[],cells=[];
 let s,cursor=0,pos=-1,following=true,chosen=0,online=true;
 jobs.forEach(([name],j)=>{
@@ -41,8 +51,12 @@ function show(i){
  put('checks',r.passed?'Passed · 24/24':r.checks+' / 24 checks');put('source',r.program);$('source').scrollTop=0;
  let out=r.output.every(x=>x===10||x>=32&&x<=126)?String.fromCharCode(...r.output):r.output.join(' ');
  put('result',[r.error,out,r.failure].filter(Boolean).join('\n')||'All checks passed');
+ if(raw){
+ put('bytes',r.changed+' changed bytes · '+r.occupied.toLocaleString()+' nonzero bytes · '+r.size.toLocaleString()+' bytes linked');
+ put('reads','Submission #'+r.id+' · '+r.program.length+' source bytes · '+r.tokens.toLocaleString()+' model tokens');
+ }else{
  put('bytes',r.changed+' changed bytes · '+r.occupied.toLocaleString()+' nonzero bytes · '+r.fuel.toLocaleString()+' fuel');
- put('reads','Archive reads during development: '+(r.reads.join(', ')||'none')+' · During tests: '+(r.customer_reads.join(', ')||'none'));
+ put('reads','Archive reads during development: '+(r.reads.join(', ')||'none')+' · During tests: '+(r.customer_reads.join(', ')||'none'));}
  brief(r.job)
 }
 function status(){
@@ -53,7 +67,7 @@ function status(){
 }
 function render(){
  const passed=new Set(rows.filter(r=>r.passed).map(r=>r.job)),attempted=new Set(rows.map(r=>r.job));
- put('done',passed.size+' / 200 passed');put('archive','104 Quarry + '+rows.length+' Astra snapshots');
+ put('done',passed.size+' / 200 passed');put('archive',raw?rows.length+' C snapshots · 64 KiB workspace':'104 Quarry + '+rows.length+' Astra snapshots');
  cells.forEach((b,j)=>{b.className=passed.has(j)?'pass':attempted.has(j)?'tried':'';b.classList.toggle('current',s.job===j)});
  $('range').max=Math.max(1,rows.length);
  if(following&&rows.length&&pos!==rows.length-1)show(rows.length-1);else{brief(chosen);if(pos>=0)put('turn','Turn '+(pos+1)+' / '+rows.length)}
@@ -61,6 +75,6 @@ function render(){
 }
 $('prev').onclick=()=>{pause();show(pos-1)};$('next').onclick=()=>{pause();show(pos+1)};$('range').oninput=e=>{pause();show(+e.target.value-1)};
 $('pick').onchange=e=>{pause();brief(+e.target.value)};$('live').onclick=()=>{following=true;$('live').classList.add('on');show(rows.length-1)};
-async function poll(){try{let data=saved||await (await fetch('./events/'+cursor)).json();online=true;for(let e of data){if(e.program)rows.push(e);else s=e;cursor++}if(data.length&&s)render()}catch(e){online=false}status();if(!saved)setTimeout(poll,1500)}
+async function poll(){try{let data=saved||await (await fetch('./events/'+cursor)).json();online=true;for(let e of data){if("program" in e)rows.push(e);else s=e;cursor++}if(data.length&&s)render()}catch(e){online=false}status();if(!saved)setTimeout(poll,1500)}
 if(saved)put('live','Latest');setInterval(status,1000);poll()
 </script></html>

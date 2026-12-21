@@ -18,7 +18,7 @@ class Throttle(Exception):
     pass
 
 
-def complete(task):
+def complete(task, *, raw_c=False):
     exe = shutil.which("codex")
     require(exe, "Codex is unavailable")
     with tempfile.TemporaryDirectory() as cwd:
@@ -46,7 +46,7 @@ def complete(task):
             env=env,
         ) as p:
             try:
-                return respond(p, task, cwd)
+                return respond(p, task, cwd, raw_c=raw_c)
             finally:
                 p.stdin.close()
                 try:
@@ -55,7 +55,7 @@ def complete(task):
                     p.kill()
 
 
-def respond(p, task, cwd):
+def respond(p, task, cwd, *, raw_c=False):
     deadline = time.monotonic() + 280
 
     def send(method, params, i=None):
@@ -131,7 +131,9 @@ def respond(p, task, cwd):
                     "environments": [],
                     "isolatedDynamicTools": True,
                     "dynamicTools": [],
-                    "baseInstructions": "Reply with one raw executable Loom program only. No markdown or JSON.",
+                    "baseInstructions": "Reply with one freestanding C17 source file only. No Markdown or JSON."
+                    if raw_c
+                    else "Reply with one raw executable Loom program only. No markdown or JSON.",
                     "developerInstructions": "Only the supplied assignment and machine state are available.",
                 },
                 2,
@@ -167,7 +169,7 @@ def respond(p, task, cwd):
         elif method == "turn/completed":
             require(verified and result, "No verified model output")
             return {
-                "program": Project.convert(result),
+                "program": result if raw_c else Project.convert(result),
                 "input": usage.get("inputTokens", 0),
                 "output": usage.get("outputTokens", 0),
             }

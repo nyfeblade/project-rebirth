@@ -15,7 +15,7 @@ from .portfolio import contract
 from .watch import Watch
 
 
-def page(data=None):
+def page(data=None, raw=False):
     def js(obj):
         return json.dumps(obj, ensure_ascii=True, separators=(",", ":")).replace(
             "<", r"\u003c"
@@ -25,13 +25,14 @@ def page(data=None):
         Path(__file__)
         .with_name("continuum.html")
         .read_text()
+        .replace("/*RAW*/false", "true" if raw else "false")
         .replace("/*JOBS*/[]", js([contract(j) for j in range(200)]))
         .replace("/*DATA*/null", js(data))
         .encode()
     )
 
 
-def observe(root):
+def observe(root, raw=False):
     lock = (root / "observer.lock").open("a")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -40,7 +41,7 @@ def observe(root):
         return
     db = sqlite3.connect((root / "world.sqlite").as_uri() + "?mode=ro", uri=True)
     with Watch() as w:
-        w.html = page()
+        w.html = page(raw=raw)
         atomic(root / "Watch.webloc", plistlib.dumps({"URL": w.url}))
         print(w.url, flush=True)
         rows = []
@@ -57,10 +58,11 @@ def observe(root):
                     s.update(phase="Worker exited", ended=True)
             for (event,) in db.execute(
                 "SELECT event FROM history WHERE id>? ORDER BY id",
-                (LEGACY + len(rows),),
+                ((0 if raw else LEGACY) + len(rows),),
             ):
                 r = json.loads(event)
-                r.pop("proof")
+                r.pop("proof", None)
+                r.pop("original", None)
                 rows.append(r)
                 w.emit(r)
             if last != s:
@@ -68,7 +70,7 @@ def observe(root):
                 last = s
                 until = time.time() + 600 if s.get("ended") else None
             if len(rows) != stored or (s.get("ended") and stored_end != s):
-                atomic(root / "Replay.html", page(rows + [s]))
+                atomic(root / "Replay.html", page(rows + [s], raw=raw))
                 stored = len(rows)
                 stored_end = s
             if until and time.time() > until:
@@ -77,4 +79,4 @@ def observe(root):
 
 
 if __name__ == "__main__":
-    observe(Path(sys.argv[1]).resolve())
+    observe(Path(sys.argv[1]).resolve(), raw="--raw" in sys.argv)
