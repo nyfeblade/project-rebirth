@@ -100,3 +100,30 @@ time.sleep(4)
             with patch("genesis2.transport.os.killpg", side_effect=PermissionError):
                 c.close()
             self.assertEqual(c.process.returncode, 0)
+
+    def test_cleanup_attempts_all_steps_despite_fault(self):
+        from unittest.mock import MagicMock
+        from genesis2.transport import Channel
+
+        for fault in ("poller", "stdin", "stdout", "stderr", "signal"):
+            with (
+                self.subTest(fault=fault),
+                patch("genesis2.transport.os.killpg") as kill,
+            ):
+                c = Channel.__new__(Channel)
+                c.poller = MagicMock()
+                c.process = MagicMock(pid=4321, returncode=None)
+                resources = dict(
+                    poller=c.poller,
+                    stdin=c.process.stdin,
+                    stdout=c.process.stdout,
+                    stderr=c.process.stderr,
+                )
+                target = kill if fault == "signal" else resources[fault].close
+                target.side_effect = OSError("controlled fault")
+                with self.assertRaisesRegex(OSError, "controlled"):
+                    c.close()
+                kill.assert_called_once()
+                c.process.wait.assert_called_once_with(timeout=3)
+                for resource in resources.values():
+                    resource.close.assert_called_once()

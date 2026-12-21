@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import ExitStack
 import json
 import math
 import os
@@ -125,8 +126,16 @@ class Channel:
         self.close()
 
     def close(self):
-        self.poller.close()
-        try:
+        with ExitStack() as cleanup:
+            for stream in (
+                self.process.stdin,
+                self.process.stdout,
+                self.process.stderr,
+            ):
+                if stream is not None:
+                    cleanup.callback(stream.close)
+            cleanup.callback(self._reap)
+            cleanup.callback(self.poller.close)
             # This channel is the only waiter. Polling first would reap a
             # dead leader and lose the group anchor while pipes remain open.
             # A successful collect already waited and its PID may be reused.
@@ -137,17 +146,12 @@ class Channel:
                     # Darwin may report EPERM for a zombie-only group.
                     # Still require the leader to exit and be collected.
                     pass
+
+    def _reap(self):
+        try:
             self.process.wait(timeout=3)
         except subprocess.TimeoutExpired:
             raise Refused("failed to reap local transport process") from None
-        finally:
-            for stream in (
-                self.process.stdin,
-                self.process.stdout,
-                self.process.stderr,
-            ):
-                if stream is not None:
-                    stream.close()
 
     def remaining(self):
         left = self.deadline - time.monotonic()
