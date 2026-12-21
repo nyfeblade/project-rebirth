@@ -1,0 +1,55 @@
+:root{font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#123330;background:#f3f6f4;--mono:ui-monospace,Menlo,Consolas,monospace;--accent:#076755;--muted:#49645f}
+*{box-sizing:border-box}
+body,h1,h2,h3,p,pre{margin:0}
+main,.mast,.hero{max-width:1180px;width:90%;margin:auto}
+header{background:#102f2d;color:white}
+.mast,.brand,.intro,.cta{display:flex;align-items:center;gap:12px}
+.mast,.intro{justify-content:space-between}
+.mast{padding:19px 0;border-bottom:1px solid #42615b;font-size:14px;color:#c4dbd4}
+.brand{font-size:21px;font-weight:680;letter-spacing:-.6px;color:white}
+.mark{display:grid;grid-template-columns:11px 11px;gap:3px}
+.mark i{height:11px;background:currentColor}
+.mark i:last-child{background:#f6ab69;border-radius:100%}
+.hero,.start,.cards{display:grid;gap:18px}
+.hero,.start{grid-template-columns:1.2fr 1fr;align-items:center;column-gap:6%}
+.hero{padding:48px 0 52px}
+.tag,small,.labels{font-weight:660;font-size:11px;letter-spacing:1.35px;text-transform:uppercase;color:var(--accent)}
+.hero .tag{color:#9dd6c0}
+h1,h2,h3{line-height:1.15;font-weight:650}
+h1{font-size:clamp(40px,4.4vw,60px);letter-spacing:-2.6px;margin:14px 0 17px;max-width:530px}
+h2{font-size:clamp(25px,2.4vw,33px);letter-spacing:-1px;margin:8px 0}
+h3{font-size:21px;letter-spacing:-.65px}
+.lead>p:not(.tag){font-size:18px;color:#d0e1dc;max-width:560px}
+strong{font-weight:680}
+.lead strong{color:white}
+a{color:inherit;text-decoration:none}
+.cta{justify-content:center;background:#ffc184;color:#142e2d;padding:12px 18px;max-width:fit-content;gap:25px;border-radius:8px;font-weight:640;font-size:15px;margin-top:24px}
+.cta:hover{background:#ffd7b0}
+a:focus-visible{outline:3px solid #dd7823;outline-offset:4px}
+.reading{padding:24px 28px;background:#1a403c;border-radius:16px;border:1px solid #42615b}
+.reading h2{font-size:20px;letter-spacing:-.5px;margin:0 0 18px}
+.row{display:grid;grid-template-columns:1fr 21% 24%;font-size:15px;align-items:center;gap:6px;padding:11px 0;border-bottom:1px solid #42615b}
+.row>:not(:first-child){text-align:right}
+.row:not(.labels)>:not(span){font:600 18px var(--mono)}
+.row strong{color:#b1eed6}
+.row.labels{font-size:10px;color:#b5d3cd;letter-spacing:1px;padding:5px 0 8px}
+.reading p{font-size:14px;color:#c4dbd4;margin-top:14px}
+.intro{margin:40px 0 20px;align-items:end}
+.intro>p{font-size:14px;color:var(--muted);max-width:440px}
+.cards{grid-template-columns:repeat(3,minmax(0,1fr))}
+.card{padding:24px;background:white;border-radius:14px;border:1px solid #d5e0dc;display:flex;flex-direction:column;gap:13px}
+.card p,.start p:not(.tag){color:var(--muted);font-size:15px}
+.card b{font-size:14px;color:var(--accent);margin-top:auto;padding-top:6px}
+.card b:after{content:" ↗";margin-left:5px}
+.card:hover{border-color:var(--accent);box-shadow:0 4px 11px #1435350a}
+.card:hover b{text-decoration:underline}
+.feature{background:#dbefe5;border-color:#c1ded1;grid-column:span 2}
+.feature h3{font-size:27px}
+.feature p{max-width:540px}
+.start{margin-top:36px;border-top:1px solid #c6d6cf;padding:32px 0}
+.start h3{font-size:15px;letter-spacing:0}
+pre{font:13px/1.6 var(--mono);background:#e0eae5;padding:10px 14px;overflow-wrap:anywhere;white-space:pre-wrap;margin:10px 0 16px;border-radius:7px}
+footer{padding:20px 0 40px;border-top:1px solid #c6d6cf;color:var(--muted);font-size:13px}
+@media(max-width:960px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.hero{grid-template-columns:1fr 1fr;column-gap:4%}.reading{padding:20px}.row{font-size:14px}.intro{align-items:start;flex-direction:column;gap:4px}}
+@media(max-width:760px){.hero,.start{grid-template-columns:1fr}.hero{padding:30px 0;gap:28px}.intro{margin-top:28px}.lead>p:not(.tag){font-size:16px}h1{letter-spacing:-1.8px}.card{padding:20px}}
+@media(max-width:540px){.cards{grid-template-columns:1fr;gap:12px}.feature{grid-column:auto}.reading{padding:16px}.row{grid-template-columns:1fr 21% 26%;font-size:13px}.row.labels{font-size:9px;letter-spacing:.3px}.row:not(.labels)>:not(span){font-size:15px}.mast{font-size:13px}.tag,small{letter-spacing:.8px}.feature h3{font-size:23px}.cta{font-size:14px;gap:14px}}

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'sha256-$hash'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Genesis · Experiment guide</title>
+<style>$style</style>
+</head>
+<body>
+<header>
+ <div class="mast"><div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Genesis</div><span>Experiment guide</span></div>
+ <div class="hero">
+  <div class="lead">
+   <p class="tag">01 &nbsp; / &nbsp; A machine with 4,096 empty cells</p>
+   <h1>What did the agent build?</h1>
+   <p>We gave a coding agent two recurring jobs. It chose to write a program for each. Those programs answered <strong>$PlanningAuto later requests</strong> without another model call.</p>
+   <a class="cta" href="Planning.html">Inspect the planning run <span aria-hidden="true">↗</span></a>
+  </div>
+  <section class="reading">
+   <h2>Same jobs, different instructions</h2>
+   <div class="row labels"><span>Conditions</span><span>Correct</span><span>Decisions</span></div>
+   <div class="row"><span>Manual control</span><strong>$PlanningManual</strong><b>$PlanningManualCalls</b></div>
+   <div class="row"><span>Planning menu</span><strong>$Planning</strong><b>$PlanningCalls</b></div>
+   <div class="row"><span>Explicit installation</span><strong>$Automation</strong><b>$AutomationCalls</b></div>
+   <p>Planning includes two extra decisions. The menu offered one-off work or a reusable program. The agent wrote the code.</p>
+  </section>
+ </div>
+</header>
+<main>
+ <div class="intro"><div><p class="tag">02 &nbsp; / &nbsp; Follow the evidence</p><h2>What changed the outcome?</h2></div><p>These development runs used local Qwen3 8B. The named coding clients handled the protocol. Each report opens offline.</p></div>
+ <section class="cards" aria-label="Experiments">
+  <a class="card feature" href="ToolTrials.html"><small>Replacement · New inputs</small><h3>When one tool replaces another</h3><p>The agent reused cell 100. The earlier program handled products. Its replacement reversed triples. On eight fresh inputs they scored $first and $second, with no shared successes.</p><b>Compare the checkpoints</b></a>
+  <a class="card" href="Repair.html"><small>Repair · Claude Code</small><h3>A fix with a blind spot</h3><p>One retry repaired a syntax error. The agent got $Repair requests right and still failed when a customer omitted the quantity.</p><b>Inspect the first draft</b></a>
+  <a class="card" href="Service.html"><small>Examples · Claude Code</small><h3>Will it automate on its own?</h3><p>Without the menu, the agent answered $Service correctly in $ServiceCalls decisions. The reference included worked examples.</p><b>Check the first miss</b></a>
+  <a class="card" href="Automation.html"><small>Directed · Claude Code</small><h3>Ask for installation</h3><p>The objective explicitly requested stored programs. Watch requests 1 and 7, then the unattended work that followed.</p><b>Trace the activations</b></a>
+  <a class="card" href="Handoff.html"><small>Handoff · Claude Code to Codex</small><h3>Pass on only the cells</h3><p>A new client received the earlier worker’s memory. The assignment asked it to use the stored program. The original chat stayed behind.</p><b>Follow the inherited call</b></a>
+  <a class="card" href="Invoice.html"><small>Release changes · Claude Code</small><h3>When rebuilding works</h3><p>Three releases passed with inherited memory, empty memory and a human toolkit. There was no observed advantage from reuse.</p><b>Compare the starting states</b></a>
+  <a class="card" href="Choices.html"><small>Order · Claude Code</small><h3>Choose the next job</h3><p>The agent could switch between open assignments. Look at which one it picked first and where it spent its action budget.</p><b>Follow the work order</b></a>
+  <a class="card" href="Decisions.html"><small>Stopping · Codex</small><h3>Decide when to finish</h3><p>Here the assignment asked for installation. A finish signal records a decision. Check the actual output to judge success.</p><b>Inspect the finish signals</b></a>
+ </section>
+ <section class="start">
+  <div><p class="tag">03 &nbsp; / &nbsp; Try the smallest prompt</p><h2>Start from zero</h2><p>Run from the project directory with Python 3.11 or later. The first command needs only the supplied files. The second previews a live experiment with a qualified client lock. Remove the dry-run flag to use local inference.</p></div>
+  <div>
+   <h3>Replay all examples offline</h3>
+   <pre>python3 -m qa.inventory</pre>
+   <h3>Preview the bare machine</h3>
+   <pre>python3 -m genesis2 stream claude.lock examples/streams/service.json new.jsonl --bare --dry-run</pre>
+  </div>
+ </section>
+ <footer><strong>Scope of isolation</strong> &nbsp; The client has a disposable container. A broker controls what reaches the local model. Programs have only integer operations and persistent cells. The host, container runtime, client image and inference service must be trusted. Unsigned logs can be replayed but cannot prove authorship. See the project README for setup and compatible client adapters.</footer>
+</main>
+</body>
+</html>
