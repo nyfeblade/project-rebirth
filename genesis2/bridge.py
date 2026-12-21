@@ -8,6 +8,7 @@ from subprocess import Popen, DEVNULL, PIPE
 import threading
 
 if __package__:
+    from .toolwire import ToolExchange, tool_command, write_relay
     from .profiles import (
         answer,
         ensure,
@@ -148,11 +149,21 @@ def stdio(proc, profile, exchange):
 
 
 def invoke(body, send, receive):
-    ensure(set(body) == {"op", "profile", "task"} and body["op"] == "run")
+    tools = body.get("op") == "tools"
+    ensure(
+        set(body) == {"op", "profile", "task", "steps"}
+        if tools
+        else set(body) == {"op", "profile", "task"} and body["op"] == "run"
+    )
     profile = validate(body["profile"])
     task = body["task"]
     ensure(type(task) is str and 0 < len(task.encode()) <= 32768 and "\0" not in task)
-    exchange = Exchange(profile["protocol"], task, send, receive)
+    if tools:
+        tool_command(profile, 1, body["steps"])
+        write_relay()
+        exchange = ToolExchange(task, body["steps"], send, receive)
+    else:
+        exchange = Exchange(profile["protocol"], task, send, receive)
     server = None
     port = 0
     if exchange.protocol != "stdio":
@@ -163,7 +174,11 @@ def invoke(body, send, receive):
         )
         worker.start()
     try:
-        cmd, extra = launch(profile, port)
+        cmd, extra = (
+            tool_command(profile, port, body["steps"])
+            if tools
+            else launch(profile, port)
+        )
         if profile["name"] == "codex":
             Path(extra["CODEX_HOME"]).mkdir(mode=0o700)
         env = (

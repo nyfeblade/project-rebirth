@@ -23,9 +23,16 @@ from .transport import Channel, Docker, encode
 
 
 def driver_source():
-    return "\n".join(
+    from .mcp import tool
+
+    relay = "\n".join(
         Path(__file__).with_name(name).read_text(encoding="utf-8")
-        for name in ("profiles.py", "bridge.py", "guest.py")
+        for name in ("mcp.py", "relay.py")
+    )
+    prefix = f"MCP_SOURCE={relay!r}\nTOOL_SCHEMA={tool()['inputSchema']!r}\n"
+    return prefix + "\n".join(
+        Path(__file__).with_name(name).read_text(encoding="utf-8")
+        for name in ("profiles.py", "toolwire.py", "bridge.py", "guest.py")
     )
 
 

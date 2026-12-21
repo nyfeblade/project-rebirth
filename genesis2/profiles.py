@@ -194,7 +194,7 @@ def parse_line(raw):
     return obj
 
 
-def answer(style, raw):
+def answer(style, raw, *, turns=1):
     if style == "text":
         return raw.decode("utf-8").removesuffix("\n")
     rows = [parse_line(line) for line in raw.splitlines() if line.strip()]
@@ -210,7 +210,7 @@ def answer(style, raw):
             and row.get("subtype") == "success"
             and row.get("is_error") is False
             and type(row.get("num_turns")) is int
-            and row.get("num_turns") == 1
+            and row.get("num_turns") == turns
             and row.get("permission_denials") == [],
             "invalid Claude result",
         )
@@ -271,8 +271,8 @@ def task_match(protocol, body, task):
     return len(tools)
 
 
-def render(protocol, text, stream, prompt_tokens, output_tokens):
-    """Translate only an approved plain assistant string. Never emit host tools."""
+def render(protocol, text, stream, prompt_tokens, output_tokens, *, tool_use=None):
+    """Translate an approved answer. Only the guest can receive a step dispatch."""
     ensure(protocol in MODELS)
     chunks = []
 
@@ -298,13 +298,38 @@ def render(protocol, text, stream, prompt_tokens, output_tokens):
             stop_sequence=None,
             usage=usage,
         )
+        if tool_use:
+            ensure(stream)
+            msg["id"] = "msg_" + tool_use[1]
         event("message_start", message=msg | dict(usage=usage | {"output_tokens": 0}))
-        event("content_block_start", index=0, content_block=dict(type="text", text=""))
-        event("content_block_delta", index=0, delta=dict(type="text_delta", text=text))
+        if tool_use:
+            event(
+                "content_block_start",
+                index=0,
+                content_block=dict(
+                    type="tool_use", name=tool_use[0], id=tool_use[1], input={}
+                ),
+            )
+            event(
+                "content_block_delta",
+                index=0,
+                delta=dict(
+                    type="input_json_delta", partial_json=json.dumps(dict(program=text))
+                ),
+            )
+        else:
+            event(
+                "content_block_start", index=0, content_block=dict(type="text", text="")
+            )
+            event(
+                "content_block_delta", index=0, delta=dict(type="text_delta", text=text)
+            )
         event("content_block_stop", index=0)
         event(
             "message_delta",
-            delta=dict(stop_reason="end_turn", stop_sequence=None),
+            delta=dict(
+                stop_reason="tool_use" if tool_use else "end_turn", stop_sequence=None
+            ),
             usage=dict(output_tokens=output_tokens),
         )
         event("message_stop")
