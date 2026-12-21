@@ -29,6 +29,26 @@ A declaration can be wrong. This mode is ungraded. For the independent queue, ch
 
 New self-directed journals use genesis-tools-v3. Inspect `session.reason` in the verification JSON. A value of declared means every assignment received an accepted finish signal. A value of limit means the budget ran out first. A verified limit record can have unfinished work and even unstarted assignments. Inspect `session.declared`, `session.unstarted` and the individual finish and advanced flags. The last observation must return through the harness, the client must acknowledge the stop and the container must exit and be removed. The offline verifier reconstructs each decision, assignment, state change and stop point. A missing suffix cannot be a successful early stop.
 
+## Let the model choose the order
+
+Use `--choose-order` with a public queue when the agent may work on several jobs at once. This mode shows **every goal and input from the start**. Use the ordered mode above when later jobs should remain unknown. The two flags are mutually exclusive.
+
+```sh
+python3 -m genesis2 tools claude.lock shop.jsonl --choose-order --queue examples/tickets.json --steps 6 --seed 991 --reference diagnostic --dry-run
+python3 -m genesis2 tools claude.lock shop.jsonl --choose-order --queue examples/tickets.json --steps 6 --seed 991 --reference diagnostic
+python3 -m genesis2 verify shop.jsonl
+python3 -m genesis2 report shop.jsonl shop.html
+```
+
+The model selects a task number, a program and a finish flag on every action. It can spend time preparing shared memory or switch between open tasks. Only the chosen task supplies the input vector. Only the program reaches the interpreter. A successful action commits its writes. A true finish flag on that action closes the chosen task. An execution fault rolls back writes and leaves the task open. An unknown, malformed or already closed selection stops the session before dispatch. A new client never inherits the private conversation.
+
+Task numbers start at one, following the original file order. They stay fixed when another job closes. The session ends when all tasks are declared done or the action budget runs out. The report shows the order, unfinished jobs and each task's local action number. Filter the action list by goal to inspect work across switches. Raw event step numbers are zero-based. The summary's order, completed and pending lists are one-based.
+
+Supply 2 to 10 tasks using the [same public queue schema](../../examples/tickets.json). Each has a printable ASCII goal of up to 768 characters and up to 32 signed input integers. The complete list, rendered as compact JSON objects with task, goal and input fields inside an array, must fit 1,800 bytes. This leaves room for the machine description, memory view and a bounded recent result. Use dry run to check the size. The shared action ceiling defaults to ten and must allow at least one action per task. The agent can still spend it all on one task. Source checkpoints and offline reports work as in the ordered mode. The evidence format is `genesis-tools-v4`.
+
+These are ungraded public requests. Compare the emitted vectors to what each customer asked for, even when the model declares every task done. A returned value alone sends nothing to a customer. Use `python3 -m qa.choice LOCK` for a separate scripted, zero-inference client test that switches jobs, preserves a stored program across a failed write and exercises early and exhausted sessions.
+
+
 ## Continuing another worker's work
 
 A new client can inherit memory from an earlier tool session, project or world. This example starts Codex from the first successful construction by Claude Code. It requests two products with new inputs, then adds a fee requirement. Both client profiles use local weights. Use a [qualified lock](clients.md) and a new log path.

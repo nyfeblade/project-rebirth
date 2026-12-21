@@ -45,6 +45,8 @@ python3 -m genesis2 report jobs.jsonl jobs.html
 
 The agent has ten actions to divide among three [assignments](docs/v2/tools.md). It can continue working, declare a job finished or run out of time. A declaration is ungraded. The report shows each action, output and memory change.
 
+For control over order as well as time, use `--choose-order` with a [public queue](examples/tickets.json). The agent sees all inputs and can switch between unfinished tasks. The [guide](docs/v2/tools.md#let-the-model-choose-the-order) explains how to audit the choices.
+
 ## Can it prepare for future work?
 
 A [recurring workflow](docs/v2/workflows.md) gives the agent a preparation turn and measures whether the investment pays off on later jobs. Try `--workflow orders` with and without a production size limit. Inspect private correctness, actual calls to inherited code and total costs including preparation.

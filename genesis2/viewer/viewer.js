@@ -73,14 +73,20 @@
   ]);
   const filter=byId("filter"),list=byId("list"),map=byId("map"),cell=byId("cell");
   const context=map.getContext("2d");
-  for(const arm of new Set(data.events.map(e=>e.arm))) add(filter,"option",name(arm)).value=arm;
+  const keyFor=e=>run.session?"Goal "+e.step:e.arm;
+  const category=e=>name(keyFor(e));
+  if(run.session){
+    filter.options[0].textContent="All goals";
+    filter.setAttribute("aria-label","Filter by goal");
+  }
+  for(const key of new Set(data.events.map(keyFor))) add(filter,"option",name(key)).value=key;
   let rows=[],index=0,address=0,phase="after",touched,called;
   const current=()=>rows[index];
   const state=()=>data.states[current()[phase]];
   const outcome=e=>e.passed===null?(e.committed?"Saved":"Fault"):e.passed?"Pass":"Fail";
   const kind=e=>e.passed===null?(e.committed?"":"fail"):e.passed?"pass":"fail";
   function populate(){
-    rows=data.events.filter(e=>!filter.value || filter.value===e.arm);
+    rows=data.events.filter(e=>!filter.value || filter.value===keyFor(e));
     list.replaceChildren();
     rows.forEach((e,i)=>{
       const button=add(list,"button");
@@ -88,7 +94,7 @@
       button.onclick=()=>select(i);
       add(button,"span","#"+e.serial);
       const label=add(button,"span");
-      add(label,"strong",name(e.arm));
+      add(label,"strong",category(e));
       add(label,"small",num(e.tokens)+" tokens");
       add(button,"span",outcome(e)).className="flag "+kind(e);
     });
@@ -165,7 +171,7 @@
     centerRow();
     byId("prev").disabled=i===0;
     byId("next").disabled=i===rows.length-1;
-    set("number","Action "+e.serial+" · "+name(e.arm));
+    set("number","Action "+e.serial+" · "+category(e));
     set("status",e.passed===null?(e.committed?"Ungraded":"Fault"):e.passed?"Passed":"Failed");
     byId("status").className=kind(e);
     const position=["Generation "+e.generation, "Step "+e.step];
