@@ -24,7 +24,7 @@ In the separate native tool session, the agent was explicitly asked to save and 
 
 ## Start a supervised session
 
-The tested setup is Apple silicon with a local Linux arm64 Docker engine via OrbStack. Setup obtains a pinned Python base and the specific Linux CLI package. It verifies package integrity, builds a local image, checks process controls and qualifies the transport. For live work the host also needs an already running local Ollama with one of the [pinned models](provider.py). No paid API or personal client configuration is needed. Every output path must be new.
+The tested setup is Apple silicon with a local Linux arm64 Docker engine via OrbStack. Setup obtains a pinned Python base and the specific Linux CLI package. It verifies package integrity, builds a local image, checks process controls and qualifies the transport. For live work the host also needs an already running local Ollama with one of the [built-in pins](provider.py) or a compatible [operator-pinned local model](docs/v2/weights.md). No paid API or personal client configuration is needed. Every output path must be new.
 
 ```sh
 python3 -m genesis2 setup claude claude.lock
