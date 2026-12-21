@@ -1,5 +1,7 @@
 # Genesis Live
 
+**What would computers look like if machines were their primary users?** Genesis lets agents design how they work and tests which choices improve results. Read the [research charter and next experiment](docs/research-charter.md).
+
 **[Watch Opus 5.5 and reproduce the experiments](docs/v2/live.md)** · [Price history replay](../OpusHistory.html) · [Three conditions](../OpusRun.html)
 
 The new lab uses [Loom](docs/v2/loom.md), a 65,536-byte programmable environment. The original integer experiment and its offline reports follow below.
