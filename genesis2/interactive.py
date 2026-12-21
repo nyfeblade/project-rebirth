@@ -17,6 +17,7 @@ from .endpoint import observation
 from .evidence import Reader, Writer, opened, digest
 from .experiments import Result, initial_world
 from .isolation import require
+from .initiative import queue_stages as queue_stages
 from .schedule import open_goal, prompt, check_version, PROMPT_VERSION
 from .diagnostics import feedback
 from .supervisor import expected, session
@@ -27,27 +28,6 @@ FORMAT = "genesis-tools-v1"
 
 
 CONTINUATION = "genesis-tools-v2"
-
-
-def queue_stages(queue):
-    require(
-        type(queue) is dict
-        and set(queue) == {"version", "tasks"}
-        and type(queue["version"]) is int
-        and queue["version"] == 1,
-        "invalid task queue",
-    )
-    items = queue["tasks"]
-    require(
-        type(items) is list and 1 <= len(items) <= 10, "use 1 through 10 queued tasks"
-    )
-    result = []
-    for item in items:
-        require(
-            type(item) is dict and set(item) == {"goal", "input"}, "invalid queued task"
-        )
-        result.append(open_goal(item["goal"], item["input"])["steps"][0])
-    return result
 
 
 def _stages(config):
