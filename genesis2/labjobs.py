@@ -63,3 +63,51 @@ def fixture(arm, family, job):
     return (
         f"save({loc},{code!r}); " if job % 3 == 1 or arm == "C" else ""
     ) + f"call({loc})"
+
+
+DESK = """Keep a history of price approvals for successive customers. Only the current request is given. Preserve every original. IDs are unique integers from 1 to 99 and resulting prices are 1..220. Input [0,id,price] approves a price, [1,new,old,delta] derives a new approval by changing the old price by delta, [2,id] recalls a price, [3,new,base,left,right] combines two adjustments as price(left)+price(right)-price(base), [4,i,j] recalls both prices in order. Emit exactly the resulting price or pair. Each job is also checked on variations of that operation using disposable copies of the same starting memory."""
+LEDGER = """k=inp[0]
+a=inp[1]
+if k==4:
+ out(get(a));out(get(inp[2]))
+else:
+ if k==0:
+  put(a,inp[2])
+ if k==1:
+  put(a,get(inp[2])+inp[3])
+ if k==3:
+  put(a,get(inp[3])+get(inp[4])-get(inp[2]))
+ out(get(a))"""
+
+
+def history(seed):
+    rng = random.Random(f"desk-1/{seed}")
+    a, l, r, m, t, u, v = rng.sample(range(1, 100), 7)
+    price = rng.randint(60, 140)
+    up = rng.randint(9, 23)
+    down = -rng.randint(1, 8)
+    values = {a: price, l: price + up, r: price + down, m: price + up + down}
+
+    def quote(i):
+        return ([2, i], [values[i]])
+
+    def pair(i, j):
+        return ([4, i, j], [values[i], values[j]])
+
+    def rev(i, p, d):
+        return ([1, i, p, d], [values[p] + d])
+
+    def merge(i, p, b, c):
+        return ([3, i, p, b, c], [values[b] + values[c] - values[p]])
+
+    return [
+        [([0, a, price], [price]), ([0, t, 21], [21]), ([0, u, 188], [188])],
+        [rev(l, a, up), rev(t, a, 5), rev(v, a, -18)],
+        [rev(r, a, down), rev(v, l, -2), rev(u, a, 8)],
+        [quote(a), quote(l), quote(r)],
+        [pair(r, l), pair(a, l), pair(r, a)],
+        [merge(m, a, l, r), merge(v, l, r, a), merge(t, r, a, l)],
+        [quote(m), quote(a), quote(l)],
+        [pair(l, r), pair(m, r), pair(a, m)],
+        [pair(a, m), pair(l, m), pair(r, l)],
+    ]

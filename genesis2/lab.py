@@ -32,6 +32,7 @@ def config(
     lock=None,
     budget=0,
     hours=1,
+    history=False,
 ):
     require(mode in ("fixture", "local", "opus", "subscription"), "unknown provider")
     require(
@@ -41,6 +42,10 @@ def config(
         require(type(n) is int and 1 <= n <= limit, "out of range study setting")
     require(jobs * tries * len(arms) <= 60000, "at most 60000 actions")
     require(type(hours) in (int, float) and 0 < hours <= 720, "invalid hour limit")
+    require(
+        type(history) is bool and (not history or jobs == 9),
+        "history uses exactly nine jobs",
+    )
     remote = mode in ("opus", "subscription")
     require(
         type(budget) in (int, float)
@@ -54,6 +59,7 @@ def config(
     else:
         require(lock is None, "fixtures use no client")
     return dict(
+        **({"history": True} if history else {}),
         kind="start",
         format="loom-lab-v1",
         mode=mode,
@@ -151,7 +157,7 @@ def usage(a, mode, remaining):
         require(
             1 <= i <= 41984
             and 1 <= n <= 4096
-            and remaining + 1e-8 >= 0.086024
+            and remaining + 1e-8 >= (4 * max(i, 1026) + 20 * 4096) / 1000000
             and c == (i * 4 + n * 20) / 1000000,
             "invalid API usage",
         )
@@ -187,6 +193,9 @@ def decisions(meta, stack, *, reader=None, writer=None, observe=None):
     for j in range(1, meta["jobs"] + 1):
         family, suite = labjobs.cases(meta["seed"], j)
         goal = labjobs.GOALS[family]
+        if meta.get("history"):
+            goal = labjobs.DESK
+            suite = labjobs.history(meta["seed"])[j - 1]
         worker = (j - 1) % meta["workers"] + 1
         offset = (j - 1) % len(labs)
         for arm in meta["arms"][offset:] + meta["arms"][:offset]:
@@ -219,7 +228,9 @@ def decisions(meta, stack, *, reader=None, writer=None, observe=None):
                 ):
                     if mode == "fixture":
                         return dict(
-                            program=labjobs.fixture(arm, family, j),
+                            program=labjobs.LEDGER
+                            if meta.get("history")
+                            else labjobs.fixture(arm, family, j),
                             input=0,
                             output=0,
                             usd=0,
@@ -353,6 +364,7 @@ def verify(path):
             known = config(
                 m["mode"],
                 jobs=m["jobs"],
+                history=m.get("history", False),
                 tries=m["tries"],
                 workers=m["workers"],
                 seed=m["seed"],
@@ -402,6 +414,11 @@ def main():
         "--mode", choices=["fixture", "local", "subscription", "opus"], required=True
     )
     p.add_argument("--lock", type=Path)
+    p.add_argument(
+        "--history",
+        action="store_true",
+        help="nine linked price approvals, requires --jobs 9",
+    )
     p.add_argument("--arms", default="ABC")
     p.add_argument("--jobs", default=12, type=int)
     p.add_argument("--tries", default=1, type=int)
@@ -429,6 +446,7 @@ def main():
         meta = config(
             args.mode,
             jobs=args.jobs,
+            history=args.history,
             tries=args.tries,
             workers=args.workers,
             seed=args.seed,

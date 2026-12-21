@@ -164,3 +164,36 @@ class Limits(unittest.TestCase):
             with self.assertRaises(Refused):
                 lab.run(meta, Path(tmp) / "late")
             provider.complete.assert_not_called()
+
+
+class History(unittest.TestCase):
+    def test_ledger(self):
+        from genesis2 import labjobs
+
+        for seed in (1, 55, 1703):
+            jobs = labjobs.history(seed)
+            self.assertEqual(len(jobs), 9)
+            original = jobs[0][0][1][0]
+            self.assertEqual(jobs[3][0][1], [original])
+            self.assertEqual(
+                jobs[5][0][1], [jobs[1][0][1][0] + jobs[2][0][1][0] - original]
+            )
+            self.assertEqual(jobs[-1][0][1], [original, jobs[5][0][1][0]])
+            with lab.Workspace("B") as w:
+                for suite in jobs:
+                    row = lab.evaluate(w, labjobs.LEDGER, suite)
+                    self.assertTrue(row["passed"], row["error"])
+
+    def test_cost(self):
+        with self.assertRaises(Refused):
+            lab.usage(
+                dict(program="out(2)", input=4000, output=1, usd=0.01602), "opus", 0.087
+            )
+
+    def test_restart(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "history"
+            events = lab.run(lab.config("fixture", history=True, arms="B", jobs=9), p)
+            self.assertEqual(lab.verify(p), events)
+            self.assertEqual(sum(x.get("passed", False) for x in events), 9)
+            self.assertFalse(events[-2]["blank_public"])
