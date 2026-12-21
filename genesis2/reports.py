@@ -30,6 +30,14 @@ def counters(graded):
 
 
 def add(stats, answer, receipt, final):
+    if "retained" in receipt:
+        for key, amount in (
+            ("retained", int(receipt["retained"])),
+            ("private_entry_calls", sum(u["count"] for u in receipt["entry_reused"])),
+            ("private_requests", sum(c["requests"] for c in receipt["checks"])),
+            ("public_deliveries", int(receipt["locked"])),
+        ):
+            stats[key] = stats.get(key, 0) + amount
     stats["attempts"] += 1
     stats["tasks"] += int(final)
     if stats["passed"] is not None:
@@ -101,7 +109,11 @@ def summarize(path, parent=None, *, observe=None, on_commit=None, finish=None):
             paired[other] = dict(
                 wins=diff.count(1), ties=diff.count(0), losses=diff.count(-1)
             )
-        training = arms["inherit"]["tokens"] + arms.get("train", {}).get("tokens", 0)
+        training = (
+            arms["inherit"]["tokens"]
+            + arms.get("train", {}).get("tokens", 0)
+            + arms.get("build", {}).get("tokens", 0)
+        )
     actual = checked.session_elapsed
     if actual is None:
         actual = sum(s["elapsed"] for s in arms.values())

@@ -5,7 +5,8 @@ from pathlib import Path
 from .evidence import write_object
 from .experiments import checkpoint
 from .isolation import require
-from .machine import CELLS
+from .machine import CELLS, execute
+from .objectives import _vector
 from .reports import compare, summarize
 
 
@@ -17,6 +18,19 @@ def selection(sub):
 
 
 def commands(subs):
+    call = subs.add_parser(
+        "call", help="run stored code offline on a disposable verified copy"
+    )
+    call.add_argument("log", type=Path)
+    selection(call)
+    call.add_argument(
+        "--entry", type=int, required=True, help="address of the stored expression"
+    )
+    call.add_argument(
+        "--requests",
+        required=True,
+        help="JSON list of 1..16 integer vectors of up to 32 inputs each",
+    )
     inspect = subs.add_parser(
         "inspect", help="replay and inspect proposals, memory and writers"
     )
@@ -51,6 +65,19 @@ def describe(row):
     a = row["answer"]
     r = row["receipt"]
     return dict(
+        **{
+            k: r[k]
+            for k in (
+                "entry",
+                "entry_reused",
+                "retained",
+                "example",
+                "failure",
+                "locked",
+                "value",
+            )
+            if k in r
+        },
         serial=row.get("serial", row.get("index")),
         world=row.get("world", 0) + 1,
         generation=row.get("generation", 0) + 1,
@@ -117,7 +144,7 @@ def inspect(
     summary = summarize(path, parent, observe=capture, on_commit=commit, finish=finish)
     require(
         selected is not None,
-        "select a committed training or open transaction for that world",
+        "select a retained world transaction for that world",
     )
     assert selected is not None
     values = list(selected.cells[address : address + length])
@@ -132,7 +159,37 @@ def inspect(
     return summary | dict(memory=memory, details=details, next_start=next_start)
 
 
+def call(path, world, at, entry, requests):
+    require(type(entry) is int and 0 <= entry < CELLS, "invalid entry address")
+    require(
+        type(requests) is list and 1 <= len(requests) <= 16, "expected 1..16 requests"
+    )
+    for request in requests:
+        _vector(request)
+    point = checkpoint(path, world - 1, at)
+    cells = point["snapshot"]["cells"]
+    responses = []
+    for request in requests:
+        response = execute(f"(call {entry})", request, cells)
+        cells = response.pop("memory")
+        responses.append(response)
+        if not response["ok"]:
+            break
+    return dict(
+        ok=True,
+        status="Called",
+        completed=responses[-1]["ok"],
+        digest=point["digest"],
+        world=world,
+        at=at,
+        entry=entry,
+        responses=responses,
+    )
+
+
 def dispatch(a):
+    if a.command == "call":
+        return call(a.log, a.world, a.at, a.entry, json.loads(a.requests))
     if a.command == "inspect":
         return inspect(
             a.log,
@@ -153,6 +210,25 @@ def dispatch(a):
 
 
 def display(data):
+    if data["status"] == "Called":
+        print(
+            "Verified journal", data["digest"], "· disposable calls at", data["entry"]
+        )
+        for i, response in enumerate(data["responses"], 1):
+            print(
+                i,
+                "· output",
+                response["output"],
+                "· fuel",
+                response["fuel"],
+                "· writes",
+                len(response["touched"]),
+                "· calls",
+                [c["address"] for c in response["calls"]],
+            )
+            if not response["ok"]:
+                print("Stopped on guest fault", ascii(response["error"]))
+        return
     if "runs" in data:
         for run in data["runs"]:
             display(run)
@@ -197,6 +273,10 @@ def display(data):
         print(
             f"{arm:9} {score:>8} {s['attempts']:7} {s['tokens']:8} {s['fuel']:8} {s['commits']:9} {s['prior_calls']:7} {s['private_prior_calls']:9} {probes:>8}"
         )
+        if "private_requests" in s:
+            print(
+                f"          {s['retained']} retained · {s['public_deliveries']} public passes · {s['private_requests']} private requests · {s['private_entry_calls']} prior entry calls · {s['private_prior_calls']} prior nested calls"
+            )
     if data["paired"]:
         print(
             "Training + inheritance tokens in this journal",

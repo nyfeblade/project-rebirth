@@ -4,7 +4,7 @@ import json
 import os
 from pathlib import Path
 
-from . import experiments, interactive, objectives, reports, schedule
+from . import catalog, experiments, interactive, objectives, reports, schedule
 from .broker import driver_id, validate_lock
 from .evidence import read_object
 from .isolation import require
@@ -48,6 +48,11 @@ def commands(subs, model_arg):
             continue
         group = sub.add_mutually_exclusive_group(required=True)
         group.add_argument("--mission", choices=objectives.CATALOG)
+        group.add_argument(
+            "--project",
+            choices=catalog.PROJECTS,
+            help="deliver a persistent executable",
+        )
         group.add_argument("--custom", type=Path, help="graded JSON mission")
         group.add_argument("--goal", help="ungraded objective")
         for key, value in dict(
@@ -68,7 +73,12 @@ def mission(a):
         )
     require(a.input is None, "--input requires --goal")
     if a.custom:
-        return objectives.validate(read_object(a.custom, limit=1 << 20))
+        obj = read_object(a.custom, limit=1 << 20)
+        if obj.get("version") == 2:
+            return experiments.validate_mission(obj)
+        return objectives.validate(obj)
+    if a.project:
+        return catalog.build(a.project, a.seed)
     return objectives.build(a.mission, a.seed)
 
 
@@ -83,6 +93,15 @@ def progress(row):
         if r["passed"]
         else ascii(r["error"])
     )
+    if "retained" in r:
+        action = (
+            "retained"
+            if r["retained"]
+            else "temporary"
+            if r["committed"]
+            else "rolled back"
+        )
+        outcome = action + " · " + ("passed" if r["passed"] else ascii(r["error"]))
     print(
         f"{serial:4} · world {row.get('world', 0) + 1} · {arm:8} · {outcome} · fuel {r['fuel']} · {len(r['touched'])} cells touched",
         flush=True,
@@ -91,7 +110,12 @@ def progress(row):
 
 def dispatch(a, docker):
     if a.command == "catalog":
-        return dict(ok=True, status="Available", missions=list(objectives.CATALOG))
+        return dict(
+            ok=True,
+            status="Available",
+            missions=list(objectives.CATALOG),
+            projects=list(catalog.PROJECTS),
+        )
     require(a.log.parent.is_dir(), "journal parent directory is missing")
     if os.path.lexists(a.log):
         raise FileExistsError("choose a fresh journal path")
@@ -121,6 +145,11 @@ def dispatch(a, docker):
         client=identity["profile"]["name"],
         model=a.model,
         mission=label,
+        format=interactive.FORMAT
+        if a.command == "tools"
+        else experiments.DELIVERY
+        if study["version"] == 2
+        else experiments.FORMAT,
         max_calls=maximum,
         max_generated_tokens=512 * maximum,
         image=identity["image"],
@@ -158,6 +187,7 @@ def dispatch(a, docker):
 def display(data):
     if data["status"] == "Available":
         print("Available studies ·", ", ".join(data["missions"]))
+        print("Persistent software · --project", ", ".join(data["projects"]))
         print("Use --goal for open work or --custom for a graded JSON mission")
     else:
         print(
