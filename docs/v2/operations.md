@@ -117,3 +117,20 @@ python3 -m genesis2 verify examples/streams/planning/once-first.jsonl --expect-j
 Use full 64-character lowercase hex digests. Each flag can appear once. All supplied checks must pass along with replay before any result is printed, including with `--inspect`. In JSON output `matched` lists the checks that were requested and passed. Without these options ordinary verification imposes no external identity requirements. Use `--parent` separately for a linked run. Verify the parent file against its own expectations.
 
 These checks compare recorded identities and content. They cannot prove execution or identify a signer. Expectations copied from the journal you are checking provide no independent assurance. The example above shares a distribution with its journal.
+
+## Check the client process boundary
+
+With the pinned Python base already cached locally, run `python3 -m qa.boundary`. This builds a small local test image using the same packaging path and starts twelve disposable clients. It leaves the image in the Docker build cache. There are **zero model calls**. A recording fixture checks exactly which task, seed and mode reach the model interface.
+
+The [test executable](../../qa/boundary_client.py) runs once per session under the portable stdio or chat profile. It checks its environment, UID and groups, inherited descriptors, private loopback, process restrictions, read-only root and empty scratch. It writes marker files to both writable directories and leaves them for container removal. Each clean client must see a fresh start. The chat client includes a synthetic system instruction, tool declaration, model name, seed and header in its local HTTP request. The model fixture must receive only the approved request. No external endpoint is contacted by the client.
+
+| Per transport | Expected outcome | Fixture calls |
+| --- | --- | ---: |
+| Clean start | Matching completion | 1 |
+| Client deliberately dirties its own scratch before checking | Its cleanliness check stops the session | 0 |
+| Altered public assignment | Bridge rejects it | 0 |
+| Altered completion | Bridge rejects it | 1 |
+| Nonzero exit after answering | Bridge rejects it | 1 |
+| Another clean start | Matching completion | 1 |
+
+The controller requires the expected session outcome and fixture count, and independently rechecks removal even on failed exchanges. Failures in these probes end the command. A refusal by itself cannot pinpoint the failed guest instruction. The fixture tests two transports of one test executable. Other client images still require review and qualification. A client executable is an OS process with access to its own image and private scratch. Only the model's submitted program is restricted to the integer machine.
