@@ -22,6 +22,7 @@ CONFIG = dict(
 
 class FakeClient:
     def __init__(self, *a, **kw):
+        self.model = a[2]
         self.driver = driver_id()
         self.requests = 0
         self.last_usage = None
@@ -40,8 +41,8 @@ class FakeClient:
                 removed=True,
             ),
             mode="benchmark",
-            model=MODEL,
-            digest=DIGESTS[MODEL],
+            model=self.model,
+            digest=DIGESTS[self.model],
             elapsed=0.01,
             model_tools=0,
             client_tools=0,
