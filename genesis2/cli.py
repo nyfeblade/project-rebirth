@@ -19,8 +19,7 @@ from .actions import parse_program
 from .provision import setup, PACKAGES
 from .supervisor import Docker, probe
 
-LIVE_TASK = """Return one JSON object with a string program containing one S-expression.
-(out 9) emits the constant nine. (in 3) reads the fourth input. Expressions may be nested. Indices start at zero.
+LIVE_TASK = """Return JSON containing a nonempty S-expression string in program. Build one executable expression, using only decimal integer literals, in, out, +. Input indices are integers starting at 0. An answer must emit its result. The machine has no predefined words for variables. A valid answer to a different problem (emit the fourth input) would be {"program":"(out (in 3))"}.
 Objective: Emit the first input value unchanged. The output must depend on the input."""
 
 
