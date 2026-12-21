@@ -61,7 +61,7 @@ python3 -m genesis2 resume claude.lock study.jsonl next.jsonl --custom examples/
 python3 -m genesis2 verify next.jsonl --parent study.jsonl
 ```
 
-For persistent software use [projects](docs/v2/projects.md). Replace `--mission revisions` with `--project edits` to ask workers to deliver a working byte editor, integrate independent proposals and withdraw contributions. The host checks the software with stateful requests on fresh copies.
+For persistent software use [projects](docs/v2/projects.md). Replace `--mission revisions` with `--project edits` to ask workers to deliver a working byte editor, integrate independent proposals and withdraw contributions. The host checks the software with stateful requests on fresh copies. The [history workloads](docs/v2/histories.md) go further. Try `--project quotes` for immutable approvals or `--project archive` for editable, executable programs.
 
 A mission test runs with the inherited memory, a blank machine and an operator-provided kit. Each evaluation starts from an independent copy. The grader uses cases the agent cannot see. Review scores alongside tokens, fuel, failures and evidence of actual reuse. A branch never mutates the source. Use `--json` before the command for machine-readable output.
 
