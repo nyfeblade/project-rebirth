@@ -1,0 +1,43 @@
+<header>
+ <div class="logo"><svg width="24" height="24" viewBox="0 0 25 25" aria-hidden="true"><path fill="currentColor" d="M0 0h11v11H0zM14 0h11v11H14zM0 14h11v11H0z"/><circle cx="19.5" cy="19.5" r="5.5" fill="#f4a361"/></svg>Genesis <span>Stream assessment</span></div>
+ <button id="about">Evidence <span aria-hidden="true">↗</span></button>
+</header>
+<noscript>Enable JavaScript for this offline report.</noscript>
+<main>
+ <div class="intro"><div><div class="kicker" id="source"></div><h1 id="title"></h1></div><div id="identity"></div></div>
+ <section class="panel" aria-label="Complete run">
+  <div id="totals"></div>
+  <div id="pairs"></div>
+ </section>
+ <section class="panel rail" aria-label="Request results">
+  <div class="apart">
+   <h2>Request history</h2>
+   <div class="controls">
+    <select id="block" aria-label="Filter by block"><option value="">All blocks</option></select>
+    <select id="filter" aria-label="Filter requests"><option value="any">All requests</option><option value="miss">Any miss</option><option value="auto">Without inference</option><option value="repair">Interruptions</option></select>
+   </div>
+  </div>
+  <div id="range"></div>
+  <div class="matrix"><div id="keys"></div><div id="timeline" role="group" aria-label="Requests"></div></div>
+  <p id="empty" hidden>No requests match these filters. Try another selection.</p>
+  <div id="legend"><span><i class="match"></i>Correct</span><span><i class="miss"></i>Wrong</span><span><i class="fault"></i>Failed</span><span>D Direct</span><span>I Install</span><span>A Automatic</span></div>
+ </section>
+ <section id="detail" aria-label="Request inspection">
+  <div class="apart">
+   <h2 id="current" aria-live="polite"></h2>
+   <div class="controls"><button id="prev" aria-label="Previous request">←</button><button id="next" aria-label="Next request">→</button></div>
+  </div>
+  <p id="goal"></p>
+  <div id="vectors"><div><div class="kicker">Input</div><pre tabindex="0" id="input"></pre></div><div><div class="kicker">Expected</div><pre tabindex="0" id="target"></pre></div></div>
+  <div id="results"></div>
+ </section>
+ <footer>Verified on export · Local, unsigned evidence · Contains expected answers</footer>
+</main>
+<dialog id="proof">
+ <div class="apart"><h2>About this assessment</h2><button id="close">Close</button></div>
+ <p>Each request needs a committed output matching the entire expected vector. A wrong output can still change later memory. A failed delivery rolls back its writes.</p>
+ <p>Agent choice allows automatic handling. Manual requires one supervised model decision per request. Installation and recovery both need a model decision. A dash in the VM-only column means every request involved the model. Read the objectives to see whether the agent was asked to install code.</p>
+ <p>Fuel counts all machine work, including discarded stages. Tokens include prompts and answers. Guest time sums supervised decisions. Each run starts with empty memory. The scoring file stays outside the model context.</p>
+ <div id="evidence"></div>
+ <p>Verification replays the complete journal. It cannot authenticate local files or establish when the answers were written. This copy includes answer data and program excerpts.</p>
+</dialog>

@@ -16,10 +16,12 @@ def _hash(text):
     return base64.b64encode(hashlib.sha256(text.encode()).digest()).decode("ascii")
 
 
-def render(page):
-    css = (ASSETS / "style.css").read_text(encoding="utf-8")
-    body = (ASSETS / "body.html").read_text(encoding="utf-8")
-    script = (ASSETS / "viewer.js").read_text(encoding="utf-8")
+def render(page, *, score=False):
+    assets = ASSETS / "score" if score else ASSETS
+    title = "Stream assessment" if score else "World report"
+    css = (assets / "style.css").read_text(encoding="utf-8")
+    body = (assets / "body.html").read_text(encoding="utf-8")
+    script = (assets / "viewer.js").read_text(encoding="utf-8")
     policy = (
         "default-src 'none'; base-uri 'none'; form-action 'none'; "
         f"style-src 'sha256-{_hash(css)}'; script-src 'sha256-{_hash(script)}'"
@@ -31,7 +33,7 @@ def render(page):
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="{policy}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Genesis · World report</title>
+<title>Genesis · {title}</title>
 <style>{css}</style>
 </head>
 <body>

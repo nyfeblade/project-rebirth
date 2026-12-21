@@ -66,3 +66,15 @@ The scorer checks outcomes on the recorded requests only. New inputs need new tr
 Use `report LOG OUTPUT.html` for a self-contained view. Filter by route, then choose a request. Automatic requests show the machine call and mark the reserved seed as unused. An installation shows the submitted program and the address first called. Look at **Memory** to inspect the executable bytes before and after a request. A program may change itself, and the two views may differ.
 
 Expand **Execution trace** to follow the handler, model action and first invocation in execution order. Each stage identifies retained or discarded work and any error. The call origin is local to that stage. Code written during installation can be marked inherited in the first invocation because the invocation starts a new VM transaction. Only the separate prior-program lines count use of code present before this request. **Run details** lists automatic deliveries, installation attempts and recoveries for the entire journal. The viewer shows delivery status. Use the answer sheet for correctness.
+
+## Share a local comparison
+
+Add `--html FILE` to a single or paired assessment. Use a new local destination. **The page contains the complete public plan, expected answers, actual outputs and program excerpts.** Keep it private until you intend others to see those answers.
+
+```sh
+python3 -m genesis2 score-stream choice.jsonl examples/streams/service-answers.json --against manual.jsonl --html comparison.html
+```
+
+Open the file in a browser with JavaScript enabled. The totals describe whole runs. Each column in the history is a request. Use the block selector to see block scores or filter the columns to examine misses, unattended jobs or interruptions. Focus a column and use the arrow, Home and End keys to move. Select **Evidence** for the verification digests and definitions.
+
+For a model decision, the excerpt comes from its submitted expression. For an automatic answer, the excerpt comes from the called address **before** the request. The program can replace itself. The named writer is the last request to touch the first byte. Multiple requests may have written the full program. At most 700 printable source bytes are displayed. Invalid envelopes and non-displayable programs have no preview. Use `inspect` to audit the complete recorded decision and the timeline to inspect memory.

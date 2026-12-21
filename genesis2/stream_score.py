@@ -13,6 +13,11 @@ def parser(subs):
         "score-stream", help="judge a verified request stream offline"
     )
     sub.add_argument("log", type=Path)
+    sub.add_argument(
+        "--html",
+        type=Path,
+        help="write a private interactive copy including expected outputs and source excerpts",
+    )
     sub.add_argument("answers", type=Path)
     sub.add_argument(
         "--against",
@@ -63,9 +68,18 @@ def _count(rows):
     )
 
 
-def _score(path, sheet):
+def _score(path, sheet, explain):
     rows = []
-    verified = stream.replay(path, lambda row: rows.append(_request(row)))
+
+    def collect(row, before, after):
+        request = _request(row)
+        if explain:
+            from .stream_page import trace
+
+            request["trace"] = trace(row, before)
+        rows.append(request)
+
+    verified = stream.replay(path, on_trace=collect)
     header = verified.header
     expected = stream_core.targets(header["plan"], sheet)
     for request, target in zip(rows, expected, strict=True):
@@ -109,12 +123,12 @@ def _compare(first, second):
     return dict(paired=paired, manual_minus_choice=difference)
 
 
-def score(log, sheet, against=None):
-    design, run = _score(log, sheet)
+def score(log, sheet, against=None, *, explain=False):
+    design, run = _score(log, sheet, explain)
     runs = [run]
     comparison = None
     if against is not None:
-        alternate, other = _score(against, sheet)
+        alternate, other = _score(against, sheet, explain)
         require(
             design == alternate,
             "different plan, client, seed, model, driver or prompt version",
@@ -132,7 +146,17 @@ def score(log, sheet, against=None):
 
 
 def dispatch(a):
-    return score(a.log, read_object(a.answers, stream_core.MAX_SHEET), a.against)
+    sheet = read_object(a.answers, stream_core.MAX_SHEET)
+    result = score(a.log, sheet, a.against, explain=a.html is not None)
+    if a.html is not None:
+        from .stream_page import write
+
+        write(a.html, sheet["plan"], result)
+        for run in result["runs"]:
+            for request in run["requests"]:
+                del request["trace"]
+        result["html_created"] = True
+    return result
 
 
 def _vector(values):
@@ -181,3 +205,7 @@ def display(data):
             f"Manual minus choice · {diff['calls']} decisions · {diff['tokens']} tokens · {diff['transactions']} VM transactions · {diff['fuel']} fuel"
         )
     print("Answer sheet", data["sheet_digest"])
+    if data.get("html_created"):
+        print(
+            "Saved private HTML including objectives, inputs, expected answers and program excerpts."
+        )
