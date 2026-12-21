@@ -326,6 +326,10 @@ def display(data):
             )
     if "session" in data:
         session = data["session"]
+        ceiling = data["config"]["steps"]
+        print(
+            f"{session['actions']}/{ceiling} actions · {ceiling - session['actions']} unused"
+        )
         stop = "all declared" if session["reason"] == "declared" else "budget exhausted"
         print(
             f"Self-directed · {session['declared']}/{session['goals']} goals declared done · {session['unstarted']} unstarted · {stop} · ungraded"

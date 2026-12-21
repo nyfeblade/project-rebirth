@@ -160,6 +160,7 @@ class Session:
             program=program,
             finish=finish,
             advanced=advance,
+            final=advance or self.index == self.limit,
             receipt=receipt,
             returned=digest(encode(value)),
         )

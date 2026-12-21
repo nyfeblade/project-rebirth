@@ -237,3 +237,27 @@ class DirectedSession(unittest.TestCase):
         dest = self.root / "report.html"
         report.write(self.log, dest)
         self.assertIn("e.advanced", dest.read_text())
+
+    def test_assignment_totals(self):
+        from genesis2 import timeline, offline
+        import io
+        from contextlib import redirect_stdout
+
+        for limit, flags, tasks in [
+            (9, [False, False, True, True], 2),
+            (2, [False, True], 1),
+            (3, [False, False, True], 1),
+        ]:
+            with self.subTest(limit=limit):
+                self.study(steps=limit)
+                view = timeline.collect(self.log)
+                stats = view["summary"]
+                self.assertEqual(stats["arms"]["open"]["tasks"], tasks)
+                self.assertEqual(stats["arms"]["open"]["attempts"], len(flags))
+                self.assertEqual([e["final"] for e in view["events"]], flags)
+                buf = io.StringIO()
+                with redirect_stdout(buf):
+                    offline.display(stats)
+                self.assertIn(f"{len(flags)}/{limit} actions", buf.getvalue())
+                self.assertIn(f"{limit - len(flags)} unused", buf.getvalue())
+                self.log.unlink()
