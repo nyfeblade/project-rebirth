@@ -15,8 +15,11 @@ python3 -m genesis2 report examples/handoff/explicit-codex.jsonl handoff.html --
 python3 -m genesis2 inspect examples/projects/invoice-claude.jsonl --at 1 --limit 1
 python3 -m genesis2 call examples/projects/invoice-claude.jsonl --at 1 --entry 0 --requests '[[3,4],[-23,2]]'
 python3 -m genesis2 verify examples/native/creation-claude.jsonl
+python3 -m qa.inventory
 python3 -m unittest discover
 ```
+
+The [inventory](docs/v2/inventory.md) replays the complete bundled journal collection, including parent links and known failure fixtures.
 
 Start with `planning.html`. The model chose to build a program twice, once for each recurring job. The agent wrote both programs. Ten later requests ran with no model call. The four decisions shown include the two planning calls. [Compare both option orders](examples/streams/README.md#separate-planning-on-the-same-jobs).
 
