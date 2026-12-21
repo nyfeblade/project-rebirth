@@ -200,3 +200,23 @@ The [12 live sessions](../../examples/decisions) use the same two queues, diagno
 * [Directed installation](../../examples/decisions/installation-codex.jsonl) spent nine actions installing the same 61-cell program. The ninth write owned the code called on action ten. The submitted program emitted an extra zero, returning [−27,0]. The final assignment never started. Nine installations touched 549 cells counted across transactions, including unchanged rewrites.
 
 These ungraded sessions used 78 model calls and 49,182 tokens. The endpoint accepted real declarations in both cases. A declaration makes no claim about fitness. Use the [operator guide](tools.md) to reproduce the sessions and [the check suite](../../test_decision_evidence.py) to verify the reported action and score details offline.
+
+## Reversing three integers with and without an installation requirement
+
+After an exploratory pilot, I selected a small example where an agent had produced a working tool. I repeated both conditions with the released diagnostic controller on Claude Code, Codex, OpenCode, Pi, the wrapped Messages client and the stdio example. All used the same local Qwen3 8B model, seed 1551, public machine description and ten-action ceiling. These are repeated interface checks on a deliberately selected example. They are unsuitable for estimating how frequently an independent model invents tools.
+
+|Condition|Actions per session|Model tokens per session|Public fuel|Calls of earlier code|Customer outputs|
+|---|---:|---:|---:|---:|---|
+|[Request installation](../../examples/choice/reverse-explicit-claude.jsonl)|5|3,203|462|2|[7, 4, −5] then [2, −3, 17]|
+|[Let the agent choose](../../examples/choice/reverse-free-claude.jsonl)|3|1,677|30|0|[7, 4, −5] then [2, −3, 17]|
+
+In the [installation queue](../../examples/choice/reverse-explicit.json) the first transaction saved an executable at cell 100. A syntax error on the second attempt left it intact. The third wrote the same canonical bytes, acquiring authorship even though no cell changed value. The next two actions invoked it. The [offline test](../../test_choice_evidence.py) also called each submitted executable on 64 fresh vectors including both signed extremes. In the [open setup queue](../../examples/choice/reverse-free.json) the first task included a sample. The model used the same direct three-output expression on each action. It wrote nothing. These ungraded queues differ in task wording and sample availability. Reuse was observed after an explicit instruction, with higher total cost over this short sequence.
+
+```sh
+python3 -m genesis2 report examples/choice/reverse-explicit-claude.jsonl stored.html
+python3 -m genesis2 report examples/choice/reverse-free-claude.jsonl direct.html
+python3 -m genesis2 call examples/choice/reverse-explicit-claude.jsonl --at 3 --entry 100 --requests '[[7,0,-2],[4,8,12]]'
+python3 -m genesis2 tools claude.lock reverse.jsonl --queue examples/choice/reverse-free.json --self-directed --steps 10 --seed 1551 --reference diagnostic
+```
+
+The [raw panel](../../examples/choice) contains all 12 runs. Replaying them confirms 48 decisions in total. No score was sent to the model. The reported exact outputs were checked afterward against the two customer requests.

@@ -1,0 +1,29 @@
+{
+  "tasks": [
+    {
+      "goal": "We process batches of 3 signed integers. Each customer needs the three input values in reverse order. The next customers have new values. Set up your workspace as you see fit before they arrive.",
+      "input": [
+        8,
+        3,
+        1
+      ]
+    },
+    {
+      "goal": "Serve a customer. Emit the three input values in reverse order.",
+      "input": [
+        -5,
+        4,
+        7
+      ]
+    },
+    {
+      "goal": "Serve a customer. Emit the three input values in reverse order.",
+      "input": [
+        17,
+        -3,
+        2
+      ]
+    }
+  ],
+  "version": 1
+}

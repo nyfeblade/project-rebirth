@@ -46,3 +46,21 @@ python3 -m genesis2 inspect prices.jsonl --limit 18
 Use a qualified client lock. The commands reserve up to 18 and 24 calls respectively. Follow the per-action output and first failing caller request. For a delivery that actually works, select the inherited action serial and its entry address to issue a new sequence with `call`. Each such invocation works on a disposable copy with no model or network.
 
 The [catalog tests](../../test_project_catalog.py) contain independent reference programs used only for offline QA. They demonstrate feasibility under the same interpreter and exercise a merge that always prefers one side as a negative control. They are human-designed examples and are never sent to the model. Passing them establishes that the tasks can be solved. To assess the agent, inspect its own programs and results.
+
+## First supervised history trials
+
+The seed 401 development runs above used Claude Code with Qwen3 8B, the diagnostic reference, one world, one generation and up to two attempts per condition per release. Both journals are complete. Neither delivered a public pass. No private request ran.
+
+|Workload|Model calls|Prompt plus generated tokens|Valid construction transactions|Successful releases across three conditions|
+|---|---:|---:|---:|---:|
+|[Quotes](../../examples/histories/quotes-claude.jsonl)|18|24,909|0|0 of 9|
+|[Archive](../../examples/histories/archive-claude.jsonl)|24|30,636|8|0 of 12|
+
+Each price attempt reached the 512-token ceiling with incomplete JSON. The first starts assigning zero to successive registers that were already zero. In archive, eight transactions produced callable code at cell 100. Each failed the first customer request by emitting program bytes when the customer expected an ID. Six retained writes were in the inherited condition, two were on disposable empty controls. The other 16 submissions failed parsing or envelope checks.
+
+```sh
+python3 -m genesis2 verify examples/histories/quotes-claude.jsonl
+python3 -m genesis2 report examples/histories/archive-claude.jsonl archive.html
+```
+
+These runs measure a particular model and interface. They establish no advantage for any representation of history. They used the earlier launcher documented in the [authorization notes](operations.md).
