@@ -30,6 +30,7 @@ class Offline(Cases):
         r = self.cli("verify", self.log, "--inspect")
         self.assertGreater(len(r["details"]), 0)
         self.assertIn("Private", self.cli("verify", self.log, human=True))
+        self.assertIn("reference 1", self.cli("verify", self.log, human=True))
 
     def test_inspect(self):
         self.run_fake()

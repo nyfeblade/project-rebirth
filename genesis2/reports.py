@@ -149,7 +149,7 @@ def compare(paths):
         require(item["digest"] not in seen, "duplicate journal")
         require(
             not runs or runs[0]["design"] == item["design"],
-            "different model, task, schedule, parent or driver",
+            "different model, task, reference, schedule, parent or driver",
         )
         seen.add(item["digest"])
         runs.append(item)

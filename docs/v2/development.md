@@ -53,7 +53,7 @@ Qwen3 8B through supervised Claude Code saw nine development cases under four ve
 |Memory and execution|7/9|4,672|0|
 |Both|8/9|5,044|0|
 
-The sequence example showed how to emit 19 and then 4. It improved four cases and regressed none in this small development set. The model still failed to compute the signed gap. In the revision example it emitted the supplied values as constants and left future workers with no stored information. The data support a syntax improvement. They provide no evidence of tool creation. Independent evaluation uses other objectives.
+The sequence example showed how to emit 19 and then 4. It improved four cases and regressed none in this small development set. The model still failed to compute the absolute gap between signed scores. In the revision example it emitted the supplied values as constants and left future workers with no stored information. The data support a syntax improvement. They provide no evidence of tool creation. Independent evaluation uses other objectives.
 
 ```sh
 python3 -m qa.reference examples/development/reference.jsonl
