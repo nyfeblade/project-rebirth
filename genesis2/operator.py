@@ -13,7 +13,7 @@ from .offline import selection
 COMMANDS = {
     "run": "run a new isolated world study",
     "resume": "fork a verified source into a new isolated study",
-    "tools": "run a supervised native MCP session",
+    "tools": "run a supervised tool session",
 }
 
 

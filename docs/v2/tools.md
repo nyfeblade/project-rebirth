@@ -4,11 +4,30 @@
 
 A supervised session starts a fresh approved client. Claude Code has no built-in tools enabled, no session persistence and one temporary MCP server. OpenCode denies every permission except genesis_step. Codex registers one required MCP namespace with step enabled. Its private request still contains local declarations such as view_image. Genesis rejects unexpected declarations and returns only the single approved call. The server lives in the same sealed container. It has no host file mounts and only communicates with the in-container bridge over loopback. The only action the broker authorizes is step, with one string argument named `program`. Claude Code identifies it as `mcp__genesis__step`. Maximum 10 actions, 900 seconds for the container. No client receives a model API key that could access an outside service.
 
-The host assigns an objective and fixed inputs. One real model call per action uses a broker-owned prompt. It includes the current memory view and a bounded summary of the last transaction. The model chooses its own program. A protocol adapter translates the model's JSON to the client’s wire protocol. The client itself dispatches the MCP request. The bridge checks the requested program against the approved one. The host independently checks the program and order before running the transaction. The result must travel through the tool and back in the client's next request before another inference. One synthetic final acknowledgement ends the client. This does not count as another model decision. These runs use the selected local weights. They do not measure Anthropic model behavior or autonomous tool selection among multiple tools.
+By default the host assigns one objective and a fixed input vector. One real model call per action uses a broker-owned prompt. It includes the current memory view and a bounded summary of the last transaction. The model chooses its own program. A protocol adapter translates the model's JSON to the client’s wire protocol. The client itself dispatches the MCP request. The bridge checks the requested program against the approved one. The host independently checks the program and order before running the transaction. The result must travel through the tool and back in the client's next request before another inference. One synthetic final acknowledgement ends the client. This does not count as another model decision. These runs use the selected local weights. They do not measure Anthropic model behavior or autonomous tool selection among multiple tools.
 
-A failed VM operation returns an error observation and rolls back writes. An invalid model envelope, non-printable program, duplicate dispatch, unsolicited tool or missing acknowledgement aborts the whole session. The journal remains incomplete. Replaying a completed journal checks the entire sequence from an empty world. There is no score. Local records are unsigned and the transport relies on the integrity of the approved client image and the driver. Runtime checks protect the host and constrain the world. A deliberately substituted client cannot be authenticated by a message transcript.
+A failed VM operation returns an error observation and rolls back writes. An invalid model envelope, non-printable program, duplicate dispatch, unsolicited tool or missing acknowledgement aborts the whole session. The journal remains incomplete. Replaying a completed journal checks the entire sequence from zero cells or an embedded checkpoint. There is no score. Local records are unsigned and the transport relies on the integrity of the approved client image and the driver. Runtime checks protect the host and constrain the world. A deliberately substituted client cannot be authenticated by a message transcript.
 
 Run `python3 -m qa.tools LOCK` to exercise the maximum ten dispatches with scripted decisions through the actual client executable. This check uses no inference. It intentionally fails one transaction and verifies eight later calls to an earlier stored expression.
+
+## Continuing another worker's work
+
+A new client can inherit memory from an earlier tool session, project or world. This example starts Codex from the first successful construction by Claude Code. It requests two products with new inputs, then adds a fee requirement. Both client profiles use local weights. Use a [qualified lock](clients.md) and a new log path.
+
+```sh
+python3 -m genesis2 tools codex.lock handoff.jsonl --queue examples/queue.json --source examples/native/creation-claude.jsonl --at 1 --dry-run
+python3 -m genesis2 tools codex.lock handoff.jsonl --queue examples/queue.json --source examples/native/creation-claude.jsonl --at 1
+python3 -m genesis2 verify handoff.jsonl --parent examples/native/creation-claude.jsonl
+python3 -m genesis2 inspect handoff.jsonl --address 100 --length 65
+```
+
+A [queue](../../examples/queue.json) is a version 1 object with 1 to 10 tasks. Each task specifies exactly a goal of 1 to 768 printable ASCII characters and an input vector of up to 32 signed integers. Supply the queue in place of `--goal`, `--input` and `--steps`. There is one program per task. VM faults consume that action and roll back its writes. The next task proceeds. No automated score or retry is involved.
+
+The client starts with the first task and a fixed total number of actions. The broker constructs the next model prompt only after the previous result comes back. The model sees the current assignment, visible cells and a bounded summary of the preceding transaction. Future goals and input vectors stay outside the client's initial prompt. All assignments are visible to the operator in the resulting journal. A queue alone starts empty.
+
+Use `--source` with either a queue or a repeated goal. A source undergoes full replay before any model call. Select a world with `--world` (default 1) and optionally a retained transaction serial with `--at` (default final memory). Only cells transfer to the new agent. The host records original authors using the source journal digest. The fresh client receives no prior conversation, credentials or hidden grader fields. It may see anything the earlier worker wrote into those cells.
+
+Queues and continuations use genesis-tools-v2. An independent session with a single goal retains the original format. Replay checks the embedded state and events. Supply `--parent` to verify the immediate source against the original file. Earlier ancestry requires a separate check at each link.
 
 ## Existing external clients
 

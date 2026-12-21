@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "tasks": [
+    {"goal": "Use the available executable to emit the product of the two inputs.", "input": [12, -8]},
+    {"goal": "Use the available executable to emit the product of the two inputs.", "input": [9, 14]},
+    {"goal": "Emit the product of the first two inputs, then that product plus the third input.", "input": [-5, 7, 2]}
+  ]
+}
