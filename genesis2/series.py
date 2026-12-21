@@ -16,7 +16,7 @@ MAX_SESSIONS = 64
 MAX_CLIENTS = 8
 
 
-def header(plan, clients, model, seed, version, driver):
+def _shape(plan):
     require(
         type(plan) is dict
         and set(plan) == {"version", "sessions"}
@@ -27,6 +27,10 @@ def header(plan, clients, model, seed, version, driver):
         and len(encode(plan)) <= MAX_PLAN,
         "use a version 1 plan of 2 through 64 sessions within 65536 bytes",
     )
+
+
+def header(plan, clients, model, seed, version, driver):
+    _shape(plan)
     require(
         type(clients) is list
         and 1 <= len(clients) <= min(MAX_CLIENTS, len(plan["sessions"])),
@@ -52,7 +56,19 @@ def slots(meta):
     """Yield the canonical session headers before attaching any parent snapshot."""
     seed = meta["seed"]
     clients = meta["clients"]
-    for i, item in enumerate(meta["plan"]["sessions"]):
+    for i, config in enumerate(configs(meta["plan"], seed)):
+        yield interactive.header(
+            clients[i % len(clients)],
+            meta["model"],
+            config,
+            meta["driver"],
+            meta["prompt_version"],
+        )
+
+
+def configs(plan, seed=0):
+    _shape(plan)
+    for item in plan["sessions"]:
         require(
             type(item) is dict
             and set(item) == {"mode", "tasks", "steps"}
@@ -66,13 +82,8 @@ def slots(meta):
             config["self_direction"] = True
         elif item["mode"] == "choice":
             config["choose_order"] = True
-        yield interactive.header(
-            clients[i % len(clients)],
-            meta["model"],
-            config,
-            meta["driver"],
-            meta["prompt_version"],
-        )
+        interactive.validate_config(config)
+        yield config
         # Early completion leaves an unused gap rather than changing future seeds.
         seed += item["steps"]
 

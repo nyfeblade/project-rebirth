@@ -45,19 +45,7 @@ def _stages(config):
     return open_goal(config["goal"], config["inputs"])["steps"] * config["steps"]
 
 
-def header(identity, model, config, driver, version=PROMPT_VERSION, *, parent=None):
-    check_version(version)
-    validate_lock(identity)
-    profile = identity["profile"]
-    require(
-        profile["version"] == 2 or profile["name"] in ("claude", "codex", "opencode"),
-        "native MCP loop requires a registered native tool client",
-    )
-    selection = resolve(model)
-    require(
-        type(driver) is str and re.fullmatch("[0-9a-f]{64}", driver),
-        "driver identity missing",
-    )
+def validate_config(config):
     require(
         type(config) is dict
         and type(config.get("steps")) is int
@@ -74,6 +62,24 @@ def header(identity, model, config, driver, version=PROMPT_VERSION, *, parent=No
         _stages(config)
         validate_seed(config["seed"])
         validate_seed(config["seed"] + config["steps"] - 1)
+
+
+def header(identity, model, config, driver, version=PROMPT_VERSION, *, parent=None):
+    check_version(version)
+    validate_lock(identity)
+    profile = identity["profile"]
+    require(
+        profile["version"] == 2 or profile["name"] in ("claude", "codex", "opencode"),
+        "native MCP loop requires a registered native tool client",
+    )
+    selection = resolve(model)
+    require(
+        type(driver) is str and re.fullmatch("[0-9a-f]{64}", driver),
+        "driver identity missing",
+    )
+    validate_config(config)
+    directed = "self_direction" in config
+    choice = "choose_order" in config
     dialect = {"codex": "responses-mcp-1", "opencode": "chat-mcp-1"}.get(
         profile["name"]
     )

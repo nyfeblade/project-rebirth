@@ -1,0 +1,226 @@
+"""Bind operator expectations to open work after replay. Never feed results back."""
+
+from copy import deepcopy
+from pathlib import Path
+import stat
+
+from . import interactive, series
+from .evidence import digest, read_object
+from .isolation import require
+from .machine import VECTOR
+from .objectives import _vector
+from .transport import encode
+
+MAX_SHEET = 2 << 20
+MAX_CHECKS = 256
+
+
+def _tasks(config):
+    if "queue" in config:
+        return config["queue"]["tasks"]
+    return [dict(goal=config["goal"], input=config["inputs"])] * config["steps"]
+
+
+def _session(path, parent=None):
+    actions = []
+
+    def trace(row, before, after):
+        actions.append((row, before.cells))
+
+    result = interactive.replay(path, on_trace=trace, parent_path=parent)
+    config = result.header["config"]
+    mode = (
+        "choice"
+        if config.get("choose_order")
+        else "directed"
+        if config.get("self_direction")
+        else "fixed"
+    )
+    tasks = _tasks(config)
+    jobs = [[] for _ in tasks]
+    for row, cells in actions:
+        index = row["index"] - 1 if mode == "fixed" else row["step"]
+        jobs[index].append((row, cells))
+    return result.digest, dict(
+        mode=mode,
+        tasks=tasks,
+        jobs=jobs,
+        parent=result.header.get("parent") is not None,
+    )
+
+
+def _source(path, parent):
+    path = Path(path)
+    if stat.S_ISDIR(path.lstat().st_mode):
+        require(parent is None, "series already contains its parents")
+        verified = series.replay(path)
+        sessions = []
+        for member in verified["sessions"]:
+            actual, batch = _session(series.location(path, member["index"]))
+            require(
+                actual == member["digest"], "series member changed after verification"
+            )
+            sessions.append(batch)
+        return verified["digest"], "series", sessions
+    actual, batch = _session(path, parent)
+    ancestry = (
+        "verified"
+        if parent is not None
+        else "unconfirmed"
+        if batch["parent"]
+        else "root"
+    )
+    return actual, ancestry, [batch]
+
+
+def rubric(path, *, kind="record", parent=None):
+    if kind == "record":
+        _, _, sessions = _source(path, parent)
+        groups = [batch["tasks"] for batch in sessions]
+    else:
+        require(
+            parent is None and kind in ("plan", "queue"),
+            "select an existing queue or plan",
+        )
+        data = read_object(path)
+        if kind == "plan":
+            groups = [_tasks(c) for c in series.configs(data)]
+        else:
+            interactive.queue_stages(data)
+            groups = [data["tasks"]]
+    return dict(
+        version=1,
+        sessions=[
+            [deepcopy(task) | dict(expect=None) for task in group] for group in groups
+        ],
+    )
+
+
+def _output(values):
+    require(
+        type(values) is list
+        and len(values) <= VECTOR
+        and all(type(n) is int and -(2**31) <= n < 2**31 for n in values),
+        "expected up to 256 signed output integers",
+    )
+
+
+def _checks(expected, inputs):
+    require(
+        type(expected) is dict
+        and set(expected) == {"output", "checks"}
+        and type(expected["checks"]) is list
+        and len(expected["checks"]) <= 16,
+        "supply an output and up to 16 additional checks",
+    )
+    _output(expected["output"])
+    seen = {tuple(inputs)}
+    for case in expected["checks"]:
+        require(
+            type(case) is dict and set(case) == {"input", "output"},
+            "invalid additional check",
+        )
+        _vector(case["input"])
+        _output(case["output"])
+        key = tuple(case["input"])
+        require(key not in seen, "use distinct additional inputs")
+        seen.add(key)
+    return len(expected["checks"])
+
+
+def _bind(sessions, sheet):
+    require(
+        type(sheet) is dict
+        and set(sheet) == {"version", "sessions"}
+        and type(sheet["version"]) is int
+        and sheet["version"] == 1
+        and type(sheet["sessions"]) is list
+        and len(sheet["sessions"]) == len(sessions)
+        and len(encode(sheet)) <= MAX_SHEET,
+        "use a matching version 1 rubric within 2 MiB",
+    )
+    count = checks = 0
+    for session, group in zip(sessions, sheet["sessions"]):
+        require(
+            type(group) is list and len(group) == len(session["tasks"]),
+            "assignment count mismatch",
+        )
+        for task, item in zip(session["tasks"], group):
+            require(
+                type(item) is dict
+                and set(item) == {"goal", "input", "expect"}
+                and encode(dict(goal=item["goal"], input=item["input"]))
+                == encode(task),
+                "rubric assignment mismatch",
+            )
+            if item["expect"] is not None:
+                count += 1
+                checks += _checks(item["expect"], task["input"])
+    require(count > 0, "supply at least one expected output")
+    require(checks <= MAX_CHECKS, "at most 256 additional checks")
+
+
+def _job(n, j, mode, item, actions):
+    expected = item["expect"]
+    selected = None
+    commits = tokens = fuel = 0
+    earlier = False
+    for event, cells in actions:
+        receipt = event["receipt"]
+        tokens += event["answer"]["input"] + event["answer"]["output"]
+        fuel += receipt["fuel"]
+        if receipt["committed"]:
+            commits += 1
+            if mode == "fixed" or event["advanced"]:
+                selected = event
+            elif expected is not None and receipt["output"] == expected["output"]:
+                earlier = True
+    output = selected["receipt"]["output"] if selected else None
+    if expected is None:
+        status = "unscored"
+    elif not actions:
+        status = "unstarted"
+    elif selected is None:
+        status = "unfinished"
+    elif output != expected["output"]:
+        status = "mismatch"
+    else:
+        status = "match"
+    return dict(
+        session=n,
+        job=j,
+        exposure=mode,
+        status=status,
+        attempts=len(actions),
+        commits=commits,
+        tokens=tokens,
+        fuel=fuel,
+        action=selected["index"] if selected else None,
+        output=output,
+        earlier_match=earlier,
+    )
+
+
+def assess(path, sheet, *, parent=None):
+    identity, ancestry, sessions = _source(path, parent)
+    _bind(sessions, sheet)
+    jobs = []
+    for n, (session, group) in enumerate(zip(sessions, sheet["sessions"]), 1):
+        for j, (item, actions) in enumerate(zip(group, session["jobs"]), 1):
+            jobs.append(_job(n, j, session["mode"], item, actions))
+    totals = dict(
+        calls=sum(r["attempts"] for r in jobs),
+        tokens=sum(r["tokens"] for r in jobs),
+        fuel=sum(r["fuel"] for r in jobs),
+        scored=sum(r["status"] != "unscored" for r in jobs),
+        matched=sum(r["status"] == "match" for r in jobs),
+    )
+    return dict(
+        ok=True,
+        status="Assessed",
+        digest=identity,
+        rubric_digest=digest(encode(sheet)),
+        ancestry=ancestry,
+        jobs=jobs,
+        totals=totals,
+    )
