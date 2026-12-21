@@ -220,3 +220,11 @@ python3 -m genesis2 tools claude.lock reverse.jsonl --queue examples/choice/reve
 ```
 
 The [raw panel](../../examples/choice) contains all 12 runs. Replaying them confirms 48 decisions in total. No score was sent to the model. The reported exact outputs were checked afterward against the two customer requests.
+
+### Exploratory work preceding that demonstration
+
+These are development notes from private prototype controllers, separate from the replayable released panel. They used supervised Claude Code sessions with the local Qwen3 8B model unless noted. No prototype logs are counted as release journals.
+
+* An initial 57 single-attempt decisions tested first-release objectives for quotes, archive and a running balance. Variations included shorter instructions, a publication example, omitted example requests, a 4B comparison and changes to JSON generation constraints. None passed its public scenario. Twenty-three reached 512 generated tokens. The first attempts were constructed from public requests only, with no private evaluation.
+* Six sessions with 37 decisions tested showing actual memory changes, reducing syntax illustrations and previewing the next goal. The preview produced one promising result on an explicit installation request for multiplication. The first stored code added two inputs. The next write changed a single character to multiplication. A final rewrite changed no values. Both customer requests then invoked that code and got the exact product. In the corresponding free setup the model stalled on the second assignment.
+* A follow-up with 65 decisions across twelve sessions compared preview with the ordinary diagnostic policy on subtraction, price arithmetic and reversal. For each task, two later customer requests followed an explicit installation or an open setup. With installation required, each policy delivered both correct responses only on reversal. With open setup, the diagnostic policy delivered both correct responses on all three tasks, preview on two. Neither open condition called earlier code. These small pilots gave no consistent reason to change the default. Reversal was selected for the six-client demonstration because both approaches worked there.
