@@ -20,10 +20,11 @@
   <section class="reading">
    <h2>Same jobs, different instructions</h2>
    <div class="row labels"><span>Conditions</span><span>Correct</span><span>Decisions</span></div>
+   <div class="row"><span>Bare reference</span><strong>$Bare</strong><b>$BareCalls</b></div>
    <div class="row"><span>Manual control</span><strong>$PlanningManual</strong><b>$PlanningManualCalls</b></div>
    <div class="row"><span>Planning menu</span><strong>$Planning</strong><b>$PlanningCalls</b></div>
    <div class="row"><span>Explicit installation</span><strong>$Automation</strong><b>$AutomationCalls</b></div>
-   <p>Manual required an answer from the model every time. Planning included two strategy decisions. Each choice of a reusable program added an installation instruction. The agent wrote the code.</p>
+   <p>Bare removed examples and the strategy menu. Manual required a model answer every time. Planning included two strategy decisions. Each choice of a reusable program added an installation instruction. The agent wrote the code.</p>
   </section>
  </div>
 </header>
@@ -32,6 +33,8 @@
  <section class="cards" aria-label="Experiments">
   <a class="card feature" href="ToolTrials.html"><small>Replacement · New inputs</small><h3>When one tool replaces another</h3><p>The agent reused cell 100. The earlier program handled products. Its replacement reversed triples. On eight fresh inputs they scored $first and $second, with no shared successes.</p><b>Compare the checkpoints</b></a>
   <a class="card" href="Repair.html"><small>Repair · Claude Code</small><h3>A fix with a blind spot</h3><p>One retry repaired a syntax error. The agent got $Repair requests right and still failed when a customer omitted the quantity.</p><b>Inspect the first error</b></a>
+  <a class="card" href="Bare.html"><small>Bare · Claude Code</small><h3>Remove the examples</h3><p>The same two jobs without worked examples or a strategy menu. The agent answered $Bare correctly, with $BareAuto correct unattended deliveries.</p><b>Read the bare run</b></a>
+  <a class="card feature archive" href="Approvals.html"><small>Revision history · Bare</small><h3>Did it remember a price?</h3><p>Record approvals, recall them and create adjusted versions. With automatic handling available, the agent got $Approvals right. The manual control got $ApprovalsManual. Neither retained a cell write.</p><b>Inspect the failed lookups</b></a>
   <a class="card" href="Service.html"><small>Examples · Claude Code</small><h3>Will it automate on its own?</h3><p>Without the menu, the agent answered $Service correctly in $ServiceCalls decisions. The reference included worked examples. The job left installation up to the agent.</p><b>Check the first miss</b></a>
   <a class="card" href="Automation.html"><small>Directed · Claude Code</small><h3>Ask for installation</h3><p>The objective explicitly requested stored programs. Watch requests 1 and 7, then the unattended work that followed.</p><b>Trace the activations</b></a>
   <a class="card" href="Handoff.html"><small>Handoff · Claude Code to Codex</small><h3>Pass on only the cells</h3><p>A new client received the earlier worker’s memory. The assignment asked it to use the stored program. The original chat stayed behind.</p><b>Follow the inherited call</b></a>
@@ -41,7 +44,7 @@
  </section>
  <section class="start">
   <div><p class="tag">03 &nbsp; / &nbsp; Try the smallest prompt</p><h2>Start from zero</h2><p>Run from the project directory with Python 3.11 or later. The first command needs only the supplied files. Qualification uses a locally installed client and Docker. The last command previews an experiment with a qualified Claude Code lock. Remove the dry-run flag to use local inference.</p>
-   <p class="adapters"><strong>Other harnesses</strong> &nbsp; Package a compatible client in a reviewed local image. Use the portable HTTP or stdio adapter and qualify it before launching. A client that needs an external login or unrestricted tools cannot use this supervised path.</p>
+   <p class="adapters"><strong>Other harnesses</strong> &nbsp; Package a compatible client in a reviewed local image. Use the portable HTTP or stdio adapter and qualify it before launching. Omit --tools for a text-only client. A client that needs an external login or unrestricted tools cannot use this supervised path.</p>
   </div>
   <div>
    <h3>Replay all examples offline</h3>

@@ -54,3 +54,5 @@ footer{padding:20px 0 40px;border-top:1px solid #c6d6cf;color:var(--muted);font-
 @media(max-width:760px){.hero,.start{grid-template-columns:1fr}.hero{padding:30px 0;gap:28px}.intro{margin-top:28px}.lead>p:not(.tag){font-size:16px}h1{letter-spacing:-1.8px}.card{padding:20px}}
 @media(max-width:540px){.cards{grid-template-columns:1fr;gap:12px}.feature{grid-column:auto}.reading{padding:16px}.row{grid-template-columns:1fr 21% 26%;font-size:13px}.row.labels{font-size:9px;letter-spacing:.3px}.row:not(.labels)>:not(span){font-size:15px}.mast{font-size:13px}.tag,small{letter-spacing:.8px}.feature h3{font-size:23px}.cta{font-size:14px;gap:14px}}
 .adapters{margin-top:14px}
+.archive{background:#faf0df;border-color:#e7d9c1}
+.archive small{color:#814710}

@@ -50,7 +50,7 @@ class Tour(TestCase):
         self.assertEqual(
             links.targets, {p.name for p in self.dest.iterdir() if p != index}
         )
-        self.assertEqual(len(links.targets), 9)
+        self.assertEqual(len(links.targets), 11)
         self.assertEqual(self.dest.stat().st_mode & 0o777, 0o700)
         for file in self.dest.iterdir():
             self.assertEqual(file.stat().st_mode & 0o777, 0o600)
@@ -90,3 +90,18 @@ class Tour(TestCase):
         self.assertIn("stdio", html)
         self.assertIn("installation instruction", html)
         self.assertNotIn("no observed advantage", html)
+
+    def test_bare_scope(self):
+        tour.create(self.dest)
+        html = (self.dest / "StartHere.html").read_text()
+        self.assertIn("without worked examples", html)
+        for name, correct, manual in [("Bare", 3, 3), ("Approvals", 0, 2)]:
+            self.assertIn('href="' + name + '.html"', html)
+            choice, other = self.page(name)["score"]["runs"]
+            self.assertTrue(choice["bare"])
+            self.assertTrue(other["bare"])
+            self.assertEqual(choice["totals"]["correct"], correct)
+            self.assertEqual(other["totals"]["correct"], manual)
+            self.assertEqual(choice["totals"]["automatic_correct"], 0)
+        self.assertIn("0/32", html)
+        self.assertIn("2/32", html)

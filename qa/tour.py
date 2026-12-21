@@ -15,30 +15,43 @@ HERE = Path(__file__).resolve().parent
 DATA = HERE.parent / "examples"
 STREAMS = DATA / "streams"
 REPAIRS = DATA / "repairs"
+BARE = DATA / "bare"
 RUNS = (
+    (
+        "Bare",
+        BARE / "service-choice",
+        STREAMS / "service-answers.json",
+        "service-manual",
+    ),
+    (
+        "Approvals",
+        BARE / "approvals-choice",
+        BARE / "approvals-answers.json",
+        "approvals-manual",
+    ),
     (
         "Planning",
         STREAMS / "planning/once-first",
         STREAMS / "service-answers.json",
-        "-manual",
+        "once-first-manual",
     ),
     (
         "Service",
         STREAMS / "journals/claude-choice",
         STREAMS / "service-answers.json",
-        "",
+        "claude-manual",
     ),
     (
         "Automation",
         STREAMS / "journals/claude-guided",
         STREAMS / "guided-answers.json",
-        "_manual",
+        "claude-guided_manual",
     ),
     (
         "Repair",
         REPAIRS / "retry/product-once-first",
         REPAIRS / "product-answers.json",
-        "-manual",
+        "product-once-first-manual",
     ),
 )
 
@@ -64,13 +77,9 @@ def _index(metrics):
 def create(folder):
     folder.mkdir(mode=0o700)
     values = {}
-    for name, base, sheet_path, suffix in RUNS:
+    for name, base, sheet_path, control in RUNS:
         path = base.with_suffix(".jsonl")
-        other = (
-            base.with_name(base.name + suffix)
-            if suffix
-            else base.with_name("claude-manual")
-        )
+        other = base.with_name(control)
         sheet = evidence.read_object(sheet_path)
         scores = stream_score.score(
             path, sheet, other.with_suffix(".jsonl"), explain=True
