@@ -73,10 +73,10 @@ Recorded tokens and fuel include setup, failed attempts and unscored tasks. Offl
 
 ## Attempted calls and retained work
 
-The public `vm_calls` counts in `--json assess` cover each job and the total. You can also find them by arm in `verify` and by request, block and run in `score-stream`. These count recorded call frames, including nested calls and attempts from failed transactions. Private probes, additional checks and blank-memory replays are excluded.
+The public VM call counts in `--json assess` cover each job and the total. You can also find them by arm in `verify` and by request, block and run in `score-stream`. These count recorded call frames, including nested calls and attempts from failed transactions. Private probes, additional checks and blank-memory replays are excluded.
 
-* **attempted** equals **returned** plus **faulted**. A call can return before a later instruction in the same transaction faults. Its return still counts even if the machine rolls back its effects.
-* **unresolved** counts attempts that faulted before resolving a nonempty, printable, terminated source. An invalid address is one example.
-* **inherited_faults** counts faulting calls whose entire source and terminator came unchanged from the start of that VM transaction. A parse error or a nested failure can cause this. In a stream the activation transaction starts just after setup. The stored code can be locally inherited from setup even on its very first request.
+* `vm_attempted` equals `vm_returned` plus `vm_faulted`. A call can return before a later instruction in the same transaction faults. Its return still counts even if the machine rolls back its effects.
+* `vm_unresolved` counts attempts that faulted before resolving a nonempty, printable, terminated source. An invalid address is one example.
+* `vm_inherited_faults` counts faulting calls whose entire source and terminator came unchanged from the start of that VM transaction. A parse error or a nested failure can cause this. In a stream the activation transaction starts just after setup. The stored code can be locally inherited from setup even on its very first request.
 
 The last two are disjoint subsets of faulted calls. Other faults can occur on new or partly edited source. The existing **prior_calls** measure credits successful prior code use under each experiment’s retention rules. See the [named-version study](../../examples/versions/README.md) for a concrete case with zero credited calls and four inherited faults.

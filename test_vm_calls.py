@@ -9,12 +9,16 @@ ROOT = Path(__file__).parent / "examples"
 
 def counts(attempted=0, returned=0, faulted=0, unresolved=0, inherited_faults=0):
     return dict(
-        attempted=attempted,
-        returned=returned,
-        faulted=faulted,
-        unresolved=unresolved,
-        inherited_faults=inherited_faults,
+        vm_attempted=attempted,
+        vm_returned=returned,
+        vm_faulted=faulted,
+        vm_unresolved=unresolved,
+        vm_inherited_faults=inherited_faults,
     )
+
+
+def observed_counts(s):
+    return {k: s[k] for k in counts()}
 
 
 class VMCalls(TestCase):
@@ -25,10 +29,12 @@ class VMCalls(TestCase):
         )
         totals = result["totals"]
         self.assertEqual(totals["prior_calls"], 0)
-        self.assertEqual(totals["vm_calls"], counts(2, 0, 2, 0, 2))
-        self.assertEqual(totals["vm_calls"], result["jobs"][2]["vm_calls"])
+        self.assertEqual(observed_counts(totals), counts(2, 0, 2, 0, 2))
+        self.assertEqual(observed_counts(totals), observed_counts(result["jobs"][2]))
         summary = reports.summarize(path / "003.jsonl", path / "002.jsonl")
-        self.assertEqual(summary["arms"]["open"]["vm_calls"], totals["vm_calls"])
+        self.assertEqual(
+            observed_counts(summary["arms"]["open"]), observed_counts(totals)
+        )
 
     def test_working_stream(self):
         root = ROOT / "streams"
@@ -37,11 +43,11 @@ class VMCalls(TestCase):
             path, evidence.read_object(root / "guided-answers.json")
         )["runs"][0]
         self.assertEqual(result["totals"]["prior_calls"], 10)
-        self.assertEqual(result["totals"]["vm_calls"], counts(12, 12))
-        self.assertEqual(result["blocks"][0]["vm_calls"], counts(6, 6))
-        self.assertEqual(result["requests"][0]["vm_calls"], counts(1, 1))
+        self.assertEqual(observed_counts(result["totals"]), counts(12, 12))
+        self.assertEqual(observed_counts(result["blocks"][0]), counts(6, 6))
+        self.assertEqual(observed_counts(result["requests"][0]), counts(1, 1))
         self.assertEqual(
-            reports.summarize(path)["arms"]["open"]["vm_calls"], counts(12, 12)
+            observed_counts(reports.summarize(path)["arms"]["open"]), counts(12, 12)
         )
 
     def test_nested(self):

@@ -47,14 +47,14 @@ def _request(row):
         elapsed=answer["elapsed"] if answer is not None else 0.0,
         transactions=len(row["parts"]),
         fuel=receipt["fuel"],
-        vm_calls=vm_calls.observe(receipt["calls"]),
+        **vm_calls.observe(receipt["calls"]),
         prior_calls=sum(r["count"] for r in receipt["reused"]),
     )
 
 
 def _count(rows):
     return dict(
-        vm_calls=vm_calls.combine(r["vm_calls"] for r in rows),
+        **vm_calls.combine(r for r in rows),
         requests=len(rows),
         correct=sum(r["correct"] for r in rows),
         failed=sum(not r["delivered"] for r in rows),
@@ -192,7 +192,7 @@ def display(data):
                 f"{job:<9}{row['route']:<12}{result:<11}{_vector(row['actual'])} / {_vector(row['expected'])}"
             )
         totals = run["totals"]
-        vm_calls.display(totals["vm_calls"])
+        vm_calls.display(totals)
         print(
             f"{totals['correct']}/{totals['requests']} correct · {totals['automatic_correct']} correct without inference · {totals['automatic']} unattended"
         )

@@ -82,7 +82,7 @@ def display(data):
             f"{row['commits']:>7}  {action:>6}  {empty:<6} {ratios:<6} {output} {note}".rstrip()
         )
     t = data["totals"]
-    vm_calls.display(t["vm_calls"])
+    vm_calls.display(t)
     print(
         f"{t['matched']}/{t['scored']} matched · {t['requires_memory']} lost the match on blank memory"
     )

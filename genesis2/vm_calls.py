@@ -3,11 +3,11 @@
 
 def observe(calls=()):
     return dict(
-        attempted=len(calls),
-        returned=sum(call["ok"] for call in calls),
-        faulted=sum(not call["ok"] for call in calls),
-        unresolved=sum(call["origin"] == "invalid" for call in calls),
-        inherited_faults=sum(
+        vm_attempted=len(calls),
+        vm_returned=sum(call["ok"] for call in calls),
+        vm_faulted=sum(not call["ok"] for call in calls),
+        vm_unresolved=sum(call["origin"] == "invalid" for call in calls),
+        vm_inherited_faults=sum(
             not call["ok"]
             and call["origin"] == "inherited"
             and not call["terminator_written"]
@@ -25,7 +25,7 @@ def combine(groups):
 
 
 def display(counts):
-    if counts["attempted"]:
+    if counts["vm_attempted"]:
         print(
-            f"          {counts['attempted']} VM calls · {counts['returned']} returned · {counts['faulted']} faulted ({counts['unresolved']} unresolved, {counts['inherited_faults']} on inherited source)"
+            f"          {counts['vm_attempted']} VM calls · {counts['vm_returned']} returned · {counts['vm_faulted']} faulted ({counts['vm_unresolved']} unresolved, {counts['vm_inherited_faults']} on inherited source)"
         )

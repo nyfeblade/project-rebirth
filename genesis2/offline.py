@@ -351,7 +351,7 @@ def display(data):
         print(
             f"{arm:9} {score:>8} {s['attempts']:7} {s['tokens']:8} {s['fuel']:8} {s['commits']:9} {s['prior_calls']:7} {s['private_prior_calls']:9} {probes:>8}"
         )
-        vm_calls.display(s["vm_calls"])
+        vm_calls.display(s)
         if "source_bytes" in s:
             print(
                 f"          {s['source_bytes']} source bytes · {s['wire_bytes']} reply bytes · {s['over_limit']} over limit · {s['unmeasured']} unmeasurable"
