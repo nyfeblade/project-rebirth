@@ -1,0 +1,1 @@
+{"blocks":[{"goal":"On a pair of inputs, save the second integer as a version named by the first. Emit the saved integer. On a single version number, emit that saved integer. Keep older versions.","inputs":[[10,72],[20,62],[30,-31],[10],[40,17],[30],[20],[10]]}],"name":"versions","version":1}
