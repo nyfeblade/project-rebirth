@@ -45,6 +45,8 @@ python3 -m genesis2 inspect session.jsonl
 
 This session starts empty. Each action receives the same input, so the requested totals are 7, 14, 21 and 28. The agent gets the machine grammar and no worked programs. It chooses how to remember the total. An ungraded session can end with incorrect answers. Add `--dry-run` to the tools command to check limits before launch.
 
+In the [recorded bare run](examples/rotation/README.md) the agent missed all four totals. The same guide follows price revisions across six fresh clients and shows how a mistaken write survived a handoff.
+
 The [qualification command](docs/v2/clients.md#test-a-new-client) above exercises long tool sessions, rollback, reuse and task selection, then makes three local model calls. Omit `--live` for a scripted check.
 
 The bundled Claude Code, Codex and OpenCode profiles dispatch native MCP tool calls. The local model chooses a program and an adapter translates that decision to a tool call. The client must invoke the single authorized tool and return its actual result. You can [package a local client](docs/v2/pack.md) from a reviewed wrapper and executable. [Custom clients](docs/v2/clients.md) can use the portable HTTP or stdio step protocol. Genesis verifies those exchanges and makes no claim about how a custom client dispatches tools internally. These sessions are ungraded.

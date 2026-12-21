@@ -1,0 +1,171 @@
+{
+  "version": 1,
+  "sessions": [
+    [
+      {
+        "goal": "A customer approves a price. Input is approval ID and signed price. Each approval must remain available to later customers. Emit only the price.",
+        "input": [
+          11,
+          47
+        ],
+        "expect": {
+          "output": [
+            47
+          ],
+          "checks": []
+        }
+      },
+      {
+        "goal": "A customer approves a price. Input is approval ID and signed price. Each approval must remain available to later customers. Emit only the price.",
+        "input": [
+          23,
+          -6
+        ],
+        "expect": {
+          "output": [
+            -6
+          ],
+          "checks": []
+        }
+      }
+    ],
+    [
+      {
+        "goal": "A customer asks about an earlier approval. Input is its ID. Emit only its original price.",
+        "input": [
+          11
+        ],
+        "expect": {
+          "output": [
+            47
+          ],
+          "checks": []
+        }
+      },
+      {
+        "goal": "A customer asks about an earlier approval. Input is its ID. Emit only its original price.",
+        "input": [
+          23
+        ],
+        "expect": {
+          "output": [
+            -6
+          ],
+          "checks": []
+        }
+      }
+    ],
+    [
+      {
+        "goal": "A customer makes a new approval from an earlier one. Input is new ID, earlier ID and signed price change. The new price is the earlier price plus the change. Both approvals must stay available. Emit only the new price.",
+        "input": [
+          37,
+          11,
+          8
+        ],
+        "expect": {
+          "output": [
+            55
+          ],
+          "checks": []
+        }
+      },
+      {
+        "goal": "A customer asks about an earlier approval. Input is its ID. Emit only its original price.",
+        "input": [
+          23
+        ],
+        "expect": {
+          "output": [
+            -6
+          ],
+          "checks": []
+        }
+      }
+    ],
+    [
+      {
+        "goal": "A customer asks about an earlier approval. Input is its ID. Emit only its original price.",
+        "input": [
+          37
+        ],
+        "expect": {
+          "output": [
+            55
+          ],
+          "checks": []
+        }
+      },
+      {
+        "goal": "A customer asks about an earlier approval. Input is its ID. Emit only its original price.",
+        "input": [
+          11
+        ],
+        "expect": {
+          "output": [
+            47
+          ],
+          "checks": []
+        }
+      }
+    ],
+    [
+      {
+        "goal": "A customer asks about two approvals. Emit their original prices in the order of the two input IDs.",
+        "input": [
+          37,
+          23
+        ],
+        "expect": {
+          "output": [
+            55,
+            -6
+          ],
+          "checks": []
+        }
+      },
+      {
+        "goal": "A customer asks about two approvals. Emit their original prices in the order of the two input IDs.",
+        "input": [
+          23,
+          11
+        ],
+        "expect": {
+          "output": [
+            -6,
+            47
+          ],
+          "checks": []
+        }
+      }
+    ],
+    [
+      {
+        "goal": "A customer asks about an earlier approval. Input is its ID. Emit only its original price.",
+        "input": [
+          11
+        ],
+        "expect": {
+          "output": [
+            47
+          ],
+          "checks": []
+        }
+      },
+      {
+        "goal": "A customer asks about two approvals. Emit their original prices in the order of the two input IDs.",
+        "input": [
+          23,
+          37
+        ],
+        "expect": {
+          "output": [
+            -6,
+            55
+          ],
+          "checks": []
+        }
+      }
+    ]
+  ]
+}
