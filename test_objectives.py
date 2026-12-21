@@ -329,3 +329,22 @@ class Objectives(unittest.TestCase):
             kit = execute(build(name, 11)["kit"])
             r = execute(source, inputs, kit["memory"])
             self.assertEqual(r["output"], want)
+
+    def test_recovery_detects_one_missing_contribution(self):
+        for seed in range(100):
+            cases = build("recovery", seed)["steps"][-1]["checks"]
+            caught = set()
+            saw_zero = False
+            for case in cases:
+                x = case["input"]
+                changes = dict(zip(x[1::2], x[2::2]))
+                frontier, total = case["expected"]
+                for rev in range(1, frontier + 1):
+                    saw_zero |= changes[rev] == 0
+                    mutant = x[0] + sum(
+                        changes[i] for i in range(1, frontier + 1) if i != rev
+                    )
+                    if mutant != total:
+                        caught.add(rev)
+            self.assertTrue(saw_zero)
+            self.assertEqual(caught, {1, 2, 3, 4, 5})

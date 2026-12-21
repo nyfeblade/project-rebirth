@@ -282,7 +282,17 @@ def _recovery(rng):
     ]
     cases = []
     for opening, order in zip(rng.sample(range(50, 150), len(orders)), orders):
-        deltas = [0, rng.randint(-10, 10), 0, rng.randint(1, 9), -rng.randint(1, 9), 4]
+        # A complete nonzero stream distinguishes each revision from omission.
+        deltas = [
+            0,
+            rng.randint(1, 10),
+            -rng.randint(1, 7),
+            rng.randint(1, 9),
+            -rng.randint(1, 9),
+            rng.randint(1, 5),
+        ]
+        if order and 5 not in order:
+            deltas[rng.choice(order)] = 0
         cases.append([opening] + [item for i in order for item in (i, deltas[i])])
     steps.append(
         _test(
