@@ -17,7 +17,7 @@ from .isolation import Refused, require
 from .machine import execute
 from .actions import parse_program
 from .provision import setup, PACKAGES
-from .supervisor import Docker, probe
+from .supervisor import Docker, probe, recover
 
 LIVE_TASK = """Return JSON containing a nonempty S-expression string in program. Build one executable expression, using only decimal integer literals, in, out, +. Input indices are integers starting at 0. An answer must emit its result. The machine has no predefined words for variables. A valid answer to a different problem (emit the fourth input) would be {"program":"(out (in 3))"}.
 Objective: Emit the first input value unchanged. The output must depend on the input."""
@@ -77,6 +77,13 @@ def parser():
     sub.add_argument("--inspect", action="store_true")
     sub.add_argument(
         "--parent", type=Path, help="confirm immediate parent against its full journal"
+    )
+    sub = subs.add_parser(
+        "cleanup", help="remove one stopped Genesis guest after interrupted cleanup"
+    )
+    sub.add_argument("lock", type=Path)
+    sub.add_argument(
+        "owner", help="exact 32-character session marker from the cleanup error"
     )
     offline.commands(subs)
     operator.commands(subs, model_arg)
@@ -214,6 +221,15 @@ def dispatch(a):
     identity = validate_lock(read_object(a.lock))
     name = identity["profile"]["name"]
     with Docker(a.socket) as d:
+        if a.command == "cleanup":
+            cid = recover(d, identity["image"], a.owner)
+            return dict(
+                ok=True,
+                status="Removed",
+                client=name,
+                image=identity["image"],
+                container=cid,
+            )
         if a.command == "doctor":
             proof = probe(d, identity["image"])
             return dict(
@@ -254,6 +270,9 @@ def dispatch(a):
 
 
 def display(data):
+    if data["status"] == "Removed":
+        print("Removed stopped container", data["container"])
+        return
     if data["status"] in ("Planned", "Available"):
         return operator.display(data)
     if "runs" in data or "mission" in data or data["status"] == "Exported":

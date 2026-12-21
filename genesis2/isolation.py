@@ -131,7 +131,7 @@ def check_image(obj, image):
     )
 
 
-def check_created(obj, cid, image, owner, script):
+def check_created(obj, cid, image, owner, script, *, stopped_status="created"):
     """Check the daemon's effective settings while the container is stopped."""
     args = create_args(image, owner, script)[-4:]
     _fields(
@@ -145,7 +145,8 @@ def check_created(obj, cid, image, owner, script):
             Args=args,
         ),
     )
-    _fields(obj.get("State"), dict(Status="created", Running=False, Pid=0))
+    require(stopped_status in ("created", "exited"), "need a stopped container")
+    _fields(obj.get("State"), dict(Status=stopped_status, Running=False, Pid=0))
     nets = _object(_object(obj.get("NetworkSettings")).get("Networks"))
     require(set(nets) == {"none"}, "expected null network only")
     _fields(nets["none"], dict(Gateway="", IPAddress="", GlobalIPv6Address=""))
@@ -212,7 +213,10 @@ def check_created(obj, cid, image, owner, script):
             Devices=[],
             DeviceCgroupRules=None,
             DeviceRequests=None,
-            OomKillDisable=False,
+            # Docker can clear this field on exit. Never relax creation checks.
+            OomKillDisable=None
+            if stopped_status == "exited" and h.get("OomKillDisable") is None
+            else False,
             PidsLimit=80,
         ),
     )

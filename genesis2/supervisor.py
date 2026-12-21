@@ -166,3 +166,28 @@ def probe(d: Docker, image: str):
         client.wire.send(dict(op="probe"))
         require(client.wire.read() == {"kind": "probed"}, "client probe failed")
     return client.proof()
+
+
+def recover(docker, image, owner):
+    """Explicit operator recovery. Never force removal or clean by prefix."""
+    token(owner)
+    image_id(image)
+    docker.preflight()
+    ids = owned(docker, owner)
+    require(len(ids) == 1, "expected exactly one guest with this session marker")
+    cid = ids[0]
+    info = docker.inspect("container", cid)
+    require(info.get("Name") == "/genesis-" + owner, "wrong guest name")
+    state = info.get("State")
+    require(
+        type(state) is dict and state.get("Status") in ("created", "exited"),
+        "cleanup requires a stopped guest",
+    )
+    check_created(
+        info, cid, image, owner, driver_source(), stopped_status=state["Status"]
+    )
+    require(
+        docker.run("rm", cid).decode("ascii").strip() == cid, "removal not confirmed"
+    )
+    require(not owned(docker, owner), "guest still present")
+    return cid
