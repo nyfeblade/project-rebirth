@@ -16,7 +16,9 @@ def commands(subs, model_arg):
     sub.add_argument("plan", type=Path)
     sub.add_argument("log", type=Path, help="new private journal")
     sub.add_argument(
-        "--manual", action="store_true", help="require one model decision per request"
+        "--manual",
+        action="store_true",
+        help="require one initial code decision per request with optional repairs",
     )
     sub.add_argument(
         "--plan-first",
