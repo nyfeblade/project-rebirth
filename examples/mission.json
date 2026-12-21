@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "name": "triples",
+  "kit": "(store 800 (+ x0 x0))",
+  "steps": [
+    {
+      "role": "train",
+      "objective": "Each box contains three items. Emit the number of items in the supplied number of boxes.",
+      "input": [4],
+      "expected": [12],
+      "checks": []
+    },
+    {
+      "role": "test",
+      "objective": "The single input is a number of boxes. Each box contains three items. Emit the total item count.",
+      "input": [2],
+      "expected": [6],
+      "checks": [
+        {"input": [0], "expected": [0]},
+        {"input": [1], "expected": [3]},
+        {"input": [7], "expected": [21]},
+        {"input": [100], "expected": [300]}
+      ]
+    }
+  ]
+}
