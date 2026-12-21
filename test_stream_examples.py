@@ -85,3 +85,44 @@ class StreamExamples(TestCase):
             self.assertEqual(run["seed"], 775)
             self.assertEqual(run["totals"]["correct"], correct)
             self.assertEqual(run["totals"]["calls"], calls)
+
+    def test_planned_pairs(self):
+        sheet = answers("service")
+        folder = ROOT / "planning"
+        for order in ("once-first", "batch-first"):
+            paired = stream_score.score(
+                folder / (order + ".jsonl"),
+                sheet,
+                folder / (order + "-manual.jsonl"),
+                explain=True,
+            )
+            agent, manual = paired["runs"]
+            for run in paired["runs"]:
+                self.assertEqual(run["order"], order)
+                self.assertEqual(run["seed"], 125)
+                self.assertEqual(run["identity"]["profile"]["name"], "claude")
+            self.assertEqual(agent["totals"]["planning_calls"], 2)
+            self.assertEqual(agent["totals"]["calls"], 4)
+            self.assertEqual(agent["totals"]["tokens"], 1703)
+            self.assertEqual(agent["totals"]["correct"], 12)
+            self.assertEqual(agent["totals"]["automatic_correct"], 10)
+            self.assertEqual(manual["totals"]["correct"], 7)
+            self.assertEqual(manual["totals"]["calls"], 12)
+            self.assertEqual(manual["totals"]["planning_calls"], 0)
+            self.assertEqual(manual["totals"]["tokens"], 6349)
+            self.assertEqual(paired["comparison"]["manual_minus_choice"]["fuel"], -1605)
+            self.assertEqual(
+                paired["comparison"]["manual_minus_choice"]["transactions"], -2
+            )
+            for i, row in enumerate(agent["requests"]):
+                self.assertEqual(row["strategy"], "batch")
+                if i in (0, 6):
+                    self.assertEqual(row["route"], "install")
+                    self.assertEqual(row["planning"]["seed"], 137 + i // 6)
+                    self.assertTrue(
+                        row["planning"]["cue"].startswith("Install a program")
+                    )
+                else:
+                    self.assertEqual(row["route"], "automatic")
+                    self.assertEqual(row["calls"], 0)
+                    self.assertIsNone(row["planning"])

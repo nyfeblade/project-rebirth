@@ -231,7 +231,7 @@
     const outcomePanel=byId("outcome");
     outcomePanel.replaceChildren();
     if(stream){
-      if(e.strategy && e.strategy!=="manual") add(outcomePanel,"div","Strategy "+e.strategy+(e.planning?" · Planning and coding":" · Chosen for this block"));
+      if(e.strategy && e.strategy!=="manual") add(outcomePanel,"div",e.strategy==="invalid"?"No valid recommendation for this block":"Strategy "+e.strategy+(e.planning?" · Planning and coding":" · Chosen for this block"));
       if(e.route==="install") add(outcomePanel,"div","Installed and called code at "+e.handler);
       if(e.route==="automatic") add(outcomePanel,"div","Ran stored code at "+e.handler);
       if(e.prior!==null && e.route!=="automatic") add(outcomePanel,"strong","Handler rolled back · "+e.parts[0].error);

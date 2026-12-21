@@ -50,3 +50,25 @@ python3 -m genesis2 score-stream examples/streams/diagnostics/recover.jsonl exam
 Here an empty request should return zero. The model first chose direct answers, then installed a handler on the empty request. That handler delivered both later products **with an extra zero**. Automatic recovery only starts on a machine failure or missing output. This program kept running, so the trial never tested successful repair.
 
 All files are unsigned local development evidence. Replaying them verifies internal consistency. No answer sheet or correctness feedback was given to the live model. See the [stream protocol](../../docs/v2/streams.md) for costs, replay and new trials.
+
+## Separate planning on the same jobs
+
+The four follow-up runs in `planning/` use the ordinary service plan without an installation request. We added a separate planning call for the first request of each block in the choice runs. The agent receives two possible approaches. Its selection adds a predefined instruction to that job’s coding decisions. A batch selection explicitly asks the same model to install a program. The model writes all of the actual code. The planner has no domain helper or stored procedure it can select.
+
+```sh
+python3 -m genesis2 score-stream examples/streams/planning/once-first.jsonl examples/streams/service-answers.json --against examples/streams/planning/once-first-manual.jsonl --html planning.html
+python3 -m genesis2 report examples/streams/planning/once-first.jsonl deployment.html
+```
+
+Use `batch-first` in both paths for the other presentation order. Execution order was once-first choice, once-first manual, batch-first manual, batch-first choice. These are new development runs with the same supervised Claude Code client, local Qwen3 8B and seed 125. No failed attempts were retried outside the recorded protocol.
+
+| Option presented first | Policy | Correct | Planning calls | Code calls | Correct without inference | Tokens | VM transactions | Fuel |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Once | Choice | 12/12 | 2 | 2 | 10 | 1,703 | 14 | 1,697 |
+| Once | Manual | 7/12 | 0 | 12 | 0 | 6,349 | 12 | 92 |
+| Batch | Manual | 7/12 | 0 | 12 | 0 | 6,349 | 12 | 92 |
+| Batch | Choice | 12/12 | 2 | 2 | 10 | 1,703 | 14 | 1,697 |
+
+The model selected batch on both jobs in both orders. The optional planning protocol used eight fewer model decisions, including the two strategy selections. It consumed 4,646 fewer tokens and 1,605 more units of machine fuel per pair. The manual control has no planner. Its two order labels correspond to the same actual prompt.
+
+The advantage observed here is specific to these jobs. We designed the planning protocol after trying these tasks. The result tests a change to the **interface** on familiar development data. A separate pilot with a combined strategy and program response followed the first worked example on 32 of 32 decisions. In a separate-planning pilot the agent chose a worker even for a one-request product. The results leave open whether agents make good investment decisions on new jobs. See the [protocol and cost rules](../../docs/v2/streams.md#let-the-model-choose-a-strategy-before-coding).

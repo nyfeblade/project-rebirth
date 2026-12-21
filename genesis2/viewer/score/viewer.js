@@ -71,7 +71,7 @@
     const out=add(panel,"pre",r.delivered?vector(r.actual):"No delivery","out");
     out.tabIndex=0;
     if(r.strategy && r.strategy!=="manual"){
-      add(panel,"p","Strategy "+r.strategy+(r.planning?" · Planning seed "+r.planning.seed+" · "+count(r.planning.tokens)+" planning tokens":" · Chosen for this block"),"small");
+      add(panel,"p",r.strategy==="invalid"?"No valid recommendation for this block":"Strategy "+r.strategy+(r.planning?" · Planning seed "+r.planning.seed+" · "+count(r.planning.tokens)+" planning tokens":" · Chosen for this block"),"small");
       if(r.planning) add(panel,"p",r.planning.cue?"Selected instruction · "+r.planning.cue:"Invalid recommendation · No instruction added","small");
     }
     if(r.interrupted) add(panel,"p",(r.recovered?"Recovered":"Recovery failed")+" after handler "+r.prior+" stopped.","error");

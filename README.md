@@ -9,6 +9,7 @@ An operator runs a real coding client in a fresh supervised container. A separat
 Use Python 3.11 or later from this directory. The following commands run offline with the standard library. No container, model or account required.
 
 ```sh
+python3 -m genesis2 score-stream examples/streams/planning/once-first.jsonl examples/streams/service-answers.json --against examples/streams/planning/once-first-manual.jsonl --html planning.html
 python3 -m genesis2 score-stream examples/streams/journals/claude-guided.jsonl examples/streams/guided-answers.json --against examples/streams/journals/claude-guided_manual.jsonl --html automation.html
 python3 -m genesis2 report examples/handoff/explicit-codex.jsonl handoff.html --parent examples/native/creation-claude.jsonl
 python3 -m genesis2 inspect examples/projects/invoice-claude.jsonl --at 1 --limit 1
@@ -16,6 +17,8 @@ python3 -m genesis2 call examples/projects/invoice-claude.jsonl --at 1 --entry 0
 python3 -m genesis2 verify examples/native/creation-claude.jsonl
 python3 -m unittest discover
 ```
+
+Start with `planning.html`. The model chose to build a program twice, once for each recurring job. The agent wrote both programs. Ten later requests ran with no model call. The four decisions shown include the two planning calls. [Compare both option orders](examples/streams/README.md#separate-planning-on-the-same-jobs).
 
 Open `automation.html` to step through 12 requests handled with two model decisions. The objective asked for installation. In the [matching study without that instruction](examples/streams/README.md), the model made a decision every time and missed five requests.
 
