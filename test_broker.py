@@ -145,6 +145,21 @@ class Broker(unittest.TestCase):
             with self.assertRaises(Refused):
                 b.validate_lock(LOCK | bad)
 
+    def test_strategy_contract(self):
+        raw = '{"strategy":"batch"}'
+        self.provider.ask.return_value = ANSWER | dict(raw=raw)
+        self.wire.read.side_effect = [REQUEST, dict(kind="result", text=raw)]
+        client = b.Broker(self.docker, LOCK, MODEL, budget=1, mode="strategy")
+        response = client.ask(TASK, 17)
+        self.provider.ask.assert_called_once_with(TASK, 17, mode="strategy")
+        self.assertEqual(response["mode"], "strategy")
+        self.assertEqual(response["raw"], raw)
+        self.assertEqual(response["model_tools"], 0)
+        with self.assertRaises(Refused):
+            b.validate_answer(response, TASK, 17, LOCK, MODEL, "machine", b.driver_id())
+        with self.assertRaises(Refused):
+            client.ask(TASK, 18)
+
     def test_machine_schema(self):
         with patch(
             "provider._request", side_effect=[TAGS, TAGS, CHAT, TAGS]

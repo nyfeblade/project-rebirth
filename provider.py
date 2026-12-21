@@ -119,6 +119,9 @@ class Provider:
         if mode == "machine":
             schema = dict(type="object", required=["program"], additionalProperties=False,
                           properties={"program":dict(type="string")})
+        elif mode == "strategy":
+            schema = dict(type="object", required=["strategy"], additionalProperties=False,
+                          properties={"strategy": dict(type="string", enum=["once", "batch"])})
         elif mode == "decision":
             schema = dict(type="object", required=["program", "finish"], additionalProperties=False,
                           properties={"program": dict(type="string"), "finish": dict(type="boolean")})

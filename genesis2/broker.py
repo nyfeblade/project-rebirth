@@ -157,7 +157,7 @@ def validate_answer(item, task, seed, identity, model, mode, driver):
         and type(item["seed"]) is int
         and item["seed"] == seed
         and item["mode"] == mode
-        and mode in ("machine", "benchmark")
+        and mode in ("machine", "benchmark", "strategy")
         and item["model"] == model
         and item["digest"] == resolve(model).digest
         and _integer(item["model_tools"], 0)
@@ -184,7 +184,7 @@ class Broker:
         require(type(budget) is int and 1 <= budget <= 14000, "invalid call budget")
         resolve(model)
         require(
-            mode in ("machine", "benchmark"),
+            mode in ("machine", "benchmark", "strategy"),
             "unsupported model or action mode",
         )
         self.docker = docker
