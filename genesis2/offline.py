@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from . import stream_repairs
 from . import strategies
 from . import vm_calls
 from .evidence import write_object
@@ -91,6 +92,12 @@ def describe(row):
             k: row[k]
             for k in ("block", "position", "route", "prior", "handler", "parts")
         }
+        if "drafts" in row:
+            stream_fields.update(
+                drafts=stream_repairs.describe(row, explain=True),
+                seed=row["seed"],
+                **stream_repairs.costs(row),
+            )
         if "strategy" in row:
             stream_fields.update(
                 strategy=row["strategy"], planning=strategies.facts(row)
@@ -170,7 +177,12 @@ def inspect(
         if row.get("world", 0) + 1 != world or serial < start:
             return
         if len(details) < limit:
-            details.append(describe(row))
+            item = describe(row)
+            for draft, source in zip(
+                item.get("drafts", []), row.get("drafts", []), strict=True
+            ):
+                draft["raw"] = source["answer"]["raw"]
+            details.append(item)
         elif next_start is None:
             next_start = serial
 
@@ -368,6 +380,10 @@ def display(data):
     if "stream" in data:
         stream = data["stream"]
         label = "manual" if data["config"]["manual"] else "agent choice"
+        if data["config"].get("repairs"):
+            print(
+                f"{stream['repair_calls']} repair decisions · {stream['repair_tokens']} repair tokens · {stream['repaired']}/{stream['retried']} retried requests delivered"
+            )
         if "order" in data["config"]:
             print(
                 f"Strategy order {data['config']['order']} · {stream['planning_calls']} planning decisions · {stream['planning_tokens']} planning tokens · {stream['code_calls']} code decisions"

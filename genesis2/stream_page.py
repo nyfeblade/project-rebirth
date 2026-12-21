@@ -2,11 +2,10 @@
 
 import os
 
-from .actions import parse_program
+from .actions import preview
 from .evidence import new_file
-from .isolation import Refused, require
+from .isolation import require
 from .report import render
-from .machine import valid_program
 from .timeline import MAX_BYTES
 from .transport import encode
 
@@ -23,12 +22,7 @@ def trace(row, before):
         program = bytes(before.cells[address : address + size]).decode("ascii")
         writer = before.writers[address]
     else:
-        try:
-            program = parse_program(answer["raw"])
-        except Refused:
-            pass
-        if not valid_program(program):
-            program = ""
+        program = preview(answer["raw"])
     return dict(
         program=program[:700],
         length=len(program),

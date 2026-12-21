@@ -3,6 +3,7 @@
 from copy import deepcopy
 from dataclasses import replace
 
+from . import stream_repairs
 from . import vm_calls
 from .experiments import replay_world, WORKFLOW
 from .machine import execute
@@ -136,6 +137,10 @@ def summarize(
     jobs = dict(
         requests=0,
         code_calls=0,
+        retried=0,
+        repaired=0,
+        repair_calls=0,
+        repair_tokens=0,
         planning_calls=0,
         planning_tokens=0,
         plans_once=0,
@@ -166,6 +171,14 @@ def summarize(
         if "route" in row:
             jobs["requests"] += 1
             jobs["code_calls"] += int(row["answer"] is not None)
+            if row.get("drafts"):
+                jobs["retried"] += 1
+                jobs["repaired"] += int(receipt["committed"])
+                jobs["code_calls"] += len(row["drafts"])
+                for draft in row["drafts"]:
+                    charge(arms[arm], draft["answer"])
+                for key, value in stream_repairs.costs(row).items():
+                    jobs[key] += value
             if row.get("planning") is not None:
                 plan = row["planning"]
                 charge(arms[arm], plan["answer"])

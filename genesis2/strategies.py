@@ -73,6 +73,8 @@ def facts(row):
 def usage(row, key):
     program = row["answer"]
     plan = row.get("planning")
-    return (program[key] if program is not None else 0) + (
-        plan["answer"][key] if plan else 0
+    return (
+        (program[key] if program is not None else 0)
+        + (plan["answer"][key] if plan else 0)
+        + sum(d["answer"][key] for d in row.get("drafts", []))
     )

@@ -15,3 +15,14 @@ def parse_program(raw):
         "submit exactly one JSON object containing a program string",
     )
     return obj["program"]
+
+
+def preview(raw):
+    """Only allow parsed, printable source in an opt-in program preview."""
+    from .machine import valid_program
+
+    try:
+        program = parse_program(raw)
+    except Refused:
+        return ""
+    return program if valid_program(program) else ""

@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from . import stream_repairs
 from . import strategies
 from . import vm_calls
 from . import stream, stream_core
@@ -28,7 +29,7 @@ def parser(subs):
     )
 
 
-def _request(row):
+def _request(row, explain):
     receipt = row["receipt"]
     planning = strategies.facts(row)
     answer = row["answer"]
@@ -47,7 +48,12 @@ def _request(row):
         inference=answer is not None,
         strategy=row.get("strategy"),
         planning=planning,
-        calls=int(answer is not None) + int(planning is not None),
+        seed=row["seed"],
+        drafts=stream_repairs.describe(row, explain=explain),
+        **stream_repairs.costs(row),
+        calls=int(answer is not None)
+        + int(planning is not None)
+        + len(row.get("drafts", [])),
         tokens=strategies.usage(row, "input") + strategies.usage(row, "output"),
         elapsed=strategies.usage(row, "elapsed"),
         transactions=len(row["parts"]),
@@ -71,7 +77,12 @@ def _count(rows):
         planning_tokens=sum(
             r["planning"]["tokens"] for r in rows if r["planning"] is not None
         ),
-        code_calls=sum(r["inference"] for r in rows),
+        code_calls=sum(r["inference"] + r["repair_calls"] for r in rows),
+        repair_calls=sum(r["repair_calls"] for r in rows),
+        repair_tokens=sum(r["repair_tokens"] for r in rows),
+        retried=sum(bool(r["drafts"]) for r in rows),
+        repaired=sum(bool(r["drafts"]) and r["delivered"] for r in rows),
+        repaired_correct=sum(bool(r["drafts"]) and r["correct"] for r in rows),
         interruptions=sum(r["interrupted"] for r in rows),
         recoveries=sum(r["recovered"] for r in rows),
         **{
@@ -85,7 +96,7 @@ def _score(path, sheet, explain):
     rows = []
 
     def collect(row, before, after):
-        request = _request(row)
+        request = _request(row, explain)
         if explain:
             from .stream_page import trace
 
@@ -108,6 +119,7 @@ def _score(path, sheet, explain):
     return encode(design), dict(
         mode=mode,
         order=header["config"].get("order"),
+        repairs=header["config"].get("repairs", 0),
         model=header["model"],
         model_digest=header["digest"],
         seed=header["config"]["seed"],
@@ -147,7 +159,7 @@ def score(log, sheet, against=None, *, explain=False):
         alternate, other = _score(against, sheet, explain)
         require(
             design == alternate,
-            "different plan, client, seed, model, driver, order or prompt version",
+            "different plan, client, seed, model, driver, order, repairs or prompt version",
         )
         comparison = _compare(run, other)
         runs.append(other)
@@ -171,6 +183,8 @@ def dispatch(a):
         for run in result["runs"]:
             for request in run["requests"]:
                 del request["trace"]
+                for draft in request["drafts"]:
+                    del draft["program"], draft["size"]
         result["html_created"] = True
     return result
 
@@ -206,6 +220,10 @@ def display(data):
             )
         totals = run["totals"]
         vm_calls.display(totals)
+        if run["repairs"]:
+            print(
+                f"{totals['repair_calls']} repair decisions · {totals['repair_tokens']} repair tokens · {totals['repaired']}/{totals['retried']} retried requests delivered · {totals['repaired_correct']} correct"
+            )
         if run["order"]:
             print(
                 f"Strategy order {run['order']} · {totals['planning_calls']} planning decisions · {totals['planning_tokens']} planning tokens · {totals['code_calls']} code decisions"

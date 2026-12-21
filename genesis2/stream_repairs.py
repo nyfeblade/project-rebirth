@@ -67,3 +67,42 @@ def joined(events):
     return final | dict(
         prior=events[0]["prior"], parts=parts, drafts=drafts, receipt=receipt
     )
+
+
+def costs(row):
+    """Repair costs cover actions after the first, including the last action."""
+    drafts = row.get("drafts", [])
+    if not drafts:
+        return dict(repair_calls=0, repair_tokens=0)
+    retries = [d["answer"] for d in drafts[1:]] + [row["answer"]]
+    return dict(
+        repair_calls=len(retries),
+        repair_tokens=sum(r["input"] + r["output"] for r in retries),
+    )
+
+
+def describe(row, *, explain):
+    """Discarded actions. Exclude raw envelopes and truncate even valid code."""
+    from .actions import preview
+
+    result = []
+    for entry in row.get("drafts", []):
+        reply = entry["answer"]
+        first = entry["start"]
+        length = entry["length"]
+        action = dict(
+            seed=entry["seed"],
+            error=entry["error"],
+            start=first,
+            length=length,
+            input=reply["input"],
+            output=reply["output"],
+            tokens=reply["input"] + reply["output"],
+            seconds=reply["seconds"],
+            elapsed=reply["elapsed"],
+        )
+        if explain:
+            program = preview(reply["raw"])
+            action.update(program=program[:700], size=len(program))
+        result.append(action)
+    return result
