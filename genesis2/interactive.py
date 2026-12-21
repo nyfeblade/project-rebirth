@@ -1,4 +1,4 @@
-"""An ungraded supervised Claude Code session with native MCP tool dispatch."""
+"""An ungraded supervised coding client session with native MCP tool dispatch."""
 
 import re
 from time import monotonic
@@ -30,8 +30,8 @@ def header(identity, model, config, driver, version=PROMPT_VERSION):
     check_version(version)
     validate_lock(identity)
     require(
-        identity["profile"]["name"] == "claude",
-        "native MCP loop requires a Claude lock",
+        identity["profile"]["name"] in ("claude", "codex"),
+        "native MCP loop requires a Claude or Codex lock",
     )
     require(type(model) is str and model in DIGESTS, "unsupported model")
     require(
@@ -51,6 +51,11 @@ def header(identity, model, config, driver, version=PROMPT_VERSION):
     validate_seed(config["seed"] + config["steps"] - 1)
     return dict(
         format=FORMAT,
+        **(
+            {"dispatch": "responses-mcp-1"}
+            if identity["profile"]["name"] == "codex"
+            else {}
+        ),
         **({"prompt_version": version} if version != 1 else {}),
         identity=identity,
         model=model,

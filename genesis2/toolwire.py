@@ -75,6 +75,7 @@ def native_receipt(pair, identifier, program, receipt):
 
 class ToolExchange:
     protocol = "messages"
+    routes = ("/v1/messages", "/v1/messages?beta=true")
 
     def __init__(self, task, steps, send, receive):
         self.task = task
@@ -91,7 +92,7 @@ class ToolExchange:
             ensure(not self.failed and not self.done)
             if path == "/step":
                 return self.dispatch(body)
-            ensure(path in ("/v1/messages", "/v1/messages?beta=true"))
+            ensure(path in self.routes)
             return self.messages(body)
         except Exception:
             self.failed = True
@@ -111,8 +112,7 @@ class ToolExchange:
         self.program = None
         return "application/json", json.dumps(value).encode("ascii")
 
-    def messages(self, body):
-        ensure(self.program is None and body.get("stream") is True)
+    def validate_history(self, body):
         tools = body.get("tools")
         ensure(
             type(tools) is list
@@ -128,13 +128,20 @@ class ToolExchange:
             type(turns) is list and len(turns) == 1 + 2 * count, "unexpected history"
         )
         task_match("messages", dict(messages=turns[:1]), self.task)
+        digest = None
         for i, record in enumerate(self.history):
             digest = native_receipt(turns[1 + 2 * i : 3 + 2 * i], *record)
-            if i + 1 == count:
-                self.send(dict(kind="returned", index=count, sha256=digest))
+        return digest
+
+    def messages(self, body):
+        ensure(self.program is None and body.get("stream") is True)
+        count = len(self.history)
+        digest = self.validate_history(body)
+        if count:
+            self.send(dict(kind="returned", index=count, sha256=digest))
         if count == self.steps:
             self.done = True
-            return render("messages", ACK, True, 0, 0)
+            return render(self.protocol, ACK, True, 0, 0)
         index = count + 1
         self.send(
             dict(
@@ -150,6 +157,9 @@ class ToolExchange:
             and type(reply.get("program")) is str
         )
         self.program = reply["program"]
+        return self.issue(index, reply)
+
+    def issue(self, index, reply):
         return render(
             "messages",
             self.program,

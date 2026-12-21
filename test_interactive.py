@@ -111,7 +111,7 @@ class Interactive(unittest.TestCase):
             with self.assertRaises(Refused):
                 t.run(self.log, None, LOCK, MODEL, **(CONF | change))
         with self.assertRaises(Refused):
-            t.run(self.log, None, lock("codex", IMAGE), MODEL, **CONF)
+            t.run(self.log, None, lock("opencode", IMAGE), MODEL, **CONF)
         self.assertFalse(self.log.exists())
         self.session.assert_not_called()
 
