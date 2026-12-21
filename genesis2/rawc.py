@@ -9,6 +9,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+from contextlib import ExitStack
 from pathlib import Path
 
 from . import astra, portfolio
@@ -124,13 +125,29 @@ def worker(root):
     attempts = 0
     try:
         status("Booting private VM")
-        with Guest(root) as vm:
-            mem = bytes(RAM)
-            for k, image, binary in db.execute(
-                "SELECT id,image,binary FROM history ORDER BY id"
-            ):
-                vm.append(image, events[k - 1]["program"], binary)
-                mem = image
+        with ExitStack() as guests:
+
+            def restore():
+                for retry in range(3):
+                    guests.close()
+                    status(
+                        "Restoring VM archive",
+                        total=len(events),
+                        done=sum(r["passed"] for r in events),
+                    )
+                    try:
+                        fresh = guests.enter_context(Guest(root))
+                        image = bytes(RAM)
+                        for k, image, binary in db.execute(
+                            "SELECT id,image,binary FROM history ORDER BY id"
+                        ):
+                            fresh.append(image, events[k - 1]["program"], binary)
+                        return fresh, image
+                    except (TimeoutError, EOFError, BrokenPipeError):
+                        if retry == 2:
+                            raise
+
+            vm, mem = restore()
             while True:
                 queue, attempt, done = progress(events)
                 state.update(
@@ -211,7 +228,11 @@ def worker(root):
                     )
                 events.append(r)
                 mem = new
-                vm.append(mem, src, binary)
+                try:
+                    vm.append(mem, src, binary)
+                except (TimeoutError, EOFError, BrokenPipeError):
+                    # The transaction above is durable. Do not ask for a second submission.
+                    vm, mem = restore()
                 print(len(events), j + 1, r["checks"], len(binary), flush=True)
     except BaseException as e:
         status(

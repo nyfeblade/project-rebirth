@@ -64,7 +64,10 @@ class Guest:
                 [], [self.p.stdin], [], max(0, end - time.monotonic())
             )[1]:
                 raise TimeoutError("serial write timeout")
-            buf = buf[os.write(self.p.stdin.fileno(), buf[:4096]) :]
+            buf = buf[os.write(self.p.stdin.fileno(), buf[:1024]) :]
+            # A writable host pipe does not imply space in the guest tty.
+            if buf:
+                time.sleep(0.0006)
         status, size = struct.unpack("<ii", self.read(8))
         require(
             status in (0, 1, 2) and 0 <= size <= RAM,
