@@ -42,7 +42,16 @@ class Lifecycle(unittest.TestCase):
         self.guest = copy.deepcopy(SAMPLE)
         self.guest["Name"] = "/genesis-" + LABEL
         self.guest["Args"][-1] = self.guest["Config"]["Cmd"][-1] = s.driver_source()
+        self.guest["RestartCount"] = 0
+        self.guest["NetworkSettings"]["Ports"] = {}
         self.state = "absent"
+        self.overrides = {}
+
+        def boot():
+            self.state = "running"
+            return self.c.read.return_value
+
+        self.c.read.side_effect = boot
         self.bad_exit = False
         self.create_lost = False
         self.stuck = False
@@ -53,8 +62,18 @@ class Lifecycle(unittest.TestCase):
             self.assertEqual(name, ID)
             self.assertNotEqual(self.state, "absent")
             result = copy.deepcopy(self.guest)
+            if self.state == "running":
+                result["State"].update(Status="running", Running=True, Pid=1234)
+                result["HostConfig"]["OomKillDisable"] = None
             if self.state == "done":
                 result["State"].update(Status="exited", ExitCode=int(self.bad_exit))
+            if self.state in self.overrides:
+                keys, value = self.overrides[self.state]
+                sub = result
+                *parents, field = keys.split(".")
+                for key in parents:
+                    sub = sub[key]
+                sub[field] = value
             return result
 
         def run(*args, **kw):
@@ -89,7 +108,7 @@ class Lifecycle(unittest.TestCase):
         with self.launch() as client:
             self.assertEqual(client.ready, report())
             self.assertIs(client.wire, self.c)
-            self.assertEqual(self.state, "created")
+            self.assertEqual(self.state, "running")
         self.assertTrue(client.removed)
         self.assertEqual(self.state, "absent")
         self.c.finish.assert_called_once()
@@ -163,3 +182,60 @@ class Lifecycle(unittest.TestCase):
             with self.assertRaises(s.Refused):
                 ok.proof()
         self.assertTrue(ok.proof()["removed"])
+
+    def test_realized_policy_before_authorization(self):
+        for field, value in [
+            ("State.Pid", 0),
+            ("State.Pid", True),
+            ("State.Paused", True),
+            ("State.Running", False),
+            ("State.Restarting", True),
+            ("State.OOMKilled", True),
+            ("State.ExitCode", False),
+            ("State.Dead", True),
+            ("State.Error", "no enforcement"),
+            ("RestartCount", 1),
+            ("Name", "/other"),
+            ("Config.Cmd", ["unknown"]),
+            ("Config.User", "0"),
+            ("NetworkSettings.Ports", {"22/tcp": []}),
+            ("NetworkSettings.Networks.none.IPv6Gateway", "::1"),
+            ("HostConfig.Binds", ["/invalid"]),
+            ("HostConfig.Privileged", True),
+            ("HostConfig.OomKillDisable", True),
+            ("HostConfig.Memory", 1024),
+            ("HostConfig.CapAdd", ["SYS_ADMIN"]),
+            ("HostConfig.RestartPolicy.MaximumRetryCount", False),
+            ("NetworkSettings.Networks.none.Links", ["extra"]),
+            ("Mounts", [{}]),
+        ]:
+            with self.subTest(field=field):
+                self.c.send.reset_mock()
+                self.overrides = {"running": (field, value)}
+                with self.assertRaises(s.Refused), self.launch():
+                    self.fail("policy mismatch after start")
+                self.c.send.assert_not_called()
+                if field != "Name":
+                    self.assertEqual(self.state, "absent")
+                else:
+                    self.state = "absent"
+
+    def test_confirm_effective_exit(self):
+        for field, value in [
+            ("State.ExitCode", False),
+            ("State.ExitCode", 0.0),
+            ("State.Pid", 4321),
+            ("State.Dead", True),
+            ("State.Paused", True),
+            ("RestartCount", 1),
+            ("HostConfig.LogConfig.Type", "json-file"),
+            ("HostConfig.NetworkMode", "host"),
+            ("Mounts", [{}]),
+        ]:
+            with self.subTest(field=field):
+                self.overrides = {"done": (field, value)}
+                with self.assertRaises(s.Refused), self.launch() as c:
+                    pass
+                self.assertEqual(self.state, "absent")
+                with self.assertRaises(s.Refused):
+                    c.proof()

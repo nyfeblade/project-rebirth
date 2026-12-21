@@ -12,6 +12,7 @@ from .isolation import (
     OWNER,
     Refused,
     check_created,
+    check_session,
     check_image,
     container_id,
     create_args,
@@ -144,20 +145,17 @@ def session(d: Docker, image: str, *, timeout: int = 120):
             require(
                 encode(ready) == encode(expected()), "guest runtime verification failed"
             )
+            check_session(
+                d.inspect("container", cid), cid, image, owner, script, running=True
+            )
             wire.send(dict(op="authorize", ttl=timeout))
             client = Client(
                 wire, ready, image, hashlib.sha256(script.encode()).hexdigest()
             )
             yield client
             wire.finish()
-        state = d.inspect("container", cid)["State"]
-        require(
-            state.get("Status") == "exited"
-            and state.get("Running") is False
-            and state.get("ExitCode") == 0
-            and state.get("OOMKilled") is False
-            and state.get("Error") == "",
-            "client did not stop cleanly",
+        check_session(
+            d.inspect("container", cid), cid, image, owner, script, running=False
         )
         client.exited_cleanly = True
     finally:

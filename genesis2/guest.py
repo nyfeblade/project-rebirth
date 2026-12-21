@@ -21,29 +21,77 @@ def enforce(ok):
         raise SystemExit(71)
 
 
+def check_mounts(text):
+    """Deny unexpected mount points, including mounts the daemon did not declare."""
+    restricted = {"nosuid", "nodev", "noexec"}
+    disk = {"btrfs", "ext4", "xfs", "tmpfs", "overlay"}
+    required = {
+        "/": (disk, {"ro"}),
+        "/proc": ({"proc"}, restricted | {"rw"}),
+        "/dev": ({"tmpfs"}, {"rw", "nosuid"}),
+        "/dev/pts": ({"devpts"}, {"rw", "nosuid", "noexec"}),
+        "/dev/mqueue": ({"mqueue"}, restricted | {"rw"}),
+        "/sys": ({"sysfs"}, restricted | {"ro"}),
+        "/sys/fs/cgroup": ({"cgroup2"}, restricted | {"ro"}),
+    }
+    for name in ("bus", "fs", "irq", "sys", "sysrq-trigger"):
+        required["/proc/" + name] = ({"proc"}, restricted | {"ro"})
+    for name in ("resolv.conf", "hostname", "hosts"):
+        required["/etc/" + name] = (disk, {"ro"})
+    for path in ("/tmp", "/home/genesis"):
+        required[path] = ({"tmpfs"}, restricted | {"rw"})
+    # Device masks are bind mounts of /dev/null. Absent kernel features
+    # may have no corresponding mount. Directory masks are read only.
+    optional = {
+        "/proc/" + name: ({"tmpfs"}, {"rw", "nosuid"})
+        for name in (
+            "interrupts",
+            "kcore",
+            "keys",
+            "latency_stats",
+            "sched_debug",
+            "timer_list",
+            "timer_stats",
+        )
+    }
+    for path in (
+        "/proc/acpi",
+        "/proc/asound",
+        "/proc/scsi",
+        "/sys/firmware",
+        "/sys/devices/virtual/powercap",
+    ):
+        optional[path] = ({"tmpfs"}, {"ro"})
+    allowed = required | optional
+    seen = set()
+    for line in text.splitlines():
+        left, sep, right = line.partition(" - ")
+        fields = left.split()
+        tail = right.split()
+        enforce(sep and len(fields) >= 6 and len(tail) >= 3)
+        path = fields[4]
+        enforce(path in allowed and path not in seen)
+        seen.add(path)
+        types, expected_flags = allowed[path]
+        actual = set(fields[5].split(","))
+        enforce(tail[0] in types and expected_flags <= actual)
+        enforce(len(actual & {"ro", "rw"}) == 1)
+        for flag in ("suid", "dev", "exec"):
+            enforce(not {flag, "no" + flag} <= actual)
+    enforce(set(required) <= seen)
+
+
 def kernel():
     proc = Path("/proc/self")
     status = dict(
         line.split(":", 1) for line in (proc / "status").read_text().splitlines()
     )
-    mount = {}
-    for line in (proc / "mountinfo").read_text().splitlines():
-        fields = line.split()
-        mount[fields[4]] = set(fields[5].split(","))
-    for path in (
-        "/",
-        "/sys",
-        "/sys/fs/cgroup",
-        "/etc/hostname",
-        "/etc/resolv.conf",
-        "/etc/hosts",
-    ):
-        enforce("ro" in mount[path])
+    check_mounts((proc / "mountinfo").read_text())
     home = "/home/genesis"
-    for path in ("/tmp", home):
-        enforce(
-            {"noexec", "nodev", "nosuid", "rw"} <= mount[path] and not os.listdir(path)
-        )
+    for path in ("/tmp", home, "/dev/mqueue"):
+        enforce(not os.listdir(path))
+    enforce(not os.access("/dev", os.W_OK))
+    enforce(socket.gethostname() == "genesis")
     enforce(os.getcwd() == home and os.environ.get("HOME") == home)
     enforce(os.getpid() == 1 and not Path("/var/run/docker.sock").exists())
     for key in ("CapInh", "CapPrm", "CapEff", "CapBnd", "CapAmb"):

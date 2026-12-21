@@ -98,12 +98,27 @@ def _object(x):
     return x
 
 
+def _same_value(actual, expected):
+    """Do not equate JSON false, integer zero and 0.0, even in nested fields."""
+    if type(actual) is not type(expected):
+        return False
+    if type(expected) is dict:
+        return actual.keys() == expected.keys() and all(
+            _same_value(actual[k], v) for k, v in expected.items()
+        )
+    if type(expected) is list:
+        return len(actual) == len(expected) and all(
+            _same_value(a, b) for a, b in zip(actual, expected)
+        )
+    return actual == expected
+
+
 def _fields(obj, expected):
     # In particular, JSON zero cannot stand in for boolean false.
     obj = _object(obj)
     for key, value in expected.items():
         require(
-            key in obj and type(value) is type(obj[key]) and value == obj[key],
+            key in obj and _same_value(obj[key], value),
             "unexpected effective Docker field " + key,
         )
 
@@ -132,7 +147,41 @@ def check_image(obj, image):
 
 
 def check_created(obj, cid, image, owner, script, *, stopped_status="created"):
-    """Check the daemon's effective settings while the container is stopped."""
+    """Only stopped containers qualify for explicit operator recovery."""
+    require(stopped_status in ("created", "exited"), "need a stopped container")
+    _fields(
+        _object(obj).get("State"), dict(Status=stopped_status, Running=False, Pid=0)
+    )
+    _policy(obj, cid, image, owner, script, started=stopped_status == "exited")
+
+
+def check_session(obj, cid, image, owner, script, *, running):
+    """Require a matching, healthy runtime both before authorization and at exit."""
+    _policy(obj, cid, image, owner, script, started=True)
+    _fields(obj, dict(Name="/genesis-" + owner, RestartCount=0))
+    state = _object(obj.get("State"))
+    _fields(
+        state,
+        dict(
+            Status="running" if running else "exited",
+            Running=running,
+            Paused=False,
+            Restarting=False,
+            OOMKilled=False,
+            Dead=False,
+            ExitCode=0,
+            Error="",
+        ),
+    )
+    pid = state.get("Pid")
+    require(
+        type(pid) is int and (pid > 0 if running else pid == 0),
+        "unexpected guest process state",
+    )
+    _fields(obj["NetworkSettings"], dict(Ports={}))
+
+
+def _policy(obj, cid, image, owner, script, *, started):
     args = create_args(image, owner, script)[-4:]
     _fields(
         obj,
@@ -145,11 +194,21 @@ def check_created(obj, cid, image, owner, script, *, stopped_status="created"):
             Args=args,
         ),
     )
-    require(stopped_status in ("created", "exited"), "need a stopped container")
-    _fields(obj.get("State"), dict(Status=stopped_status, Running=False, Pid=0))
     nets = _object(_object(obj.get("NetworkSettings")).get("Networks"))
     require(set(nets) == {"none"}, "expected null network only")
-    _fields(nets["none"], dict(Gateway="", IPAddress="", GlobalIPv6Address=""))
+    _fields(
+        nets["none"],
+        dict(
+            Gateway="",
+            IPv6Gateway="",
+            IPAddress="",
+            GlobalIPv6Address="",
+            MacAddress="",
+            Links=None,
+            IPAMConfig=None,
+            DriverOpts=None,
+        ),
+    )
     cfg = _object(obj.get("Config"))
     _fields(
         cfg,
@@ -213,9 +272,9 @@ def check_created(obj, cid, image, owner, script, *, stopped_status="created"):
             Devices=[],
             DeviceCgroupRules=None,
             DeviceRequests=None,
-            # Docker can clear this field on exit. Never relax creation checks.
+            # Docker can clear this field on start. Never relax creation checks.
             OomKillDisable=None
-            if stopped_status == "exited" and h.get("OomKillDisable") is None
+            if started and h.get("OomKillDisable") is None
             else False,
             PidsLimit=80,
         ),
