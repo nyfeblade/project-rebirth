@@ -10,7 +10,7 @@ import sys
 
 import engine
 from .models import argument, policy
-from . import benchmark, experiments, offline, reports, operator
+from . import benchmark, experiments, offline, reports, operator, series_cli
 from .cancellation import managed_stops
 from .broker import Broker, lock, qualify, validate_lock
 from .evidence import read_object, write_object
@@ -112,6 +112,7 @@ def parser():
     )
     offline.commands(subs)
     operator.commands(subs, model_arg)
+    series_cli.commands(subs, model_arg)
     sub = subs.add_parser(
         "mcp", help="serve a temporary world on stdio (external client, unsupervised)"
     )
@@ -218,6 +219,8 @@ def live(d, identity, model):
 
 
 def dispatch(a):
+    if a.command in ("series", "verify-series"):
+        return series_cli.dispatch(a, Docker)
     if a.command in operator.COMMANDS or a.command == "catalog":
         return operator.dispatch(a, Docker)
     if a.command in ("inspect", "compare", "export", "call", "report", "opportunities"):
@@ -318,6 +321,8 @@ def dispatch(a):
 
 
 def display(data):
+    if data.get("format") == series_cli.series.FORMAT:
+        return series_cli.display(data)
     if data["status"] == "Removed":
         print("Removed stopped container", data["container"])
         return

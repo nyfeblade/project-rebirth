@@ -4,8 +4,8 @@ from pathlib import Path
 import stat
 
 from . import interactive, reports
-from .broker import validate_seed
-from .evidence import Reader, opened
+from .broker import driver_id, validate_seed
+from .evidence import Reader, Writer, opened
 from .isolation import require
 from .transport import encode
 
@@ -77,8 +77,7 @@ def slots(meta):
         seed += item["steps"]
 
 
-def _index(reader):
-    row = reader.take()
+def _validated(row):
     meta = header(
         row.get("plan"),
         row.get("clients"),
@@ -164,14 +163,16 @@ def summary(meta):
 
 def replay(folder):
     folder = Path(folder)
-    require(stat.S_ISDIR(folder.lstat().st_mode), "select a series directory")
+    custody = _Custody(folder)
+    custody.remember(folder / INDEX)
     sessions = []
     parent = None
     with opened(folder / INDEX) as source:
         reader = Reader(source)
-        meta = _index(reader)
+        meta = _validated(reader.take())
         for n, slot in enumerate(slots(meta), 1):
             record = reader.take()
+            custody.remember(location(folder, n))
             mode = meta["plan"]["sessions"][n - 1]["mode"]
             row, parent = _member(folder, n, slot, parent, mode)
             require(
@@ -180,6 +181,7 @@ def replay(folder):
             )
             sessions.append(row)
         digest = reader.finish()
+    custody.check()
     totals = {
         key: sum(s[key] for s in sessions)
         for key in (
@@ -195,3 +197,73 @@ def replay(folder):
     return summary(meta) | dict(
         status="Verified", digest=digest, sessions=sessions, totals=totals
     )
+
+
+class _Custody:
+    """Catch replacement or edits to earlier journals during a long operation."""
+
+    def __init__(self, folder):
+        self.folder = folder
+        self.root = folder.lstat()
+        require(stat.S_ISDIR(self.root.st_mode), "select a series directory")
+        self.stamps = {}
+
+    @staticmethod
+    def stamp(path):
+        s = path.lstat()
+        require(stat.S_ISREG(s.st_mode), "expected a regular series member")
+        return s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns
+
+    def remember(self, path):
+        self.stamps[path] = self.stamp(path)
+
+    def check(self):
+        s = self.folder.lstat()
+        require(
+            stat.S_ISDIR(s.st_mode)
+            and (s.st_dev, s.st_ino) == (self.root.st_dev, self.root.st_ino),
+            "series directory changed",
+        )
+        for path, stamp in self.stamps.items():
+            require(self.stamp(path) == stamp, "series member changed")
+
+
+def run(folder, docker, meta, *, observe=None, announce=None):
+    """Commit a new series, preserving ordinary member journals on any failure."""
+    folder = Path(folder)
+    require(
+        encode(meta) == encode(_validated(meta)) and meta["driver"] == driver_id(),
+        "invalid series launch",
+    )
+    folder.mkdir(mode=0o700)
+    custody = _Custody(folder)
+    parent = None
+    with Writer(folder / INDEX) as index:
+        index.put(meta)
+        for n, slot in enumerate(slots(meta), 1):
+            if announce:
+                announce(n, slot["identity"]["profile"]["name"])
+            path = location(folder, n)
+            custody.check()
+            actual = interactive.run(
+                path,
+                docker,
+                slot["identity"],
+                meta["model"],
+                **slot["config"],
+                parent=parent,
+                version=meta["prompt_version"],
+                observe=observe,
+            )
+            custody.check()
+            custody.remember(path)
+            mode = meta["plan"]["sessions"][n - 1]["mode"]
+            row, parent = _member(folder, n, slot, parent, mode)
+            require(row["digest"] == actual, "session changed after run")
+            custody.check()
+            index.put(dict(index=n, digest=actual))
+        digest = index.commit()
+    result = replay(folder)
+    custody.check()
+    require(result["digest"] == digest, "series changed after run")
+    return result
