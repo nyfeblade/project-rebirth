@@ -41,3 +41,23 @@ Three supervised Claude Code sessions made four real local Qwen3 8B decisions ea
 3. [Running sum](../../examples/dispatch/session-3.jsonl). Each attempt returned [7,16]. It used registers that reset between actions. The requested accumulation across actions never happened.
 
 The first decision study shows why counting valid transactions or native tool calls alone overstates progress. Track successful output, memory writes and subsequent execution independently.
+
+## Is the syntax getting in the way?
+
+Qwen3 8B through supervised Claude Code saw nine development cases under four versions of the instruction text. Each case began from zero memory and received one attempt. Order rotated. The case and seed stayed fixed across the four variations. The test spans simple arithmetic, multiple outputs and the first steps of tasks that reward persistence. The model never received a private input. Where training had no private checks, passing only required a correct output for the supplied input.
+
+|Additional syntax example|Correct cases|Prompt + completion tokens|Cases leaving occupied memory|
+|---|---:|---:|---:|
+|None|4/9|4,037|0|
+|Sequential output|8/9|4,423|0|
+|Memory and execution|7/9|4,672|0|
+|Both|8/9|5,044|0|
+
+The sequence example showed how to emit 19 and then 4. It improved four cases and regressed none in this small development set. The model still failed to compute the signed gap. In the revision example it emitted the supplied values as constants and left future workers with no stored information. The data support a syntax improvement. They provide no evidence of tool creation. Independent evaluation uses other objectives.
+
+```sh
+python3 -m qa.reference examples/development/reference.jsonl
+python3 -m qa.reference new-screen.jsonl --run claude.lock
+```
+
+The first command reconstructs every prompt and regrades the saved decisions offline. The second spends 36 model calls. The screen is a separate development protocol. Its variant indices 0 through 3 are local to this study.
