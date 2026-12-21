@@ -8,6 +8,7 @@ import hashlib
 from pathlib import Path
 import secrets
 
+from .cancellation import ownership_transition
 from .isolation import (
     OWNER,
     Refused,
@@ -134,9 +135,10 @@ def session(d: Docker, image: str, *, timeout: int = 120):
     cid = None
     client = None
     try:
-        cid = container_id(
-            d.run(*create_args(image, owner, script)).decode("ascii").strip()
-        )
+        with ownership_transition():
+            cid = container_id(
+                d.run(*create_args(image, owner, script)).decode("ascii").strip()
+            )
         obj = d.inspect("container", cid)
         check_created(obj, cid, image, owner, script)
         require(obj.get("Name") == "/genesis-" + owner, "container name mismatch")
@@ -165,7 +167,8 @@ def session(d: Docker, image: str, *, timeout: int = 120):
         client.exited_cleanly = True
     finally:
         try:
-            cleanup(d, owner, cid)
+            with ownership_transition():
+                cleanup(d, owner, cid)
         except (OSError, ValueError, KeyError, TypeError) as exc:
             raise Refused(f"cleanup unconfirmed for session {owner}") from exc
         if client is not None:
@@ -197,8 +200,10 @@ def recover(docker, image, owner):
     check_created(
         info, cid, image, owner, driver_source(), stopped_status=state["Status"]
     )
-    require(
-        docker.run("rm", cid).decode("ascii").strip() == cid, "removal not confirmed"
-    )
-    require(not owned(docker, owner), "guest still present")
+    with ownership_transition():
+        require(
+            docker.run("rm", cid).decode("ascii").strip() == cid,
+            "removal not confirmed",
+        )
+        require(not owned(docker, owner), "guest still present")
     return cid

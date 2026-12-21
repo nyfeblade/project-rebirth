@@ -58,3 +58,31 @@ class Removal(unittest.TestCase):
         self.info["State"]["Status"] = "exited"
         self.d.run.side_effect = [ID.encode(), ID.encode(), b""]
         self.assertEqual(s.recover(self.d, IMAGE, LABEL), ID)
+
+    def test_stop_during_manual_removal(self):
+        import signal
+        from genesis2.cancellation import managed_stops
+
+        commands = []
+
+        def command(*args):
+            commands.append(args[0])
+            if args[0] == "rm":
+                handlers[signal.SIGTERM](signal.SIGTERM, None)
+            return ID.encode() if len(commands) < 3 else b""
+
+        self.d.run.side_effect = command
+        from unittest.mock import patch
+
+        with (
+            patch(
+                "genesis2.cancellation.signal.getsignal", wraps=signal.getsignal
+            ) as get,
+            patch("genesis2.cancellation.signal.signal") as set_handler,
+        ):
+            handlers = {}
+            set_handler.side_effect = lambda sig, fn: handlers.update({sig: fn})
+            get.side_effect = lambda sig: handlers.get(sig, signal.SIG_DFL)
+            with self.assertRaisesRegex(KeyboardInterrupt, "SIGTERM"), managed_stops():
+                s.recover(self.d, IMAGE, LABEL)
+        self.assertEqual(commands, ["ps", "rm", "ps"])

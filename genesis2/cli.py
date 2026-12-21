@@ -11,6 +11,7 @@ import sys
 import engine
 from provider import DIGESTS
 from . import benchmark, experiments, offline, reports, operator
+from .cancellation import managed_stops
 from .broker import Broker, lock, qualify, validate_lock
 from .evidence import read_object, write_object
 from .isolation import Refused, require
@@ -358,7 +359,8 @@ def main(argv=None):
 
 def entry():
     try:
-        main()
+        with managed_stops():
+            main()
     except (
         OSError,
         Refused,
