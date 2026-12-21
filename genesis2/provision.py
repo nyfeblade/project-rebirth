@@ -137,7 +137,7 @@ def context(dest: Path, package: Package, archive: Path):
 
 def js_bundle(dest: Path, package: Package, archive: Path):
     """Read only the already verified package's bundled JS and metadata."""
-    dest.mkdir(mode=0o755)
+    dest.mkdir(mode=0o700)
     names = set()
     total = 0
     with archive.open("rb") as source:
@@ -179,11 +179,22 @@ def js_bundle(dest: Path, package: Package, archive: Path):
                 with file, target.open("xb") as out:
                     shutil.copyfileobj(file, out, length=1 << 18)
                 require(target.stat().st_size == item.size, "truncated bundle member")
+                target.chmod(0o644)
     require(
         {"package/package.json", package.member, "package/dist/bundle/cli-runtime.js"}
         <= names,
         "incomplete JS bundle",
     )
+    # COPY preserves modes. The guest reads this root-owned tree as uid 65532.
+    # Its enclosing build context stays private on the host.
+    for folder in (
+        dest,
+        dest / "dist",
+        dest / "dist/bundle",
+        dest / "dist/bundle/chunks",
+    ):
+        if folder.is_dir():
+            folder.chmod(0o755)
 
 
 def _archive(scratch, package, cache):

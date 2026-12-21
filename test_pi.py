@@ -112,3 +112,20 @@ class PiSetup(unittest.TestCase):
                 argv=["/opt/client"],
             ),
         )
+
+    def test_bundle_permissions(self):
+        import os
+
+        for mask in (0o077, 0):
+            dest = self.root / str(mask)
+            spec = self.package()
+            previous = os.umask(mask)
+            try:
+                p.js_bundle(dest, spec, self.src)
+            finally:
+                os.umask(previous)
+            for path in [dest, *dest.rglob("*")]:
+                with self.subTest(path=path, mask=mask):
+                    self.assertEqual(
+                        path.stat().st_mode & 0o777, 0o755 if path.is_dir() else 0o644
+                    )
