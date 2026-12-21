@@ -156,3 +156,21 @@ class ScorePage(TestCase):
         self.assertEqual(rows[2]["trace"]["program"], "(out 11)")
         self.assertEqual(rows[2]["trace"]["writer"], "2")
         self.assertEqual(rows[2]["actual"], [11])
+
+    def test_redact_syntax_errors_but_keep_vm_fault_programs(self):
+        source = self.make(
+            "bad",
+            [
+                raw("invalid-private-canary"),
+                raw("(out 1"),
+                raw("(/ 1 0)"),
+                raw("(out 1)"),
+            ],
+        )
+        self.render(source)
+        rows = self.decode()["score"]["runs"][0]["requests"]
+        self.assertNotIn("invalid-private-canary", json.dumps(rows))
+        self.assertEqual(
+            [row["trace"]["program"] for row in rows], ["", "", "(/ 1 0)", "(out 1)"]
+        )
+        self.assertEqual([row["trace"]["length"] for row in rows], [0, 0, 7, 7])

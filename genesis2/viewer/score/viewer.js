@@ -47,7 +47,7 @@
     const p=score.comparison.paired;
     const d=score.comparison.manual_minus_choice;
     add($("pairs"),"span","Both correct "+p.both+" · Choice only "+p.choice_only+" · Manual only "+p.manual_only+" · Neither "+p.neither);
-    add($("pairs"),"span","Manual minus choice  ·  "+count(d.calls)+" decisions  ·  "+count(d.tokens)+" tokens  ·  "+count(d.fuel)+" fuel");
+    add($("pairs"),"span","Manual minus choice  ·  "+count(d.calls)+" decisions  ·  "+count(d.tokens)+" tokens  ·  "+count(d.transactions)+" transactions  ·  "+count(d.fuel)+" fuel");
   } else {
     put($("pairs"),first.totals.wrong+" wrong · "+first.totals.failed+" failed · "+first.totals.recoveries+" recoveries after "+first.totals.interruptions+" interruptions");
   }
@@ -71,6 +71,7 @@
     for(const error of r.trace.errors) add(panel,"p",error,"error");
     let caption=r.inference?"Submitted program":"Stored program · first byte from request "+r.trace.writer;
     if(r.trace.length>r.trace.program.length) caption+=" · first "+r.trace.program.length+" of "+r.trace.length+" bytes";
+    else if(r.trace.length) caption+=" · "+r.trace.length+(r.trace.length===1?" byte":" bytes");
     add(panel,"div",caption,"kicker");
     const code=add(panel,"pre",r.trace.program||"No displayable program","code");
     code.tabIndex=0;

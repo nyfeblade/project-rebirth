@@ -142,6 +142,15 @@ def _parse(source: str, diagnostic: dict | None = None) -> _Expr:
     return root
 
 
+def valid_program(source: str) -> bool:
+    """Validate without running an expression or retaining its syntax tree."""
+    try:
+        _parse(source)
+    except _Fault:
+        return False
+    return True
+
+
 def syntax_detail(source: str) -> str:
     """Optional public error context. Never change persisted VM fault strings."""
     hint: dict = {}

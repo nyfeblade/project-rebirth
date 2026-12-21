@@ -6,6 +6,7 @@ from .actions import parse_program
 from .evidence import new_file
 from .isolation import Refused, require
 from .report import render
+from .machine import valid_program
 from .timeline import MAX_BYTES
 from .transport import encode
 
@@ -26,7 +27,7 @@ def trace(row, before):
             program = parse_program(answer["raw"])
         except Refused:
             pass
-        if len(program) > 4096 or not program.isascii() or not program.isprintable():
+        if not valid_program(program):
             program = ""
     return dict(
         program=program[:700],
