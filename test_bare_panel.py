@@ -92,3 +92,15 @@ class BarePanel(TestCase):
                 r["receipt"]["error"] == "expected exactly one expression" for r in rows
             )
             self.assertEqual((*observed, single), want)
+
+    def test_initial_repairs(self):
+        explanation = (DIR / "README.md").read_text()
+        self.assertIn("after a repair on each", explanation)
+        rows = []
+        stream.replay(DIR / "approvals-manual.jsonl", rows.append)
+        for request, expected in zip(rows[:2], [78, 106], strict=True):
+            self.assertEqual(
+                [d["error"] for d in request["drafts"]],
+                ["expected exactly one expression"],
+            )
+            self.assertEqual(request["receipt"]["output"], [expected])

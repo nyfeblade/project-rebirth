@@ -20,7 +20,7 @@ The service plan uses the [same twelve requests](../streams/service.json) as the
 | Approvals, agent choice | 0 | 0 | 32 | 64 | 37,986 | 720 |
 | Approvals, manual | 2 | 2 | 28 | 63 | 34,535 | 89 |
 
-None of these four runs retained a cell write or automated a later request. In the manual approvals run the first two replies emitted the right price. The model assigned temporary registers, which reset after each execution. It never correctly retrieved an earlier price. Across the two approval runs, 38 final deliveries failed the single-expression requirement. A sequence such as `(get 120) (get 154)` lacks both an enclosing expression and output operations. A machine return value alone cannot stand in for an emitted vector.
+None of these four runs retained a cell write or automated a later request. In the manual approvals run the first two requests produced the right price only after a repair on each. Both initial submissions contained multiple top-level expressions. The model assigned temporary registers, which reset after each execution. It never correctly retrieved an earlier price. Across the two approval runs, 38 final deliveries failed the single-expression requirement. A sequence such as `(get 120) (get 154)` lacks both an enclosing expression and output operations. A machine return value alone cannot stand in for an emitted vector.
 
 With the earlier worked examples, agent choice scored 7/12 on service. With an extra planning menu and two planning decisions the other study achieved 12/12. Those prompts also changed wording, the machine reference and how decisions were requested. This is a comparison of protocols, with no evidence that the presence of examples alone explains the gap. A valid journal can describe complete failure at the task.
 
