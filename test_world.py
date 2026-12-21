@@ -183,3 +183,18 @@ class WorldTests(unittest.TestCase):
         self.assertTrue(changed["passed"])
         self.assertEqual(changed["private_reused"], [])
         self.assertEqual([c["prior_calls"] for c in changed["checks"]], [0, 0])
+
+    def test_many_parent_writers_bounded(self):
+        authors = ["a" * 64 + ":" + str(i + 1) for i in range(4096)]
+        state = w.World.restore(dict(cells=[32] * 4094 + [49, 0], writers=authors))
+        stage = step(
+            "test", [0], [1], [dict(input=[i], expected=[i + 1]) for i in range(1, 13)]
+        )
+        _, result = act(state, "(out (+ (in 0) (call (in 0))))", stage)
+        self.assertTrue(result["passed"])
+        self.assertLess(len(encode(result)), 65536)
+        self.assertEqual(result["private_reused"][0]["author_count"], 4095)
+        self.assertEqual(
+            result["private_reused"][0]["author_digest"],
+            w.digest(encode({"authors": sorted(authors[1:])})),
+        )

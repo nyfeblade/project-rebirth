@@ -128,10 +128,14 @@ def _reused(state, calls):
                 # Source and terminator can have different writers. An untouched
                 # trailing zero may have been present since world initialization.
                 authors = state.writers[i : i + call["bytes"] + 1]
+                ordered = sorted(set(authors) - {None})
                 found[key] = dict(
                     address=i,
                     sha256=call["sha256"],
-                    authors=sorted(set(authors) - {None}),
+                    bytes=call["bytes"],
+                    authors=ordered[:1],
+                    author_count=len(ordered),
+                    author_digest=digest(encode(dict(authors=ordered))),
                     count=0,
                 )
             found[key]["count"] += 1
