@@ -36,8 +36,8 @@ python3 -m genesis2 pack "$adapter/chat.json" "$adapter/client.py" chat.lock --b
 Review the exact profile, code, executable origin, hashes and recipe. The generated Dockerfiles beside the extracted binaries are unused here. Only the files selected by `pack` enter the image. If the pins match the reviewed inputs, these commands build local images and run the scripted qualification suite.
 
 ```sh
-python3 -m genesis2 pack "$adapter/responses.json" "$adapter/client.py" responses.lock --binary codex-files/client --pin 5fb83088b57c8711a7bbf6e79eaf820995359f8902acc119fd7012913128891e
-python3 -m genesis2 pack "$adapter/chat.json" "$adapter/client.py" chat.lock --binary opencode-files/client --pin 57caee95851f19d56ee1abf3fc894793de1739d9d495636942b0db7b7f42383c
+python3 -m genesis2 pack "$adapter/responses.json" "$adapter/client.py" responses.lock --binary codex-files/client --pin 5adbe7c99db3b11f1687d02eb51890f67bad7cbc2276b980da23167870a0a407
+python3 -m genesis2 pack "$adapter/chat.json" "$adapter/client.py" chat.lock --binary opencode-files/client --pin 96de2eee8fb99703affc8580d0238d937667939dc349b94a28f96916fe872e43
 ```
 
 ## Live check

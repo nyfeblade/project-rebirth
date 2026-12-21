@@ -2,6 +2,7 @@
 """Example for /opt/client only. Launch the separately packed /opt/harness."""
 
 import json
+import math
 import os
 import re
 import subprocess
@@ -174,6 +175,18 @@ def reply(model, rows, limit, early):
     return text
 
 
+def fields(pairs):
+    result = dict(pairs)
+    require(len(result) == len(pairs))
+    return result
+
+
+def finite(raw):
+    number = float(raw)
+    require(math.isfinite(number))
+    return number
+
+
 def main():
     require(
         sys.platform == "linux" and __file__ == "/opt/client" and os.getuid() == 65532
@@ -201,7 +214,16 @@ def main():
         finally:
             if proc.poll() is None:
                 proc.kill()
-    rows = [json.loads(line) for line in data.splitlines() if line.strip()]
+    rows = [
+        json.loads(
+            line.decode("utf-8"),
+            object_pairs_hook=fields,
+            parse_constant=finite,
+            parse_float=finite,
+        )
+        for line in data.splitlines()
+        if line.strip()
+    ]
     text = reply(
         os.environ["GENESIS_MODEL"],
         rows,

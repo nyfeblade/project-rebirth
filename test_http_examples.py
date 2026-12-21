@@ -1,10 +1,12 @@
 """Portable launchers should agree with the pinned clients through public fields."""
 
+import io
 import json
+from contextlib import redirect_stdout
 from pathlib import Path
 import runpy
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from genesis2 import profiles, portable, codexwire, openwire
 
@@ -170,3 +172,71 @@ class HTTPExamples(unittest.TestCase):
                 self.reply("local", rows, 1, False)
         with self.assertRaises(ValueError):
             self.reply("local", calls + end, 2, False)
+
+    def simulate(self, data, *, exit_code=0, timeout=False):
+        # Exercise the wrapper with a synthetic process. No directories, client or sockets.
+        proc = MagicMock()
+        proc.__enter__.return_value = proc
+        proc.stdout.read.return_value = data
+        if timeout:
+            proc.stdout.read.side_effect = TimeoutError
+        proc.wait.return_value = exit_code
+        proc.poll.return_value = None if timeout else exit_code
+        env = dict(
+            HOME="/home/genesis",
+            PATH="/usr/local/bin:/usr/bin:/bin",
+            LANG="C.UTF-8",
+            TERM="dumb",
+            GENESIS_BASE_URL="http://127.0.0.1:23456/v1",
+            GENESIS_MODEL="local",
+            PRIVATE_SENTINEL="do-not-forward",
+        )
+        output = io.StringIO()
+        self.last_output = output
+        self.proc = proc
+        with (
+            patch.dict(self.launch.__globals__, {"__file__": "/opt/client"}),
+            patch("sys.platform", "linux"),
+            patch("os.getuid", return_value=65532, create=True),
+            patch("os.environ", env),
+            patch("os.mkdir", side_effect=AssertionError("no mkdir")),
+            patch("sys.stdin") as stdin,
+            patch("subprocess.Popen", return_value=proc) as run,
+            redirect_stdout(output),
+        ):
+            stdin.buffer.read.return_value = b"synthetic public data"
+            self.launch()
+        self.assertNotIn("PRIVATE_SENTINEL", run.call_args.kwargs["env"])
+        self.assertEqual(run.call_args.args[0][0], "/opt/harness")
+        proc.stdin.write.assert_called_once_with(b"synthetic public data")
+        return json.loads(output.getvalue())
+
+    def test_wire_decoding(self):
+        valid = (
+            b'{"type":"step_start"}\n'
+            b'{"type":"text","part":{"text":"ok"}}\n'
+            b'{"type":"step_finish","part":{"reason":"stop"}}\n'
+        )
+        self.assertEqual(self.simulate(valid), {"text": "ok"})
+        for extra in (
+            b'"type":"surprise"',
+            b'"extra":NaN',
+            b'"extra":Infinity',
+            b'"extra":1e999',
+        ):
+            with self.subTest(extra=extra), self.assertRaises(ValueError):
+                self.simulate(b"{" + extra + b"," + valid[1:])
+        with self.assertRaises(ValueError):
+            self.simulate(valid.replace(b'"text":"ok"', b'"text":"bad","text":"ok"'))
+        with self.assertRaises(ValueError):
+            self.simulate(valid, exit_code=1)
+        self.assertEqual(self.last_output.getvalue(), "")
+        with self.assertRaises(ValueError):
+            self.simulate(b"x" * 1048577)
+        self.assertEqual(self.last_output.getvalue(), "")
+
+    def test_interrupted_read(self):
+        with self.assertRaises(TimeoutError):
+            self.simulate(b"", timeout=True)
+        self.proc.kill.assert_called_once_with()
+        self.assertEqual(self.last_output.getvalue(), "")
