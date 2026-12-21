@@ -84,18 +84,26 @@ class Channel:
         self.incoming = bytearray()
         self.errors = 0
         self.unread = {"out", "err"}
-        self.process = subprocess.Popen(
-            argv,
-            env=env,
-            cwd="/",
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            start_new_session=True,
-            bufsize=0,
-            close_fds=True,
+        require(
+            signal.getsignal(signal.SIGCHLD) == signal.SIG_DFL,
+            "local transport requires default SIGCHLD handling",
         )
         self.poller = selectors.DefaultSelector()
+        try:
+            self.process = subprocess.Popen(
+                argv,
+                env=env,
+                cwd="/",
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                start_new_session=True,
+                bufsize=0,
+                close_fds=True,
+            )
+        except BaseException:
+            self.poller.close()
+            raise
         try:
             for stream, tag in [
                 (self.process.stdout, "out"),
@@ -118,15 +126,28 @@ class Channel:
 
     def close(self):
         self.poller.close()
-        if self.process.poll() is None:
-            try:
-                os.killpg(self.process.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-        self.process.wait(timeout=3)
-        for stream in (self.process.stdin, self.process.stdout, self.process.stderr):
-            if stream is not None:
-                stream.close()
+        try:
+            # This channel is the only waiter. Polling first would reap a
+            # dead leader and lose the group anchor while pipes remain open.
+            # A successful collect already waited and its PID may be reused.
+            if self.process.returncode is None:
+                try:
+                    os.killpg(self.process.pid, signal.SIGKILL)
+                except (ProcessLookupError, PermissionError):
+                    # Darwin may report EPERM for a zombie-only group.
+                    # Still require the leader to exit and be collected.
+                    pass
+            self.process.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            raise Refused("failed to reap local transport process") from None
+        finally:
+            for stream in (
+                self.process.stdin,
+                self.process.stdout,
+                self.process.stderr,
+            ):
+                if stream is not None:
+                    stream.close()
 
     def remaining(self):
         left = self.deadline - time.monotonic()

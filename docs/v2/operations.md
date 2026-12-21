@@ -78,3 +78,9 @@ If automatic removal fails, the diagnostic includes a session marker. Run `pytho
 ## Machine instruction versions
 
 Use --reference on run, resume and tools. Original uses the initial instructions, sequence adds one unrelated multi-output syntax example and diagnostic also gives public retry messages with parser locations. Diagnostic byte positions start at zero. The automatic feedback reads only the discarded public proposal and its VM result. There is no retry after private grading. Reports identify these as versions 1, 2 and 3. The reference version is part of a matched study. Changing it does not upgrade or rewrite existing logs.
+
+### Local process ownership
+
+Run the operator as its own CLI process with the default SIGCHLD disposition. The host transport starts local Docker commands and setup downloads in private process groups and owns the wait for each child. On cancellation or failure with an outstanding child, it signals the group before collecting the leader. It never signals an already collected PID. The CLI refuses a nondefault SIGCHLD handler. Embedding software must leave child handling exclusively to the transport. Do not wait on these children or change signal handling concurrently.
+
+This cleanup covers processes remaining in the outstanding local command's group. It cannot supervise independently detached processes, the Docker daemon or the model service. The separate guest lifecycle and recovery checks above apply even when the local command fails.
