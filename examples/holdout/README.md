@@ -49,7 +49,7 @@ The operator fixed the three seeds, one client, model, conditions, retry rule an
 | Guest driver SHA-256 | `4c4fc92ad019e62859611c2aa466fcee6a7b1828c4e1b426b1ae99fc64cbe911` |
 | Client image | `sha256:7f1974e86fd9635b0ebd8a5083afb9b5037a89826cfb58aa34047426c9d852a0` |
 
-The final distribution includes subsequent evidence, tests and documentation. Its archive hash differs. Reconstruct the frozen source in a local checkout with that commit using `git archive --format zip --prefix Genesis/ 1e6011995c1b669fa43d3f9acbd71b0898adc9e8`. ZIP bytes can depend on Git version and environment.
+The final distribution includes subsequent evidence, tests and documentation. Its archive hash differs. Check the frozen archive digest in a local checkout containing the commit using `git archive --format zip --prefix Genesis/ 1e6011995c1b669fa43d3f9acbd71b0898adc9e8 | shasum -a 256`. ZIP bytes can depend on Git version and environment.
 
 The command template below is for recording the design. Replay the supplied files for analysis. The three original dry plans reserved 10 calls and at most 5,120 output tokens each. Planning did not launch a guest. Before any dry plan or model call, two local checks of the packaging script failed on path handling and a Python name collision. Both were fixed in the operator script. They left the frozen source unchanged.
 
