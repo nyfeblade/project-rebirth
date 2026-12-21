@@ -162,3 +162,21 @@ class DeliveryTests(unittest.TestCase):
                 parent=lab.checkpoint(path),
             )
             self.assertTrue(lab.replay_world(child, parent_path=path).parent_verified)
+
+    def test_prior_construction_excludes_own_retry_code(self):
+        data = mission()
+        data["steps"] = data["steps"][1:]
+        rows = []
+
+        def ask(task, seed):
+            if "210 values" in task:
+                return answer("(call 210)")
+            return answer(f"(do {RUNNING} (store 210 0) (out 100))")
+
+        schedule.play(CONFIG, data, ask, rows.append)
+        self.assertEqual(len(rows), 6)
+        for r in rows[1::2]:
+            receipt = r["receipt"]
+            self.assertTrue(receipt["passed"])
+            self.assertEqual(receipt["calls"][0]["address"], 210)
+            self.assertEqual(receipt["reused"], [])

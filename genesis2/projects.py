@@ -154,7 +154,14 @@ def construct(state: World, stage, raw, writer, *, earlier=()):
             )
             r["public_fuel"] += example["fuel"]
     locked = not error
-    written = set(earlier).union(r["touched"])
+    written = set(earlier)
+    # Construction can also call code while testing or preparing a release.
+    # Do not label a helper written on an earlier retry as inherited.
+    if written and r["reused"]:
+        uses: dict[tuple, dict] = {}
+        _credit(state, r["calls"], written, uses)
+        r["reused"] = list(uses.values())
+    written.update(r["touched"])
     checks = []
     entries: dict[tuple, dict] = {}
     helpers: dict[tuple, dict] = {}
