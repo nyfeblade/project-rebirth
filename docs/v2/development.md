@@ -61,3 +61,16 @@ python3 -m qa.reference new-screen.jsonl --run claude.lock
 ```
 
 The first command reconstructs every prompt and regrades the saved decisions offline. The second spends 36 model calls. The screen is a separate development protocol. Its variant indices 0 through 3 are local to this study.
+
+## Paired follow-up with OpenCode
+
+An independent execution of the revision workload used two new seeds with the original and sequence references. Each condition had one world, one worker, one generation and two tries. The four runs alternated reference order and made 70 calls in total. Each successful first step counted once. Late failures could cascade from missing early memory.
+
+|Seed|Reference|Training solved|Evaluation arms solved|Calls at output limit|Total tokens|
+|---|---|---:|---:|---:|---:|
+|106|Original|0/6|0/3|8|14,268|
+|106|Sequence|1/6|0/3|5|12,597|
+|209|Sequence|1/6|0/3|4|11,876|
+|209|Original|0/6|0/3|8|14,235|
+
+All four worlds ended with zero occupied cells. The sequence example improved emission of the initial panel. No agent preserved it for later workers. The test supports the earlier result on syntax. It did not improve transfer on this workload. Use `python3 -m qa.confirmation` to replay the four original development records, including all model responses, external grading and session controls. These have a frozen development header and their own verifier.
