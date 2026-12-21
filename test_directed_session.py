@@ -255,6 +255,9 @@ class DirectedSession(unittest.TestCase):
                 self.assertEqual(stats["arms"]["open"]["tasks"], tasks)
                 self.assertEqual(stats["arms"]["open"]["attempts"], len(flags))
                 self.assertEqual([e["final"] for e in view["events"]], flags)
+                inspected = offline.inspect(self.log)
+                self.assertEqual(inspected["arms"], stats["arms"])
+                self.assertEqual([e["final"] for e in inspected["details"]], flags)
                 buf = io.StringIO()
                 with redirect_stdout(buf):
                     offline.display(stats)
