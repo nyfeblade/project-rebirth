@@ -107,6 +107,10 @@ class ToolExchange:
         self.send(dict(kind="call", index=i, program=self.program))
         reply = self.receive()
         ensure(reply.get("kind") == "observation")
+        # Only the host can shorten the session. Still require the final return
+        # trip, native transcript and process exit for this exact action count.
+        if reply.get("end") is True:
+            self.steps = i
         value = reply["value"]
         self.history.append((f"toolu_genesis_{i}", self.program, value))
         self.program = None

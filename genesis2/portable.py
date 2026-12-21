@@ -98,6 +98,8 @@ def stream_tools(proc, profile, exchange):
             json.dumps(value, separators=(",", ":")).encode()
         ).hexdigest()
         exchange.send(dict(kind="returned", index=index, sha256=digest))
+        if index == exchange.steps:
+            break
     send(dict(type="completion", text=ACK))
     proc.stdin.close()
     data = proc.stdout.read(65537)

@@ -19,7 +19,7 @@ def decision(program, finish):
         raw=json.dumps(dict(program=program, finish=finish)),
         input=3,
         output=10,
-        seconds=0.2,
+        seconds=0.0,
     )
 
 

@@ -89,6 +89,9 @@ class Provider:
         if mode == "machine":
             schema = dict(type="object", required=["program"], additionalProperties=False,
                           properties={"program":dict(type="string")})
+        elif mode == "decision":
+            schema = dict(type="object", required=["program", "finish"], additionalProperties=False,
+                          properties={"program": dict(type="string"), "finish": dict(type="boolean")})
         elif mode == "benchmark":
             schema = SCHEMA
         else:

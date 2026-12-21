@@ -4,6 +4,7 @@ import re
 from time import monotonic
 
 from provider import DIGESTS, Provider
+from . import initiative
 from .actions import parse_program
 from .broker import (
     _usage,
@@ -63,9 +64,13 @@ def header(identity, model, config, driver, version=PROMPT_VERSION, *, parent=No
         and 1 <= config["steps"] <= 10,
         "use 1 through 10 native actions",
     )
-    _stages(config)
-    validate_seed(config["seed"])
-    validate_seed(config["seed"] + config["steps"] - 1)
+    directed = "self_direction" in config
+    if directed:
+        initiative.stages(config)
+    else:
+        _stages(config)
+        validate_seed(config["seed"])
+        validate_seed(config["seed"] + config["steps"] - 1)
     dialect = {"codex": "responses-mcp-1", "opencode": "chat-mcp-1"}.get(
         profile["name"]
     )
@@ -77,7 +82,7 @@ def header(identity, model, config, driver, version=PROMPT_VERSION, *, parent=No
         )
     modern = parent is not None or "queue" in config
     return dict(
-        format=CONTINUATION if modern else FORMAT,
+        format=initiative.FORMAT if directed else CONTINUATION if modern else FORMAT,
         **({"parent": parent} if modern else {}),
         **({"dispatch": dialect} if dialect else {}),
         **({"prompt_version": version} if version != 1 else {}),
@@ -167,6 +172,65 @@ def expect(wire, **frame):
     )
 
 
+class FixedSession:
+    """Keep fixed schedules and their historical evidence format unchanged."""
+
+    def __init__(self, config, world, version):
+        self.jobs = _stages(config)
+        self.world = world
+        self.seed = config["seed"]
+        self.version = version
+        self.used = 0
+        self.previous: dict | None = None
+
+    @property
+    def done(self):
+        return self.used == len(self.jobs)
+
+    def task(self):
+        return _prompt(
+            self.world,
+            self.jobs[self.used],
+            self.previous,
+            self.used + 1,
+            len(self.jobs),
+            self.version,
+        )
+
+    def accept(self, answer):
+        self.world, event, view = transaction(
+            self.world,
+            self.jobs[self.used],
+            self.used + 1,
+            self.seed + self.used,
+            self.task(),
+            answer,
+        )
+        self.used += 1
+        self.previous = event
+        return event, view
+
+    def summary(self):
+        return None
+
+
+def _controller(meta, parent_path=None):
+    kind = initiative.Session if meta["format"] == initiative.FORMAT else FixedSession
+    return kind(
+        meta["config"],
+        initial_world(meta.get("parent"), parent_path),
+        meta.get("prompt_version", 1),
+    )
+
+
+def _finish(meta, session_state, proof, elapsed, seconds):
+    record = footer(meta, session_state.world, proof, elapsed, seconds)
+    summary = session_state.summary()
+    if summary is not None:
+        record["summary"] = summary
+    return record
+
+
 def run(
     path,
     docker,
@@ -176,24 +240,29 @@ def run(
     goal=None,
     inputs=None,
     queue=None,
+    self_direction=False,
     parent=None,
     steps,
     seed,
     observe=None,
     version=PROMPT_VERSION,
 ):
+    require(type(self_direction) is bool, "expected boolean self_direction")
+    if self_direction and queue is None:
+        queue = dict(version=1, tasks=[dict(goal=goal, input=inputs)])
+        goal = inputs = None
     if queue is not None:
         require(
             goal is None and inputs is None, "queue includes its own goals and inputs"
         )
         config = dict(queue=queue, steps=steps, seed=seed)
+        if self_direction:
+            config["self_direction"] = True
     else:
         config = dict(goal=goal, inputs=inputs, steps=steps, seed=seed)
     meta = header(identity, model, config, driver_id(), version, parent=parent)
-    world = initial_world(parent)
-    stages = _stages(config)
-    previous = None
-    first = _prompt(world, stages[0], None, 1, steps, version)
+    state = _controller(meta)
+    first = state.task()
     seconds = 0.0
     start = monotonic()
     with Writer(path) as out:
@@ -209,18 +278,24 @@ def run(
                         op="tools", profile=identity["profile"], task=first, steps=steps
                     )
                 )
-                for i in range(1, steps + 1):
+                while not state.done:
+                    i = state.used + 1
                     expect(wire, kind="infer", index=i, task=text_id(first))
-                    stage = stages[i - 1]
-                    task = _prompt(world, stage, previous, i, steps, version)
+                    task = state.task()
                     current = seed + i - 1
                     attempts += 1
                     last = None
-                    answer = provider.ask(task, current, mode="machine")
+                    answer = provider.ask(
+                        task, current, mode="decision" if self_direction else "machine"
+                    )
                     _usage(answer)
                     last = answer
                     seconds += answer["seconds"]
-                    program = action(answer)
+                    program = (
+                        initiative.parse(answer["raw"])[0]
+                        if self_direction
+                        else action(answer)
+                    )
                     wire.send(
                         dict(
                             kind="dispatch",
@@ -231,18 +306,18 @@ def run(
                         )
                     )
                     expect(wire, kind="call", index=i, program=program)
-                    updated, event, value = transaction(
-                        world, stage, i, current, task, answer
-                    )
-                    wire.send(dict(kind="observation", value=value))
+                    event, value = state.accept(answer)
+                    frame = dict(kind="observation", value=value)
+                    if state.done and state.used < steps:
+                        frame["end"] = True
+                    wire.send(frame)
                     expect(wire, kind="returned", index=i, sha256=event["returned"])
                     out.put(event)
-                    world, previous = updated, event
                     last = None
                     if observe is not None:
                         observe(event)
-                expect(wire, kind="done", steps=steps)
-            out.put(footer(meta, world, client.proof(), monotonic() - start, seconds))
+                expect(wire, kind="done", steps=state.used)
+            out.put(_finish(meta, state, client.proof(), monotonic() - start, seconds))
         except BaseException:
             out.put(dict(failed=True, attempts=attempts, unconfirmed=last))
             raise
@@ -264,30 +339,28 @@ def replay(path, observe=None, *, on_commit=None, parent_path=None, on_trace=Non
             parent=meta.get("parent"),
         )
         require(encode(meta) == encode(canonical), "unsupported tool session")
-        stages = _stages(config)
-        world = initial_world(meta.get("parent"), parent_path)
-        previous = None
+        state = _controller(meta, parent_path)
         seconds = 0.0
-        for i in range(1, config["steps"] + 1):
-            stage = stages[i - 1]
-            task = _prompt(world, stage, previous, i, config["steps"], version)
+        while not state.done:
             row = reader.take()
-            before = world
-            world, event, _ = transaction(
-                world, stage, i, config["seed"] + i - 1, task, row.get("answer")
-            )
+            before = state.world
+            event, _ = state.accept(row.get("answer"))
             require(encode(row) == encode(event), "tool action replay mismatch")
             if on_trace is not None:
-                on_trace(event, before, world)
-            previous = event
+                on_trace(event, before, state.world)
             seconds += row["answer"]["seconds"]
             if on_commit is not None and event["receipt"]["committed"]:
-                on_commit(0, i, world)
+                on_commit(0, state.used, state.world)
             if observe is not None:
                 observe(event)
         end = reader.take()
-        wanted = footer(meta, world, end.get("proof"), end.get("elapsed"), seconds)
+        wanted = _finish(meta, state, end.get("proof"), end.get("elapsed"), seconds)
         require(encode(end) == encode(wanted), "tool session end mismatch")
         return Result(
-            meta, reader.finish(), (world,), parent_path is not None, end["elapsed"]
+            meta,
+            reader.finish(),
+            (state.world,),
+            parent_path is not None,
+            end["elapsed"],
+            state.summary(),
         )

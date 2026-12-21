@@ -140,6 +140,7 @@ class Result:
     worlds: tuple[World, ...]
     parent_verified: bool
     session_elapsed: float | None = None
+    session_summary: dict | None = None
 
 
 def replay(path, observe=None, *, parent_path=None, on_commit=None, on_trace=None):
@@ -209,10 +210,10 @@ def replay_world(
     path, observe=None, *, parent_path=None, on_commit=None, on_trace=None
 ):
     """Each selected parser independently checks version and full contents."""
-    from . import interactive
+    from . import interactive, initiative
 
     kind = journal_type(path)
-    if kind in (interactive.FORMAT, interactive.CONTINUATION):
+    if kind in (interactive.FORMAT, interactive.CONTINUATION, initiative.FORMAT):
         return interactive.replay(
             path,
             observe,
