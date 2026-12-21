@@ -8,10 +8,10 @@ import re
 from tempfile import TemporaryDirectory
 
 from . import broker, profiles, qualification, supervisor
-from .evidence import digest, opened, read_object, write_object
+from .evidence import digest, opened, write_object
 from .isolation import check_image, image_id, require
 from .provision import BASE, MAX_BINARY
-from .transport import encode
+from .transport import decode, encode
 
 FORMAT = "genesis-package-v1"
 
@@ -66,7 +66,15 @@ def _copy(source, root, name, limit):
 
 
 def _prepare(root, profile, wrapper, binary):
-    obj = profiles.validate(read_object(profile))
+    with opened(profile) as stream:
+        before = _stat(stream)
+        require(0 < before[0] <= 65536, "profile must fit 65536 bytes")
+        data = stream.read(65537)
+        require(
+            before == _stat(stream) and len(data) == before[0],
+            "profile changed during read",
+        )
+    obj = profiles.validate(decode(data))
     require(
         obj["name"] not in profiles.NATIVE and obj["argv"][0] == "/opt/client",
         "pack needs a portable /opt/client profile",
@@ -76,7 +84,10 @@ def _prepare(root, profile, wrapper, binary):
     if binary is not None:
         members.append(_copy(binary, root, "harness", MAX_BINARY))
         recipe += "COPY harness /opt/harness\n"
-    (root / "Dockerfile").write_bytes(recipe.encode("ascii"))
+    dockerfile = root / "Dockerfile"
+    dockerfile.write_bytes(recipe.encode("ascii"))
+    dockerfile.chmod(0o644)
+    os.utime(dockerfile, ns=(0, 0))
     return dict(format=FORMAT, profile=obj, base=BASE, recipe=recipe, members=members)
 
 
@@ -110,6 +121,7 @@ def _publish(path, identity):
 
 
 def dispatch(args, docker):
+    require(args.lock.parent.is_dir(), "choose an existing directory for the lock")
     if os.path.lexists(args.lock):
         raise FileExistsError("choose a fresh lock path")
     require(
@@ -139,7 +151,7 @@ def dispatch(args, docker):
                 client=profile["name"],
                 image=image,
                 proof=proof,
-                fixture=fixture,
+                fixture=dict(kind=fixture["kind"], proof=fixture["proof"]),
                 pin=pin,
                 plan=plan,
             )

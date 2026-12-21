@@ -51,7 +51,11 @@ class Packaging(TestCase):
             patch.object(supervisor, "probe", return_value={"removed": True})
         )
         self.text = self.enterContext(
-            patch.object(broker, "qualify", return_value={"kind": "fixture"})
+            patch.object(
+                broker,
+                "qualify",
+                return_value={"kind": "fixture", "proof": dict(removed=True)},
+            )
         )
         self.tools = self.enterContext(
             patch.object(
@@ -261,4 +265,59 @@ class Packaging(TestCase):
         self.assertEqual(
             self.invoke("--dry-run")["pin"],
             "82424f7ba9e513039345dcd66ba4eac4d9936361e6f02268533438ec6256087e",
+        )
+
+    def test_missing_destination_parent(self):
+        self.lock = self.root / "absent" / "lock"
+        with self.assertRaisesRegex(Refused, "directory"):
+            self.invoke("--dry-run")
+        self.docker.assert_not_called()
+
+    def test_all_files_have_stable_metadata(self):
+        def build(*args, **kwargs):
+            dockerfile = Path(args[-1]) / "Dockerfile"
+            self.assertEqual(dockerfile.stat().st_mode & 0o777, 0o644)
+            self.assertEqual(dockerfile.stat().st_mtime, 0)
+            return IMAGE.encode()
+
+        self.d.run.side_effect = build
+        pin = self.invoke("--dry-run")["pin"]
+        self.invoke("--pin", pin)
+
+    def test_profile_change_mid_read(self):
+        from genesis2 import pack
+
+        original = pack.opened
+
+        def changed(path):
+            stream = original(path)
+            if path == self.profile:
+                read = stream.read
+
+                def rewrite(*args):
+                    value = read(*args)
+                    path.write_bytes(encode(PROFILE | dict(name="changed")))
+                    return value
+
+                stream.read = rewrite
+            return stream
+
+        pin = self.invoke("--dry-run")["pin"]
+        with patch.object(pack, "opened", side_effect=changed):
+            with self.assertRaisesRegex(Refused, "changed"):
+                self.invoke("--pin", pin)
+        self.assertFalse(self.lock.exists())
+        self.docker.assert_not_called()
+
+    def test_fixture_fields(self):
+        self.text.return_value = {
+            "kind": "fixture",
+            "proof": {"removed": True},
+            "raw": "synthetic-canary",
+            "extra": "synthetic-canary",
+        }
+        result = self.invoke("--pin", self.invoke("--dry-run")["pin"])
+        self.assertNotIn("synthetic-canary", json.dumps(result))
+        self.assertEqual(
+            result["fixture"], dict(kind="fixture", proof=dict(removed=True))
         )
