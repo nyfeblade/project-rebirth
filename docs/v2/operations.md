@@ -75,7 +75,7 @@ Use --json before the command for one structured result. Errors exit with code 2
 
 If automatic removal fails, the diagnostic includes a session marker. Run `python3 -m genesis2 cleanup LOCK MARKER` after the guest stops. This checks the exact image ID, full driver, owner label, name, stopped state and container policy, then removes only that full container ID without force. It confirms absence before reporting success. Recovery requires the exact build that created the guest. If a check fails, inspect the local daemon state. A hard host crash can leave a stopped container without a captured marker. Use the guest name prefix genesis- and its identical io.genesis.owner label to identify a candidate, then verify its provenance. Avoid broad prune commands. No routine use requires removing images, editing personal client settings or publishing a port.
 
-For an opt-in stop test, run `python3 -m qa.stops claude.lock`. The script creates dedicated guests, requests stops in its own Python process at four lifecycle points, checks the aborted records and confirms removal. It exercises real client requests without a model call and verifies manual recovery on a stopped guest.
+For an opt-in stop test, run `python3 -m qa.stops claude.lock` in the foreground with default signal handlers. Some shells ignore interrupt signals for background jobs. The probe checks signal handling before it creates any guest. The script creates dedicated guests, requests stops in its own Python process at four lifecycle points, checks the aborted records and confirms removal. It exercises real client requests without a model call and verifies manual recovery on a stopped guest.
 
 ## Machine instruction versions
 

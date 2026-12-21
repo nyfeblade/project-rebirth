@@ -16,6 +16,10 @@ from genesis2.evidence import Writer
 from test_supervisor import Lifecycle
 from pathlib import Path
 import signal,sys
+# Simulate a foreground process even if the test runner is a background job.
+signal.signal(signal.SIGINT,signal.default_int_handler)
+signal.signal(signal.SIGTERM,signal.SIG_DFL)
+signal.signal(signal.SIGHUP,signal.SIG_DFL)
 sig=getattr(signal,sys.argv[1])
 phase=sys.argv[2]
 work=Path(sys.argv[3])
