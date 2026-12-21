@@ -169,7 +169,7 @@ def _plan(meta, task, count, ask):
 
 
 def _annotate(meta, event, strategy, planning):
-    # The authenticated planning frame is written just once, before the job.
+    # The verified planning frame is written just once, before the job.
     # Attach it to this request only for the observer and offline accounting.
     if "order" in meta["config"]:
         return event | dict(strategy=strategy or "manual", planning=planning)

@@ -80,7 +80,7 @@ def display(data):
         origin = tool["origin"]
         if origin["sha256"] is not None:
             print(
-                f"Source {origin['sha256']} · {origin['bytes']} bytes · first writer {origin['first_writer']} · {origin['author_count']} writer{'s' if origin['author_count'] != 1 else ''}"
+                f"Source {origin['sha256']} · {origin['bytes']} bytes · writer of first byte {origin['first_writer']} · {origin['author_count']} writer{'s' if origin['author_count'] != 1 else ''}"
             )
         else:
             print("No readable source at this entry")

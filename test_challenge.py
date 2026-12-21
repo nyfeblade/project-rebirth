@@ -196,6 +196,24 @@ class Challenge(TestCase):
         self.assertEqual(b["origin"]["author_count"], 2)
         self.assertEqual(b["vs_first"]["this_only"], 1)
 
+    def test_sorted_writer_is_not_first_byte_writer(self):
+        from genesis2 import report
+
+        self.log.unlink()
+        self.record("(store 100 (out 1))", "(put 100 40)", "(call 100)")
+        rows = []
+        stream.replay(self.log, rows.append)
+        invoked = rows[-1]["receipt"]["reused"][0]
+        self.assertEqual(invoked["author_count"], 2)
+        self.assertEqual(invoked["authors"], ["1"])
+        origin = challenge.assess(self.log, suite(step([], [1])), [(None, 100)])[
+            "tools"
+        ][0]["origin"]
+        self.assertEqual(origin["first_writer"], "2")
+        page = self.root / "timeline.html"
+        report.write(self.log, page)
+        self.assertTrue("first sorted writer ID" in page.read_text())
+
     def test_multiple_worlds(self):
         from genesis2 import experiments
         from test_experiments import Policy

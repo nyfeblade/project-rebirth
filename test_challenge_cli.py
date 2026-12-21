@@ -72,6 +72,8 @@ class ChallengeCli(TestCase):
         for mark in [
             "1:100",
             "7:100",
+            "writer of first byte 1",
+            "writer of first byte 7",
             "Chained",
             "Reset",
             "4/8",
@@ -83,6 +85,12 @@ class ChallengeCli(TestCase):
             result["suite_digest"],
         ]:
             self.assertIn(mark, text)
+
+    def test_writer_label(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "evidence.html"
+            self.run_cli("--tool", "1:100", "--html", str(path))
+            self.assertTrue("writer of first byte " in path.read_text())
 
     def test_file(self):
         with TemporaryDirectory() as folder:

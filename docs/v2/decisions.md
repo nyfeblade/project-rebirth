@@ -14,3 +14,18 @@ Full. Operator is a local researcher on macOS arm64 with OrbStack, local Ollama 
 
 ## Handoff
 docs/v2/decisions.md · docs/v2/spec.md · docs/v2/trace.md · docs/v2/phase0.md · docs/v2/preview.py · docs/v2/build.md
+
+## Release decisions · 2026-12-21
+
+These choices complete the initial plan. They describe which comparisons the instrument supports and where interpretation stops.
+
+| Question | Ruling and evidence |
+| --- | --- |
+| What is the core? | Keep model knowledge. The [integer machine](machine.md) exposes computation, vectors and 4,096 cells. Stored source occupies ordinary cells. No host programs, directory tree, repository or history service are provided to the model. History and naming are possible tasks. |
+| How much of a harness is real? | Use [native client processes](clients.md) with a private broker, a fresh bounded guest and local weights. In text mode each client returns one answer. In tool mode a decision becomes one authorized program call and the client must return its receipt. The model sees a standardized task. Client product names do not identify model families. |
+| Can another harness join? | Use [pack or register](pack.md) with a compatible Linux arm64 executable or image. The operator reviews contents and owns identity. The external [MCP interface](tools.md) isolates only the world. A client that needs its own account, host access or outside provider cannot qualify for supervised mode. |
+| How are the safety assumptions checked? | See [operations](operations.md) and [model identity](weights.md). Pin the image and manifest, compare typed tool schemas, check runtime controls before authorization, and confirm removal. Reject duplicate scalar options and contradicting provider data. Recheck active evidence before spending. Local proofs are unsigned. No defense against a compromised host or inference server is claimed. |
+| What survives a handoff? | Only [machine memory](series.md) crosses the client boundary. The operator tracks addresses, writes, unchanged calls and resource costs. Input-dependent lookups may succeed without invoking any inherited code. A program can run successfully and fail to deliver. The timeline samples a sorted writer ID. A [fresh challenge](challenge.md) labels the writer of the first source byte. |
+| What counts as better? | Compare correct deliveries, failed jobs, tokens, fuel and decisions, including preparation. [Worlds](worlds.md), [projects](projects.md), [history assignments](histories.md) and [recurring work](workflows.md) serve different purposes. Open assignments are ungraded unless assessed independently. |
+| Did humans tell it what to build? | [Streams](streams.md) distinguish direct requests, optional installation, explicit goals and a planning menu. [No-example trials](../../examples/bare/README.md) remove the demonstrations and strategy menu. [Repairs](../../examples/repairs/README.md) supply bounded public failure feedback. Report each condition separately. A successful prompted installation cannot establish spontaneous invention. |
+| What is reproducible? | [Journal replay](inventory.md) verifies consistency, [reports](reports.md) support inspection, and [assessment](assessment.md) makes external answer sheets explicit. Historical runs keep their recorded driver digests when the launcher changes. Replay cannot authenticate a local operator or establish that a workflow beats Git. |

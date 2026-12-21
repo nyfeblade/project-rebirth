@@ -46,7 +46,7 @@ tools.forEach((t, i) => {
     pair(details, label(i) + " · snapshot", t.snapshot);
     pair(details, "Entry digest", origin.sha256 ?? "No readable entry");
     if (origin.sha256) {
-        pair(details, "Source at checkpoint", origin.bytes + " bytes · first writer " +
+        pair(details, "Source at checkpoint", origin.bytes + " bytes · writer of first byte " +
              origin.first_writer + " · distinct writers " + origin.author_count);
     }
 });

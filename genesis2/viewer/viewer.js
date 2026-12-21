@@ -191,7 +191,7 @@
       }
     } else calls(e.calls);
     for(const [field,label] of [["reused","Prior program"],["entry_reused","Prior private entry"],["private_reused","Prior private call"]]){
-      for(const u of e[field]||[]) add(container,"p",label+" at "+u.address+" × "+u.count+" · "+u.author_count+" source writer(s) · first "+u.authors.join(", "));
+      for(const u of e[field]||[]) add(container,"p",label+" at "+u.address+" × "+u.count+" · "+u.author_count+" source writer(s) · first sorted writer ID "+u.authors.join(", "));
     }
     if(e.example) add(container,"p","Public requests "+e.example.requests+" · "+(e.example.passed?"passed":"failed"));
     if(e.failure) add(container,"p","Public request "+e.failure.index+" emitted "+vector(e.failure.output));
