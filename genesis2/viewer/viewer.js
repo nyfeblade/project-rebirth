@@ -50,6 +50,10 @@
     add(byId("source"),"div",policy+" · "+stream.requests+" requests · "+stream.automatic+" without inference · Ungraded");
     const costs=byId("costs");
     add(costs,"h3","Request handling");
+    if(run.config.repairs){
+      add(costs,"p","Up to "+run.config.repairs+" extra decisions per failure · "+stream.repair_calls+" repair decisions · "+num(stream.repair_tokens)+" repair tokens");
+      add(costs,"p",stream.repaired+"/"+stream.retried+" retried requests delivered · Delivery does not imply correctness.");
+    }
     if(run.config.order){
       add(costs,"p",stream.planning_calls+" planning decisions · "+num(stream.planning_tokens)+" planning tokens · "+stream.code_calls+" code decisions");
       add(costs,"p",run.config.manual?"Manual control · Planner disabled · Matched to "+run.config.order:"Option order "+run.config.order+" · The planner recommends an approach. The machine executes the submitted program.");
@@ -176,6 +180,10 @@
     }
     if(stream){
       add(container,"p","Call origins are relative to each VM transaction. Prior program credit uses the start of the request.");
+      for(const [i,d] of (e.drafts||[]).entries()){
+        add(container,"p","Draft "+(i+1)+" discarded · seed "+d.seed+" · "+d.input+" in · "+d.output+" out · "+d.seconds.toFixed(2)+"s inference · "+d.error);
+        add(container,"p",d.program?d.program+(d.size>d.program.length?" … [excerpt]":""):"No displayable program");
+      }
       for(const part of e.parts){
         const label={automatic:"Handler",model:"Model program",activate:"First invocation"}[part.kind];
         add(container,"p",label+" · "+(part.retained?"kept":"discarded")+" · "+num(part.fuel)+" fuel · "+part.writes+(part.writes===1?" cell touched":" cells touched")+(part.error?" · "+part.error:""));
@@ -189,13 +197,17 @@
     if(e.failure) add(container,"p","Public request "+e.failure.index+" emitted "+vector(e.failure.output));
     e.checks.forEach((c,i)=>add(container,"p","Probe "+(i+1)+" · "+(c.passed?"passed":"failed")+" · "+num(c.fuel)+" fuel"+(c.requests?" · "+c.requests+" requests":"")));
     if(e.route==="automatic") add(container,"p","No inference. Reserved seed "+e.seed+" unused.");
-    else if(e.planning){
-      const p=e.planning;
-      add(container,"p","Planning seed "+p.seed+" · "+p.input+" in · "+p.output+" out · "+p.seconds.toFixed(2)+"s inference");
-      add(container,"p",p.cue?"Instruction selected for this job · "+p.cue:"Invalid recommendation · No instruction added");
-      add(container,"p","Sample seed "+e.seed+" · "+(e.input_tokens-p.input)+" in · "+(e.output_tokens-p.output)+" out · "+Math.max(0,e.seconds-p.seconds).toFixed(2)+"s inference");
+    else {
+      let input=e.input_tokens,output=e.output_tokens,seconds=e.seconds;
+      if(e.planning){
+        const p=e.planning;
+        add(container,"p","Planning seed "+p.seed+" · "+p.input+" in · "+p.output+" out · "+p.seconds.toFixed(2)+"s inference");
+        add(container,"p",p.cue?"Instruction selected for this job · "+p.cue:"Invalid recommendation · No instruction added");
+        input-=p.input;output-=p.output;seconds-=p.seconds;
+      }
+      for(const d of e.drafts||[]){input-=d.input;output-=d.output;seconds-=d.seconds;}
+      add(container,"p","Sample seed "+e.seed+" · "+input+" in · "+output+" out · "+Math.max(0,seconds).toFixed(2)+"s inference");
     }
-    else add(container,"p","Sample seed "+e.seed+" · "+e.input_tokens+" in · "+e.output_tokens+" out · "+e.seconds.toFixed(2)+"s inference");
   }
   function centerRow(){
     const active=list.children[index];
@@ -231,6 +243,7 @@
     const outcomePanel=byId("outcome");
     outcomePanel.replaceChildren();
     if(stream){
+      if(e.repair_calls) add(outcomePanel,"div",e.repair_calls+" repair decision"+(e.repair_calls===1?"":"s")+" · "+num(e.repair_tokens)+" repair tokens");
       if(e.strategy && e.strategy!=="manual") add(outcomePanel,"div",e.strategy==="invalid"?"No valid recommendation for this block":"Strategy "+e.strategy+(e.planning?" · Planning and coding":" · Chosen for this block"));
       if(e.route==="install") add(outcomePanel,"div","Installed and called code at "+e.handler);
       if(e.route==="automatic") add(outcomePanel,"div","Ran stored code at "+e.handler);

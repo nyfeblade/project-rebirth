@@ -24,6 +24,13 @@ def commands(subs, model_arg):
         dest="order",
         help="ask the agent for a strategy before each block, in this option order (with --manual, label a matching control without planning)",
     )
+    sub.add_argument(
+        "--repairs",
+        type=int,
+        choices=(0, 1, 2),
+        default=0,
+        help="extra code decisions allowed per failed request after VM failure or missing output",
+    )
     sub.add_argument("--seed", type=int, default=7)
     sub.add_argument(
         "--dry-run",
@@ -40,11 +47,18 @@ def dispatch(a, docker):
     identity = read_object(a.lock)
     plan = read_object(a.plan)
     meta = stream.header(
-        identity, a.model, plan, manual=a.manual, seed=a.seed, order=a.order
+        identity,
+        a.model,
+        plan,
+        manual=a.manual,
+        seed=a.seed,
+        order=a.order,
+        repairs=a.repairs,
     )
     n = len(list(stream_core.requests(plan)))
     blocks = len(plan["blocks"])
     planning = stream.planning_calls(meta)
+    code = n * (1 + a.repairs)
     reservation = dict(
         status="Planned",
         format=stream.FORMAT,
@@ -65,15 +79,21 @@ def dispatch(a, docker):
         prompt_version=meta["prompt_version"],
         order=a.order,
         max_planning_calls=planning,
-        max_calls=n + planning,
-        max_generated_tokens=512 * (n + planning),
-        max_transactions=n if a.manual else 3 * n - blocks,
+        repairs=a.repairs,
+        max_calls=code + planning,
+        max_generated_tokens=512 * (code + planning),
+        max_transactions=code if a.manual else 2 * code + n - blocks,
     )
     if a.dry_run:
         return reservation
 
     def progress(row):
         receipt = row["receipt"]
+        if row.get("drafts"):
+            print(
+                f"Request {row['serial']} · {len(row['drafts'])} repair attempts",
+                flush=True,
+            )
         if row.get("planning") is not None:
             print(
                 f"Block {row['block']} · strategy {row['strategy']} · planning seed {row['planning']['seed']}",
@@ -95,6 +115,10 @@ def dispatch(a, docker):
 
 def display(data):
     mode = "manual" if data["manual"] else "agent choice"
+    if data["repairs"]:
+        print(
+            f"Up to {data['repairs']} extra code decisions per failed request included"
+        )
     if data["order"]:
         print(
             f"Strategy order {data['order']} · {data['max_planning_calls']} planning decisions included"

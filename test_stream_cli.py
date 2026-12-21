@@ -259,3 +259,36 @@ class StreamCli(TestCase):
         self.assertEqual(result["stream"]["plans_invalid"], 1)
         self.assertEqual(result["calls"], 4)
         self.assertEqual(result["stream"]["planning_tokens"], 96)
+
+    def test_repair_reservation(self):
+        variants = [
+            ([], (12, 26)),
+            (["--manual"], (12, 12)),
+            (["--plan-first", "once-first"], (14, 26)),
+            (["--manual", "--plan-first", "batch-first"], (12, 12)),
+        ]
+        for flags, (calls, transactions) in variants:
+            data = self.launch("--repairs", "2", "--dry-run", *flags)
+            self.assertEqual(data["max_calls"], calls)
+            self.assertEqual(data["max_generated_tokens"], 512 * calls)
+            self.assertEqual(data["max_transactions"], transactions)
+            self.assertEqual(data["repairs"], 2)
+            self.assertEqual(data["prompt_version"], 3)
+        self.assertIn("2 extra", self.launch("--repairs", "2", "--dry-run", human=True))
+        for bad in ["-1", "3", "a"]:
+            with self.assertRaises(Refused):
+                self.launch("--repairs", bad)
+        with self.assertRaises(Refused):
+            self.launch("--repairs", "2", "--seed", str(2**31 - 11))
+        self.docker.assert_not_called()
+        self.make.assert_not_called()
+
+    def test_repair_live_like_progress(self):
+        self.client.programs = iter(["not a program", raw(SETUP), raw("(out (get 0))")])
+        text = self.launch("--repairs", "1", human=True)
+        self.assertIn("1 extra", text)
+        self.assertIn("1 repair", text)
+        self.assertNotIn("not a program", text)
+        verified = self.command("verify", self.log)
+        self.assertEqual(verified["stream"]["repair_calls"], 1)
+        self.assertEqual(verified["calls"], 3)

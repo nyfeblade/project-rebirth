@@ -41,6 +41,9 @@
     field(box,"Tokens",count(t.tokens));
     field(box,"VM fuel",count(t.fuel));
     field($("evidence"),labels[run.mode]+" journal",run.digest);
+    if(run.repairs){
+      field($("evidence"),labels[run.mode]+" repairs",t.repair_calls+" repair decisions · "+count(t.repair_tokens)+" repair tokens · "+t.repaired+" delivered · "+t.repaired_correct+" correct after retry · "+t.retried+" retried · Limit "+run.repairs+" extra per request");
+    }
     if(run.order){
       field($("evidence"),labels[run.mode]+" strategy",(run.mode==="manual"?"Planner disabled · Matched to ":"Planner option order ")+run.order+" · "+t.planning_calls+" planning decisions · "+count(t.planning_tokens)+" planning tokens · "+t.code_calls+" code decisions");
     }
@@ -67,12 +70,22 @@
     const head=add(panel,"div","","apart");
     add(head,"h3",labels[run.mode],run.mode);
     add(head,"span",status(r),"badge "+state(r));
-    add(panel,"div",routes[r.route]+(r.handler===null?"":" · Cell "+r.handler)+(r.planning?" · 2 model decisions":r.inference?" · Model decision":" · No model call"),"small");
+    add(panel,"div",routes[r.route]+(r.handler===null?"":" · Cell "+r.handler)+(r.calls>1?" · "+r.calls+" model decisions":r.inference?" · Model decision":" · No model call"),"small");
     const out=add(panel,"pre",r.delivered?vector(r.actual):"No delivery","out");
     out.tabIndex=0;
     if(r.strategy && r.strategy!=="manual"){
       add(panel,"p",r.strategy==="invalid"?"No valid recommendation for this block":"Strategy "+r.strategy+(r.planning?" · Planning seed "+r.planning.seed+" · "+count(r.planning.tokens)+" planning tokens":" · Chosen for this block"),"small");
       if(r.planning) add(panel,"p",r.planning.cue?"Selected instruction · "+r.planning.cue:"Invalid recommendation · No instruction added","small");
+    }
+    if(r.repair_calls){
+      const box=add(panel,"details","","drafts");
+      add(box,"summary",r.repair_calls+" repair decision"+(r.repair_calls===1?"":"s")+" · "+count(r.repair_tokens)+" repair tokens");
+      for(const [i,d] of r.drafts.entries()){
+        add(box,"p","Discarded draft "+(i+1)+" · seed "+d.seed+" · "+count(d.tokens)+" tokens · "+d.error,"small");
+        const pre=add(box,"pre",d.program?d.program+(d.size>d.program.length?" … [excerpt]":""):"No displayable program","code");
+        pre.tabIndex=0;
+      }
+      add(box,"p","Final program seed "+r.seed,"small");
     }
     if(r.interrupted) add(panel,"p",(r.recovered?"Recovered":"Recovery failed")+" after handler "+r.prior+" stopped.","error");
     for(const error of r.trace.errors) add(panel,"p",error,"error");
@@ -112,7 +125,7 @@
     const old=visible[selected];
     const block=Number($("block").value);
     const filter=$("filter").value;
-    const matches={any:()=>true,miss:r=>!r.correct,auto:r=>!r.inference,repair:r=>r.interrupted};
+    const matches={any:()=>true,miss:r=>!r.correct,auto:r=>!r.inference,repair:r=>r.interrupted,drafts:r=>r.repair_calls>0};
     line.replaceChildren();
     $("keys").replaceChildren();
     visible=[];

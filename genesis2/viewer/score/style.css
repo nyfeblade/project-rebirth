@@ -73,3 +73,7 @@ dialog p{font-size:14px;color:var(--muted);margin-top:14px}
 @media(max-width:940px){.run{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}.run h3{grid-column:1/-1}.run dd{font-size:21px}#pairs{gap:4px}#identity{font-size:12px}}
 @media(max-width:760px){.run{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.run dt{font-size:10px;letter-spacing:.5px}.intro{gap:7px}.rail,.answer{padding:15px}#totals,#pairs{padding-inline:15px}#keys{font-size:11px}.matrix{gap:6px}#results{grid-template-columns:1fr}.logo span{display:none}#range{margin-top:9px}#legend{gap:6px 12px}.controls select{font-size:12px;padding:7px}.intro>div{min-width:0}#vectors{grid-template-columns:1fr}.apart h2{font-size:17px}}
 @media(max-width:460px){.run{grid-template-columns:repeat(2,minmax(0,1fr))}.run h3{grid-column:auto}.run dd{font-size:19px}#identity{max-width:100%}#keys{max-width:54px}#detail .apart{gap:6px}.intro{padding-top:17px}#totals{padding-block:0}button{min-height:37px}h1{font-size:28px}#range{font-size:12px}}
+
+.drafts{border-block:1px solid var(--line);padding:9px 0;margin:10px 0}
+.drafts summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--deep)}
+.drafts[open] summary{margin-bottom:9px}
