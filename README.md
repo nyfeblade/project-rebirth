@@ -36,7 +36,7 @@ python3 -m genesis2 inspect session.jsonl
 
 The [qualification command](docs/v2/clients.md#test-a-new-client) above exercises long tool sessions, rollback, reuse and task selection, then makes three local model calls. Omit `--live` for a scripted check.
 
-The bundled Claude Code, Codex and OpenCode profiles dispatch native MCP tool calls. The local model chooses a program and an adapter translates that decision to a tool call. The client must invoke the single authorized tool and return its actual result. [Custom clients](docs/v2/clients.md) can use the portable HTTP or stdio step protocol. Genesis verifies those exchanges and makes no claim about how a custom client dispatches tools internally. These sessions are ungraded.
+The bundled Claude Code, Codex and OpenCode profiles dispatch native MCP tool calls. The local model chooses a program and an adapter translates that decision to a tool call. The client must invoke the single authorized tool and return its actual result. You can [package a local client](docs/v2/pack.md) from a reviewed wrapper and executable. [Custom clients](docs/v2/clients.md) can use the portable HTTP or stdio step protocol. Genesis verifies those exchanges and makes no claim about how a custom client dispatches tools internally. These sessions are ungraded.
 
 ## Give it control of its time
 

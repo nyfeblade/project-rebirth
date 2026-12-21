@@ -43,7 +43,7 @@ See upstream [CLI options](https://github.com/earendil-works/pi/blob/main/packag
 
 ## Adapting another harness
 
-Supply an approved Linux arm64 image based on the same Python runtime. The profile describes only the executable inside this image. No host executable, credentials, shell snippets, external URLs, global settings, persistent caches or extra volumes are accepted. Package any argument translation in your own in-image executable. Include no secrets or user content. Test the profile before using it for data.
+For a standalone executable, [pack a reviewed adapter](pack.md) directly. For an application with more dependencies, supply an approved Linux arm64 image based on the same Python runtime. The profile describes only the executable inside this image. No host executable, credentials, shell snippets, external URLs, global settings, persistent caches or extra volumes are accepted. Package any argument translation in your own in-image executable. Include no secrets or user content. Test the profile before using it for data.
 
 ```json
 {"version":1,"name":"labclient","protocol":"chat","argv":["/opt/client"],"output":"text"}

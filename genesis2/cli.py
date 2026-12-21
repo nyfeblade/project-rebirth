@@ -19,6 +19,7 @@ from . import (
     series_cli,
     assessment_cli,
     qualification,
+    pack,
     interactive,
 )
 from .cancellation import managed_stops
@@ -63,6 +64,7 @@ def parser():
     root.add_argument("--json", action="store_true", help="print a JSON result")
     root.add_argument("--socket", help="local Docker Unix socket only")
     subs = root.add_subparsers(dest="command", required=True)
+    pack.parser(subs)
     sub = subs.add_parser(
         "setup", help="build a pinned local client image and create a lock"
     )
@@ -237,6 +239,8 @@ def live(d, identity, model):
 
 
 def dispatch(a):
+    if a.command == "pack":
+        return pack.dispatch(a, Docker)
     if a.command in ("rubric", "assess"):
         return assessment_cli.dispatch(a)
     if a.command in ("series", "verify-series"):
@@ -347,6 +351,10 @@ def dispatch(a):
 
 
 def display(data):
+    if data["status"] == "Package plan":
+        return pack.display(data)
+    if data["status"] == "Packaged":
+        print("Package pin", data["pin"])
     if data["status"] in ("Created", "Assessed"):
         return assessment_cli.display(data)
     if data.get("format") == series_cli.series.FORMAT:
