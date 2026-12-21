@@ -77,7 +77,7 @@ class _Expr:
         return "(" + self.op + "".join(" " + a.render() for a in self.args) + ")"
 
 
-def _parse(source: str) -> _Expr:
+def _parse(source: str, diagnostic: dict | None = None) -> _Expr:
     _require(
         type(source) is str and 0 < len(source) <= SOURCE,
         "expected 1..4096 source bytes",
@@ -89,8 +89,14 @@ def _parse(source: str) -> _Expr:
     cursor = 0
     count = 0
 
+    def mark(index, **fields):
+        if diagnostic is not None:
+            diagnostic.clear()
+            diagnostic.update(token=index, **fields)
+
     def take() -> str:
         nonlocal cursor
+        mark(cursor)
         _require(cursor < len(tokens), "expression ended early")
         token = tokens[cursor]
         cursor += 1
@@ -104,11 +110,13 @@ def _parse(source: str) -> _Expr:
         token = take()
         if token == "(":
             op = take()
+            op_index = cursor - 1
             _require(op in _ARITY or op == "do", "unknown or missing operator")
             args = []
             while cursor < len(tokens) and tokens[cursor] != ")":
                 args.append(parse(depth + 1))
             _require(take() == ")", "missing closing parenthesis")
+            mark(op_index, arguments=len(args))
             _require(
                 bool(args) if op == "do" else len(args) == _ARITY[op],
                 "wrong argument count",
@@ -129,8 +137,30 @@ def _parse(source: str) -> _Expr:
         return _Expr("integer", number=n)
 
     root = parse(1)
+    mark(cursor)
     _require(cursor == len(tokens), "expected exactly one expression")
     return root
+
+
+def syntax_detail(source: str) -> str:
+    """Optional public error context. Never change persisted VM fault strings."""
+    hint: dict = {}
+    try:
+        _parse(source, hint)
+    except _Fault as exc:
+        if "token" not in hint:
+            return ""
+        pos = hint["token"]
+        matches = list(re.finditer(r"[()]|[^() ]+", source))
+        if pos >= len(matches):
+            return f"End of input at byte {len(source)}."
+        token = matches[pos].group()
+        context = f"At byte {matches[pos].start()} near {ascii(token[:32])}."
+        if str(exc) == "wrong argument count":
+            arity = "at least 1" if token == "do" else str(_ARITY[token])
+            context += f" {token} expects {arity} argument(s), got {hint['arguments']}."
+        return context
+    return ""
 
 
 def _arithmetic(op: str, a: int, b: int) -> int:
