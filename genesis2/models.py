@@ -54,6 +54,15 @@ def argument(value):
     return value
 
 
+def _family(value):
+    return (
+        type(value) is str
+        and re.fullmatch(_PART, value)
+        and "remote" not in value
+        and "cloud" not in value
+    )
+
+
 def _completion(record):
     caps = record.get("capabilities")
     details = record.get("details")
@@ -61,6 +70,7 @@ def _completion(record):
         type(caps) is list
         and all(type(c) is str for c in caps)
         and "completion" in caps
+        and set(caps) <= {"completion", "thinking", "tools", "vision", "insert"}
         and type(details) is dict
         and details.keys()
         <= {
@@ -75,8 +85,7 @@ def _completion(record):
             "runner",
         }
         and details.get("format") == "gguf"
-        and type(details.get("family")) is str
-        and details["family"].strip(),
+        and _family(details.get("family")),
         "need a local GGUF completion model",
     )
     require(
@@ -89,7 +98,9 @@ def _completion(record):
         and details.get("context_length", 8192) >= 8192
         and type(details.get("embedding_length", 1)) is int
         and details.get("embedding_length", 1) > 0
-        and _strings(details.get("families", [])),
+        and details.get("parent_model", "") == ""
+        and _strings(details.get("families", []))
+        and all(_family(name) for name in details.get("families", [])),
         "unsupported model details",
     )
     return details["family"]
@@ -140,6 +151,8 @@ def _check_description(data):
             ),
             "unsupported model information",
         )
+        if key == "general.architecture":
+            require(_family(value), "unsupported model architecture")
         if key.endswith(".context_length"):
             require(type(value) is int and value >= 8192, "model context too small")
 
@@ -191,7 +204,9 @@ class Provider(provider.Provider):
     def _check(self):
         if not self.explicit:
             return super()._check()
-        items = provider._request(metadata=True).get("models")
+        envelope = provider._request(metadata=True)
+        require(envelope.keys() == {"models"}, "unexpected local model list")
+        items = envelope["models"]
         require(type(items) is list, "expected local model list")
         matches = [
             m

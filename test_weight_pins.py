@@ -328,3 +328,17 @@ class LocalModel(unittest.TestCase):
                 else:
                     with self.assertRaises(ValueError):
                         p.ask("job", 1, mode="machine")
+
+    def test_locality_indicators(self):
+        for tag, desc in (
+            (TAGS | dict(remote_host="x"), SHOW),
+            (TAGS, SHOW | dict(capabilities=["completion", "remote"])),
+            (TAGS, SHOW | dict(details=DETAILS | dict(parent_model="lab:cloud"))),
+            (TAGS, SHOW | dict(details=DETAILS | dict(families=["lab", "cloud"]))),
+            (TAGS, SHOW | dict(model_info={"general.architecture": "remote"})),
+        ):
+            self.http.reset_mock()
+            self.queue(tag, desc)
+            with self.subTest(tag=tag, desc=desc), self.assertRaises(ValueError):
+                broker.Provider(PIN)
+            self.assertNotIn(("POST", "/api/chat"), self.chat_paths())
