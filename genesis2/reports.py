@@ -5,6 +5,7 @@ from .machine import execute
 from .evidence import digest
 from .transport import encode
 from .supervisor import expected
+from .models import policy
 from .isolation import require
 
 
@@ -179,6 +180,7 @@ def summarize(
         client=identity["profile"]["name"],
         image=identity["image"],
         model=meta["model"],
+        weight_policy=policy(meta["model"]),
         model_digest=meta["digest"],
         config=meta["config"],
         mission=meta["mission"]["name"] if "mission" in meta else "tools",

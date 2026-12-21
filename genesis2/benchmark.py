@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import engine
-from provider import DIGESTS
+from .models import resolve
 
 from .broker import Broker, driver_id, validate_answer, validate_lock
 from .evidence import Reader, Writer, opened
@@ -14,13 +14,13 @@ from .transport import encode
 def header(identity, model, config, driver):
     engine.validate(config)
     validate_lock(identity)
-    require(type(model) is str and model in DIGESTS, "unsupported model")
+    selection = resolve(model)
     return dict(
         format="genesis-benchmark-v2",
         identity=identity,
         model=model,
         config=config,
-        digest=DIGESTS[model],
+        digest=selection.digest,
         driver=driver,
     )
 

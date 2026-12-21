@@ -9,7 +9,7 @@ from pathlib import Path
 import sys
 
 import engine
-from provider import DIGESTS
+from .models import argument, policy
 from . import benchmark, experiments, offline, reports, operator
 from .cancellation import managed_stops
 from .broker import Broker, lock, qualify, validate_lock
@@ -121,7 +121,12 @@ def parser():
 
 
 def model_arg(sub):
-    sub.add_argument("--model", choices=list(DIGESTS), default="qwen3:8b")
+    sub.add_argument(
+        "--model",
+        type=argument,
+        default="qwen3:8b",
+        help="qwen3:8b, qwen3:4b or local name:tag@sha256:<digest>",
+    )
 
 
 def verify(path, inspect=False):
@@ -187,6 +192,7 @@ def verify(path, inspect=False):
         client=meta["identity"]["profile"]["name"],
         image=meta["identity"]["image"],
         model=meta["model"],
+        weight_policy=policy(meta["model"]),
         digest=digest,
         config=meta["config"],
         arms=arms,
@@ -203,7 +209,12 @@ def live(d, identity, model):
     except Refused:
         program = ""
     passed = all(execute(program, [i])["output"] == [i] for i in (0, 17, -31))
-    return dict(task=LIVE_TASK, answer=answer, objective_passed=passed)
+    return dict(
+        weight_policy=policy(model),
+        task=LIVE_TASK,
+        answer=answer,
+        objective_passed=passed,
+    )
 
 
 def dispatch(a):
@@ -320,6 +331,7 @@ def display(data):
         return offline.display(data)
     print(data["status"], "·", data["client"], "·", data["image"])
     if "arms" in data:
+        print(data["weight_policy"], "weights ·", data["model"])
         print("Arm        Pass   Attempts     Tokens   Wall (s)      Fuel  Reuse")
         for arm, s in data["arms"].items():
             score = f"{s['passed']}/{s['tasks']}"
@@ -336,6 +348,7 @@ def display(data):
             print("Synthetic round trip verified")
         if "live" in data:
             result = data["live"]
+            print(result["weight_policy"], "weights ·", result["answer"]["model"])
             print(
                 "Live transport verified · identity program",
                 "passed" if result["objective_passed"] else "failed",

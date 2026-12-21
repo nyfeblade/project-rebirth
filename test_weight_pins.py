@@ -1,0 +1,244 @@
+"""Operator-specified weights. Synthetic local metadata, never a live daemon."""
+
+import json
+import unittest
+from typing import Any
+from unittest.mock import patch
+
+from genesis2 import broker, cli
+from test_provider import NAME, DIGEST, CHAT, reply
+from provider import DIGESTS
+
+LABEL = "lab-code:7b-q4"
+SHA = "2" * 64
+PIN = LABEL + "@sha256:" + SHA
+DETAILS = dict(format="gguf", family="lab", context_length=8192)
+CAP = ["completion", "tools"]
+ITEM = dict(
+    name=LABEL, model=LABEL, size=1 << 31, digest=SHA, details=DETAILS, capabilities=CAP
+)
+TAGS = dict(models=[ITEM])
+SHOW = dict(capabilities=CAP, details=DETAILS, template="{{ .Prompt }}")
+REPLY = CHAT | dict(model=LABEL)
+
+
+class LocalModel(unittest.TestCase):
+    def setUp(self):
+        self.http = self.enterContext(patch("provider.HTTPConnection"))
+        self.conn = self.http.return_value
+
+    def queue(self, *items):
+        self.conn.getresponse.side_effect = [reply(item) for item in items]
+
+    def chat_paths(self):
+        return [c.args[:2] for c in self.conn.request.call_args_list]
+
+    def test_explicit_policy(self):
+        self.queue(TAGS, SHOW, TAGS, SHOW, REPLY, TAGS, SHOW)
+        provider = broker.Provider(PIN)
+        self.assertEqual(provider.digest, SHA)
+        answer = provider.ask("Canonical objective", 14, mode="machine")
+        self.assertEqual(answer["raw"], "{}")
+        for call in self.http.call_args_list:
+            self.assertEqual(call.args, ("127.0.0.1", 11434))
+            self.assertLessEqual(call.kwargs["timeout"], 120)
+        checks = [("GET", "/api/tags"), ("POST", "/api/show")]
+        self.assertEqual(
+            self.chat_paths(), checks * 2 + [("POST", "/api/chat")] + checks
+        )
+        calls = self.conn.request.call_args_list
+        for index in (1, 3, 6):
+            self.assertEqual(json.loads(calls[index].kwargs["body"]), dict(model=LABEL))
+        payload = json.loads(calls[4].kwargs["body"])
+        self.assertEqual(payload["model"], LABEL)
+        self.assertEqual(
+            payload["messages"], [dict(role="user", content="Canonical objective")]
+        )
+        self.assertFalse(payload["think"] or payload["stream"] or payload.get("tools"))
+        self.assertEqual(
+            payload["options"],
+            dict(temperature=0, seed=14, num_predict=512, num_ctx=8192),
+        )
+        self.assertNotIn(PIN, DIGESTS)
+        self.assertNotIn(LABEL, DIGESTS)
+
+    def test_malformed_selection_never_connects(self):
+        for label in [
+            None,
+            True,
+            {},
+            LABEL,
+            "/model:4b",
+            "alias",
+            "alias:",
+            "lab:cloud",
+            "lab:latest-cloud",
+            "lab-cloud:7b",
+            "lab:cloud-q4",
+            "lab:7b@other",
+            "lab../a:7b",
+            "https://lab:7b",
+            "lab:7b\n",
+            "lab:4B",
+            "lab:7b?auth=a",
+            "lab: 4b",
+            "lab:x:7b",
+            "a" * 120 + ":b",
+            NAME,
+        ]:
+            ref: Any = label + "@sha256:" + SHA if type(label) is str else label
+            if label == LABEL:
+                ref = LABEL
+            with self.subTest(ref=ref), self.assertRaises(ValueError):
+                broker.Provider(ref)
+        for ref in (
+            PIN + "a",
+            PIN[:-1],
+            PIN + "\n",
+            PIN.upper(),
+            LABEL + "@" + SHA,
+            LABEL + "@sha256:" + "g" * 64,
+        ):
+            with self.subTest(ref=ref), self.assertRaises(ValueError):
+                broker.Provider(ref)
+        self.http.assert_not_called()
+
+    def test_operator_pin_argument(self):
+        for label in [PIN, NAME, NAME + "@sha256:" + DIGEST]:
+            args = cli.parser().parse_args(
+                ["qualify", "client.lock", "--live", "--model", label]
+            )
+            self.assertEqual(args.model, label)
+        self.http.assert_not_called()
+
+    def test_ineligible_manifest(self):
+        for entry in (
+            dict(remote_model="other"),
+            dict(remote_host="relay"),
+            dict(server="elsewhere"),
+            dict(model="other"),
+            dict(digest="a" * 64),
+            dict(size=0),
+            dict(size=True),
+            dict(details={}),
+            dict(details=DETAILS | dict(format="remote")),
+            dict(capabilities=["embedding"]),
+            dict(capabilities=["completion", True]),
+        ):
+            self.http.reset_mock()
+            self.queue(dict(models=[ITEM | entry]))
+            with self.subTest(entry=entry), self.assertRaises(ValueError):
+                broker.Provider(PIN)
+            self.assertEqual(self.chat_paths(), [("GET", "/api/tags")])
+
+    def test_missing_ambiguous(self):
+        for matches in ([], [ITEM, ITEM], [ITEM, ITEM | dict(digest="1" * 64)]):
+            self.queue(dict(models=matches))
+            with self.assertRaises(ValueError):
+                broker.Provider(PIN)
+
+    def test_ineligible_description(self):
+        for change in (
+            dict(remote_model="private"),
+            dict(remote_host="private"),
+            dict(system="private"),
+            dict(messages=[dict(content="private")]),
+            dict(capabilities=[]),
+            dict(details=DETAILS | dict(family="other")),
+            dict(details=DETAILS | dict(format="remote")),
+            dict(template=""),
+        ):
+            self.http.reset_mock()
+            self.queue(TAGS, SHOW | change)
+            with self.subTest(keys=list(change)), self.assertRaises(ValueError) as err:
+                broker.Provider(PIN)
+            self.assertNotIn("private", str(err.exception))
+            self.assertEqual(
+                self.chat_paths(), [("GET", "/api/tags"), ("POST", "/api/show")]
+            )
+
+    def test_drift(self):
+        for before in (True, False):
+            self.http.reset_mock()
+            self.queue(
+                TAGS,
+                SHOW,
+                *([] if before else [TAGS, SHOW, REPLY]),
+                TAGS,
+                SHOW | dict(system="altered"),
+            )
+            p = broker.Provider(PIN)
+            with self.assertRaises(ValueError):
+                p.ask("Assigned", 1)
+            self.assertEqual(
+                self.chat_paths().count(("POST", "/api/chat")), int(not before)
+            )
+
+    def test_json_repetition_is_invalid(self):
+        data = json.dumps(dict(models=[dict(name=NAME, digest=DIGEST)])).encode()
+        for prefix in (b'"models":[],', b'"extra":NaN,', b'"field":1e400,'):
+            self.queue(b"{" + prefix + data[1:])
+            with self.assertRaises(ValueError):
+                broker.Provider(NAME)
+
+    def test_hidden_name_is_not_echoed(self):
+        with self.assertRaises(ValueError) as error:
+            cli.parser().parse_args(
+                ["qualify", "client", "--model", "hidden-name?secret"]
+            )
+        self.assertNotIn("hidden-name", str(error.exception))
+
+    def test_metadata_deadlines(self):
+        self.queue(TAGS, SHOW)
+        broker.Provider(PIN)
+        for call in self.http.call_args_list:
+            self.assertLessEqual(call.kwargs["timeout"], 10)
+
+    def test_nested_remote_fields(self):
+        for change in (dict(remote_host="private"), dict(remote_model="private")):
+            self.queue(dict(models=[ITEM | dict(details=DETAILS | change)]), SHOW)
+            with self.assertRaises(ValueError):
+                broker.Provider(PIN)
+
+    def test_explicit_dry_run(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from genesis2.evidence import write_object
+        from test_broker import LOCK
+
+        with TemporaryDirectory() as dest:
+            path = Path(dest) / "lock"
+            write_object(path, LOCK)
+            for value, policy in ((PIN, "operator"), (NAME, "built-in")):
+                args = cli.parser().parse_args(
+                    [
+                        "--json",
+                        "run",
+                        str(path),
+                        str(path) + ".out",
+                        "--goal",
+                        "Choose freely",
+                        "--model",
+                        value,
+                        "--dry-run",
+                    ]
+                )
+                with patch.object(cli, "Docker", side_effect=AssertionError):
+                    result = cli.dispatch(args)
+                self.assertEqual(result["weight_policy"], policy)
+        self.http.assert_not_called()
+
+    def test_explicit_tools_roundtrip(self):
+        from genesis2 import interactive, reports
+        import test_interactive as fixture
+
+        case = fixture.Interactive()
+        case.setUp()
+        self.addCleanup(case.doCleanups)
+        sig = interactive.run(case.log, None, fixture.LOCK, PIN, **fixture.CONF)
+        result = reports.summarize(case.log)
+        self.assertEqual(result["model"], PIN)
+        self.assertEqual(result["model_digest"], SHA)
+        self.assertEqual(result["digest"], sig)
+        self.assertEqual(result["weight_policy"], "operator")
+        self.http.assert_not_called()

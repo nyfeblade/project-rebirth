@@ -2,6 +2,7 @@
 
 from http.client import HTTPConnection, HTTPException
 import json
+import math
 import socket
 from threading import Timer
 from time import monotonic
@@ -27,12 +28,34 @@ def _interrupt(sock):
         pass  # Connection already closed.
 
 
-def _request(payload=None):
+def _pairs(pairs):
+    item = dict(pairs)
+    if len(item) != len(pairs):
+        raise ValueError("Duplicate field in local inference response")
+    return item
+
+
+def _float(value):
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError("Nonfinite number in local inference response")
+    return number
+
+
+def _request(payload=None, *, metadata=False, describe=None):
+    if metadata:
+        if payload is not None:
+            raise ValueError("Unexpected metadata request body")
+        if describe is not None:
+            payload = dict(model=describe)
+    elif describe is not None:
+        raise ValueError("Unexpected model description")
+    timeout = 10 if metadata else 120
     body = json.dumps(payload).encode() if payload is not None else None
     if body and len(body) > 65536:
         raise ValueError('Inference request too large')
-    deadline = monotonic() + 120
-    conn = HTTPConnection('127.0.0.1', 11434, timeout=120)
+    deadline = monotonic() + timeout
+    conn = HTTPConnection('127.0.0.1', 11434, timeout=timeout)
     try:
         conn.connect()
         # A socket timeout alone would allow a slow stream to run indefinitely.
@@ -41,7 +64,8 @@ def _request(payload=None):
         timer.start()
         try:
             if body:
-                conn.request('POST', '/api/chat', body=body,
+                route = '/api/show' if metadata else '/api/chat'
+                conn.request('POST', route, body=body,
                              headers={'Content-Type': 'application/json'})
             else:
                 conn.request('GET', '/api/tags')
@@ -58,7 +82,8 @@ def _request(payload=None):
             timer.cancel()
         if monotonic() >= deadline:
             raise TimeoutError('Ollama deadline exceeded')
-        data = json.loads(raw)
+        data = json.loads(raw.decode("utf-8"), object_pairs_hook=_pairs,
+                          parse_constant=_float, parse_float=_float)
         if not isinstance(data, dict) or 'error' in data:
             raise ValueError('Invalid Ollama response')
         return data

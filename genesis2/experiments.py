@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import re
 
-from provider import DIGESTS
+from .models import resolve
 from . import projects, workflows
 from .broker import Broker, driver_id, validate_answer, validate_lock
 from .evidence import Reader, Writer, opened
@@ -77,13 +77,13 @@ def header(identity, model, config, mission, parent, driver, version=PROMPT_VERS
     validate_lock(identity)
     validate_mission(mission)
     reserve(config, mission)
-    require(type(model) is str and model in DIGESTS, "unsupported model")
+    selection = resolve(model)
     return dict(
         format=mission_format(mission),
         prompt_version=check_version(version),
         identity=identity,
         model=model,
-        digest=DIGESTS[model],
+        digest=selection.digest,
         config=config,
         mission=mission,
         parent=parent,

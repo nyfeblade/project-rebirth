@@ -314,6 +314,8 @@ def display(data):
         data["client"],
         "·",
         data["model"],
+        data["weight_policy"],
+        "weights",
         "·",
         data["calls"],
         "calls ·",

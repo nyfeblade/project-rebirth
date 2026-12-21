@@ -3,7 +3,7 @@
 import re
 from time import monotonic
 
-from provider import DIGESTS, Provider
+from .models import Provider, resolve
 from . import initiative
 from .actions import parse_program
 from .broker import (
@@ -53,7 +53,7 @@ def header(identity, model, config, driver, version=PROMPT_VERSION, *, parent=No
         profile["version"] == 2 or profile["name"] in ("claude", "codex", "opencode"),
         "native MCP loop requires a registered native tool client",
     )
-    require(type(model) is str and model in DIGESTS, "unsupported model")
+    selection = resolve(model)
     require(
         type(driver) is str and re.fullmatch("[0-9a-f]{64}", driver),
         "driver identity missing",
@@ -88,7 +88,7 @@ def header(identity, model, config, driver, version=PROMPT_VERSION, *, parent=No
         **({"prompt_version": version} if version != 1 else {}),
         identity=identity,
         model=model,
-        digest=DIGESTS[model],
+        digest=selection.digest,
         config=config,
         driver=driver,
     )

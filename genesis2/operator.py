@@ -15,6 +15,7 @@ from . import (
 )
 from .broker import driver_id, validate_lock
 from .evidence import read_object
+from .models import policy
 from .isolation import require
 from .offline import selection
 
@@ -237,6 +238,7 @@ def dispatch(a, docker):
         prompt_version=version,
         client=identity["profile"]["name"],
         model=a.model,
+        weight_policy=policy(a.model),
         mission=label,
         format=kind,
         max_calls=maximum,
@@ -297,6 +299,8 @@ def display(data):
             data["client"],
             "·",
             data["model"],
+            data["weight_policy"],
+            "weights",
             "·",
             data["mission"],
             "· supervised container required",

@@ -7,7 +7,7 @@ import math
 import re
 from time import monotonic
 
-from provider import DIGESTS, Provider
+from .models import Provider, resolve
 from .isolation import image_id, require
 from .profiles import builtin, validate
 from .supervisor import driver_source, expected, session
@@ -158,8 +158,7 @@ def validate_answer(item, task, seed, identity, model, mode, driver):
         and item["mode"] == mode
         and mode in ("machine", "benchmark")
         and item["model"] == model
-        and model in DIGESTS
-        and item["digest"] == DIGESTS[model]
+        and item["digest"] == resolve(model).digest
         and _integer(item["model_tools"], 0)
         and _integer(item["client_tools"], 256)
         and type(item["elapsed"]) is float
@@ -182,10 +181,9 @@ def validate_answer(item, task, seed, identity, model, mode, driver):
 class Broker:
     def __init__(self, docker, identity, model, *, budget: int, mode="machine"):
         require(type(budget) is int and 1 <= budget <= 14000, "invalid call budget")
+        resolve(model)
         require(
-            mode in ("machine", "benchmark")
-            and type(model) is str
-            and model in DIGESTS,
+            mode in ("machine", "benchmark"),
             "unsupported model or action mode",
         )
         self.docker = docker
