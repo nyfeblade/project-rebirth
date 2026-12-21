@@ -17,7 +17,7 @@ def options(parser):
             "match the entire approved client lock including executable and image",
         ),
         ("driver", "current|HEX", "match this guest driver or a trusted driver digest"),
-        ("model", "HEX", "match the pinned model weights digest"),
+        ("model", "HEX", "match the pinned model manifest digest"),
         ("journal", "HEX", "match the terminal digest of the journal chain"),
     ):
         parser.add_argument(

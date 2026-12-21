@@ -144,3 +144,48 @@ class Pinned(TestCase):
             with self.subTest(path=path), self.assertRaises(Refused) as raised:
                 self.run_check(STDIO, "--expect-client", str(path))
             self.assertEqual(str(raised.exception), "cannot load expected client lock")
+
+    def test_bad_flags_and_missing_paths(self):
+        sensitive = "private-journal"
+        missing = str(self.path / sensitive)
+        for args in [
+            ["verify", missing, "--expect-model", "0" * 64],
+            ["verify", str(HANDOFF), "--parent", missing],
+            ["verify", str(STDIO), "--expect-cli", missing],
+            ["--socket", "ignored", "verify", str(STDIO), "--bad=" + missing],
+            ["--socket=ignored", "verify", missing, "--expect-model"],
+        ]:
+            with self.subTest(args=args):
+                with self.assertRaises(Refused) as failure:
+                    cli.main(["--json", *args])
+                self.assertNotIn(sensitive, str(failure.exception))
+
+    def test_entry_paths(self):
+        from contextlib import redirect_stderr
+
+        marker = "PRIVATE_LOCK"
+        for flags in ([], ["--json"]):
+            for rest in [
+                [str(STDIO), "--expect-cli", marker],
+                [marker],
+                [str(HANDOFF), "--parent", marker],
+            ]:
+                with self.subTest(flags=flags, rest=rest):
+                    out, err = StringIO(), StringIO()
+                    with (
+                        patch.object(
+                            cli.sys, "argv", ["genesis2", *flags, "verify", *rest]
+                        ),
+                        redirect_stdout(out),
+                        redirect_stderr(err),
+                        self.assertRaises(SystemExit) as end,
+                    ):
+                        cli.entry()
+                    self.assertEqual(end.exception.code, 2)
+                    self.assertNotIn(marker, err.getvalue() + out.getvalue())
+                    if flags:
+                        self.assertFalse(json.loads(out.getvalue())["ok"])
+                        self.assertFalse(err.getvalue())
+                    else:
+                        self.assertIn("Stopped", err.getvalue())
+                        self.assertFalse(out.getvalue())

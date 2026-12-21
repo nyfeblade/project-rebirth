@@ -49,7 +49,7 @@ class Parser(argparse.ArgumentParser):
         raise Refused(message)
 
 
-def json_errors(argv):
+def _prefix(argv):
     """Inspect only the global option prefix, never task or file names."""
     mode = False
     it = iter(argv)
@@ -61,8 +61,13 @@ def json_errors(argv):
         elif arg.startswith("--socket="):
             continue
         else:
-            return mode and arg != "mcp"
-    return mode
+            return mode, arg
+    return mode, None
+
+
+def json_errors(argv):
+    mode, command = _prefix(argv)
+    return mode and command != "mcp"
 
 
 def parser():
@@ -438,7 +443,14 @@ def display(data):
 
 
 def main(argv=None):
-    a = parser().parse_args(argv)
+    try:
+        a = parser().parse_args(argv)
+    except Refused:
+        if _prefix(sys.argv[1:] if argv is None else argv)[1] == "verify":
+            raise Refused(
+                "invalid verification arguments. See genesis2 verify --help"
+            ) from None
+        raise
     if a.command == "mcp":
         from .endpoint import run
 
@@ -446,7 +458,14 @@ def main(argv=None):
             raise ValueError("mcp uses plain stdio only")
         run(json.loads(a.input), a.steps)
         return
-    result = dispatch(a)
+    try:
+        result = dispatch(a)
+    except OSError:
+        if a.command == "verify":
+            raise Refused(
+                "unable to read verification inputs. Check the journal and parent paths"
+            ) from None
+        raise
     if a.json:
         print(json.dumps(result, allow_nan=False))
     else:
