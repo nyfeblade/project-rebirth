@@ -16,7 +16,7 @@ from .evidence import read_object, write_object
 from .isolation import Refused, require
 from .machine import execute
 from .actions import parse_program
-from .provision import setup, PACKAGES
+from .provision import setup, PACKAGES, PI_FILES
 from .supervisor import Docker, probe, recover
 
 LIVE_TASK = """Return JSON containing a nonempty S-expression string in program. Build one executable expression, using only decimal integer literals, in, out, +. Input indices are integers starting at 0. An answer must emit its result. The machine has no predefined words for variables. A valid answer to a different problem (emit the fourth input) would be {"program":"(out (in 3))"}.
@@ -222,7 +222,17 @@ def dispatch(a):
             raise FileExistsError("choose a fresh lock path")
         with Docker(a.socket) as d:
             if a.command == "setup":
-                identity = lock(a.client, setup(d, a.client, cache=a.cache))
+                image = setup(d, a.client, cache=a.cache)
+                if a.client == "pi":
+                    identity = validate_lock(
+                        dict(
+                            format="genesis-client-v1",
+                            profile=read_object(PI_FILES / "profile.json"),
+                            image=image,
+                        )
+                    )
+                else:
+                    identity = lock(a.client, image)
             else:
                 identity = validate_lock(
                     dict(
