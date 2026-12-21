@@ -1,0 +1,48 @@
+<header class="mast">
+ <div class="brand"><svg width="25" height="25" viewBox="0 0 25 25" aria-hidden="true"><path fill="currentColor" d="M0 0h11v11H0zM14 0h11v11H14zM0 14h11v11H0z"/><circle cx="19.5" cy="19.5" r="5.5" fill="#f4a361"/></svg>Genesis <span>World report</span></div>
+ <button id="more" type="button">Run details <span aria-hidden="true">↗</span></button>
+</header>
+<noscript>Enable JavaScript to inspect this offline report.</noscript>
+<main>
+ <section class="intro">
+  <div><div class="eyebrow" id="context"></div><h1 id="heading"></h1><div class="source" id="source"></div></div>
+  <dl id="totals"></dl>
+ </section>
+ <div class="work">
+  <aside>
+   <div class="side-top"><h2>Actions</h2><select id="filter" aria-label="Filter by condition"><option value="">All conditions</option></select></div>
+   <div id="list" aria-label="Action timeline"></div>
+   <p id="coverage"></p>
+  </aside>
+  <article>
+   <div class="section nav"><div><h2 id="number"></h2><span id="status"></span></div><div class="pager"><button id="prev" aria-label="Previous action">←</button><button id="next" aria-label="Next action">→</button></div></div>
+   <div class="split">
+    <section class="section focus">
+     <h3>Assignment</h3><p id="objective"></p><pre id="inputs"></pre>
+     <div class="pair"><h3>Submission</h3><span id="tokens"></span></div>
+     <pre id="code" tabindex="0"></pre>
+     <div id="outcome" aria-live="polite"></div>
+     <dl id="metrics"></dl>
+     <details id="calls"><summary>Execution trace</summary><div id="trace"></div></details>
+    </section>
+    <section class="section memory">
+     <div class="pair"><h2>Memory</h2><div class="options" role="group" aria-label="Memory at selected action"><button id="before">Before</button><button id="after">After</button></div></div>
+     <p id="scope"></p>
+     <div id="mapbox"><canvas tabindex="0" id="map" role="grid" aria-label="4096 cells, 128 per row. Use arrow keys to move or type an address below."></canvas></div>
+     <div class="legend"><span>Empty</span><span>Occupied</span><span>Touched</span><span>Called</span></div>
+     <div class="address"><label>Cell <input id="cell" type="number" min="0" max="4095" step="1" value="0"></label><span id="value"></span></div>
+     <p id="writer"></p>
+     <div class="pair"><h3>ASCII preview</h3><span id="range"></span></div>
+     <pre id="ascii"></pre>
+    </section>
+   </div>
+  </article>
+ </div>
+ <footer>Offline copy · Full journal replayed on export · Local records are unsigned</footer>
+</main>
+<dialog id="details">
+ <div class="pair"><h2>Run details</h2><button id="close">Close</button></div>
+ <p>All conditions and worlds in the verified journal. The timeline shows the selected window only.</p>
+ <div class="scroll"><table><thead><tr><th>Condition</th><th>Passed</th><th>Calls</th><th>Tokens</th><th>Fuel</th><th>Probes</th></tr></thead><tbody id="conditions"></tbody></table></div>
+ <dl id="meta"></dl>
+</dialog>
