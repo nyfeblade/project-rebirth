@@ -32,6 +32,11 @@
   const toolRun=run.format.startsWith("genesis-tools-");
   set("heading",toolRun?"Tool session":name(run.mission));
   set("source",client+"  ·  "+run.model+"  ·  "+run.dispatch+"  ·  "+(run.ancestry==="root"?"Original world":"Parent "+run.ancestry));
+  if(run.session){
+    const s=run.session;
+    const reason=s.reason==="limit"?"Budget exhausted":"All goals declared done";
+    add(byId("source"),"div",reason+" · "+s.declared+"/"+s.goals+" declared · "+s.unstarted+" unstarted · Ungraded");
+  }
   metrics("totals",[["Run calls",num(run.calls)],["Tokens",num(total("tokens"))],["Fuel",num(total("fuel"))],["Elapsed",num(Math.round(run.elapsed))+"s"]]);
   const modal=byId("details");
   byId("more").onclick=()=>modal.showModal();
@@ -160,7 +165,8 @@
     const position=["Generation "+e.generation, "Step "+e.step];
     if(e.worker!==null) position.push("Worker "+e.worker);
     position.push("Attempt "+e.turn);
-    set("position",toolRun?"":position.join(" · "));
+    const progress=e.advanced?"Declared done":e.finish?"Finish ignored after fault":"Continue";
+    set("position",run.session?"Goal "+e.step+" · Action "+e.turn+" · "+progress:toolRun?"":position.join(" · "));
     set("objective",e.task.objective);
     byId("inputs").textContent=e.task.public?e.task.public.map(t=>vector(t.input)+" → "+vector(t.expected)).join("\n"):
       "Input "+vector(e.task.input)+(e.task.expected?" → "+vector(e.task.expected):"");

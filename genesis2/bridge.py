@@ -152,7 +152,7 @@ def stdio(proc, profile, exchange):
 
 
 def invoke(body, send, receive):
-    tools = body.get("op") == "tools"
+    tools = body.get("op") in ("tools", "directed")
     ensure(
         set(body) == {"op", "profile", "task", "steps"}
         if tools
@@ -190,6 +190,8 @@ def invoke(body, send, receive):
         cmd, extra = (
             command(profile, port, body["steps"]) if tools else launch(profile, port)
         )
+        if body["op"] == "directed" and profile["version"] == 2:
+            extra["GENESIS_EARLY_ACK"] = "1"
         if profile["name"] == "codex":
             Path(extra["CODEX_HOME"]).mkdir(mode=0o700)
         env = (

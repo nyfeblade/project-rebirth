@@ -49,6 +49,11 @@ def commands(subs, model_arg):
         sub.add_argument("--seed", type=int, default=7)
         sub.add_argument("--input", help="JSON array of up to 32 integers for --goal")
         if name == "tools":
+            sub.add_argument(
+                "--self-directed",
+                action="store_true",
+                help="agent decides when to advance, --steps caps the entire session (default 10)",
+            )
             choice = sub.add_mutually_exclusive_group(required=True)
             choice.add_argument("--goal", help="ungraded objective")
             choice.add_argument(
@@ -116,6 +121,19 @@ def mission(a):
 
 
 def _tool_config(a):
+    if a.self_directed:
+        if a.queue is not None:
+            require(a.input is None, "queue sets its own input")
+            queue = read_object(a.queue)
+        else:
+            stage = mission(a)["steps"][0]
+            queue = dict(version=1, tasks=[dict(goal=a.goal, input=stage["input"])])
+        return dict(
+            self_direction=True,
+            queue=queue,
+            seed=a.seed,
+            steps=10 if a.steps is None else a.steps,
+        )
     if a.queue is not None:
         require(
             a.steps is None and a.input is None, "queue sets its own steps and input"
@@ -140,6 +158,15 @@ def progress(row):
         if r["passed"]
         else ascii(r["error"])
     )
+    if "advanced" in row:
+        status = (
+            "declared done"
+            if row["advanced"]
+            else "finish ignored"
+            if row["finish"]
+            else "continue"
+        )
+        outcome = f"goal {row['step'] + 1} · {outcome} · {status}"
     if "source_bytes" in r:
         outcome = (
             "retained" if r["retained"] else "temporary" if r["locked"] else "rejected"
@@ -217,6 +244,8 @@ def dispatch(a, docker):
         isolation="supervised",
         engine_checked=False,
     )
+    if config.get("self_direction"):
+        plan["goals"] = len(config["queue"]["tasks"])
     if study and kind == experiments.WORKFLOW:
         plan["production_limits"] = sorted(
             {s["limit"] for s in study["steps"] if s["role"] == "work"}
@@ -271,6 +300,8 @@ def display(data):
             "· supervised container required",
             flush=True,
         )
+        if "goals" in data:
+            print(data["goals"], "self-directed goals · shared budget · ungraded")
         print(
             "Up to",
             data["max_calls"],

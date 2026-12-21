@@ -65,10 +65,12 @@ with subprocess.Popen(
         if proc.poll() is None:
             proc.kill()
 result = json.loads(data)
+minimum = 2 if relay and os.environ.get("GENESIS_EARLY_ACK") == "1" else steps + 1
 if (
     result["type"] != "result"
     or result["subtype"] != "success"
-    or result["num_turns"] != steps + 1
+    or type(result["num_turns"]) is not int
+    or not minimum <= result["num_turns"] <= steps + 1
     or result["is_error"] is not False
     or result["permission_denials"] != []
     or type(result["result"]) is not str

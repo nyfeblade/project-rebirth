@@ -165,3 +165,75 @@ class DirectedSession(unittest.TestCase):
             with self.subTest(i=i, patches=patches), self.assertRaises(Refused):
                 experiments.checkpoint(dest, 0, 1)
             dest.unlink()
+
+    def test_cli(self):
+        from genesis2 import cli
+        import io
+        from contextlib import redirect_stdout
+
+        lock = self.root / "lock"
+        queue = self.root / "queue"
+        lock.write_text(json.dumps(LOCK))
+        queue.write_text(json.dumps(QUEUE))
+
+        def check(*args):
+            out = io.StringIO()
+            with (
+                redirect_stdout(out),
+                patch.object(cli, "Docker", side_effect=AssertionError),
+            ):
+                cli.main(
+                    [
+                        "--json",
+                        "tools",
+                        str(lock),
+                        str(self.log),
+                        "--self-directed",
+                        "--dry-run",
+                        *args,
+                    ]
+                )
+            return json.loads(out.getvalue())
+
+        qargs = ("--queue", str(queue))
+        r = check(*qargs)
+        self.assertEqual(r["format"], "genesis-tools-v3")
+        self.assertEqual(r["max_calls"], 10)
+        self.assertEqual(r["goals"], 2)
+        r = check("--goal", "X", "--input", "[5]", "--steps", "2")
+        self.assertEqual(r["goals"], 1)
+        self.assertEqual(r["max_calls"], 2)
+        for extra in [
+            ("--input", "[]"),
+            ("--steps", "1"),
+            ("--steps", "0"),
+            ("--steps", "11"),
+        ]:
+            with self.assertRaises(Refused):
+                check(*qargs, *extra)
+
+    def test_operator_timeline(self):
+        from genesis2 import timeline, offline, report
+        import io
+        from contextlib import redirect_stdout
+
+        self.study()
+        view = timeline.collect(self.log)
+        self.assertEqual(view["summary"]["session"]["declared"], 2)
+        self.assertNotIn("queue", view["summary"]["config"])
+        self.assertEqual(
+            [e["task"]["objective"] for e in view["events"]],
+            ["First job"] * 3 + ["Second job"],
+        )
+        self.assertEqual(view["events"][2]["program"], "(call 700)")
+        self.assertTrue(view["events"][1]["finish"])
+        self.assertFalse(view["events"][1]["advanced"])
+        self.assertTrue(view["events"][2]["advanced"])
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            offline.display(view["summary"])
+        self.assertIn("2/2", buf.getvalue())
+        self.assertIn("ungraded", buf.getvalue())
+        dest = self.root / "report.html"
+        report.write(self.log, dest)
+        self.assertIn("e.advanced", dest.read_text())

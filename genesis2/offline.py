@@ -93,6 +93,11 @@ def describe(row):
             )
             if k in r
         },
+        **{
+            key: row[key]
+            for key in ("finish", "advanced", "program")
+            if key in row and "finish" in row
+        },
         serial=row.get("serial", row.get("index")),
         world=row.get("world", 0) + 1,
         generation=row.get("generation", 0) + 1,
@@ -319,6 +324,12 @@ def display(data):
             print(
                 f"          {s['retained']} retained · {s['public_deliveries']} public passes · {s['private_requests']} private requests · {s['private_entry_calls']} prior entry calls · {s['private_prior_calls']} prior nested calls"
             )
+    if "session" in data:
+        session = data["session"]
+        stop = "all declared" if session["reason"] == "declared" else "budget exhausted"
+        print(
+            f"Self-directed · {session['declared']}/{session['goals']} goals declared done · {session['unstarted']} unstarted · {stop} · ungraded"
+        )
     if "workflow_cost" in data:
         c = data["workflow_cost"]
         kit = c["kit"]

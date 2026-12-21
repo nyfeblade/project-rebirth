@@ -275,7 +275,10 @@ def run(
                 wire = client.wire
                 wire.send(
                     dict(
-                        op="tools", profile=identity["profile"], task=first, steps=steps
+                        op="directed" if self_direction else "tools",
+                        profile=identity["profile"],
+                        task=first,
+                        steps=steps,
                     )
                 )
                 while not state.done:

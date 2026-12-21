@@ -187,6 +187,11 @@ def summarize(
         parent=dict(digest=origin["digest"], at=origin["at"], world=origin["world"] + 1)
         if origin
         else None,
+        **(
+            dict(session=checked.session_summary)
+            if checked.session_summary is not None
+            else {}
+        ),
         calls=sum(s["attempts"] for s in arms.values()),
         elapsed=actual,
         arms=arms,

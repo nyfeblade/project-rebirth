@@ -23,7 +23,8 @@ def _task(meta, event):
         return task
     config = meta["config"]
     if "queue" in config:
-        item = config["queue"]["tasks"][event["serial"] - 1]
+        position = event["step"] if config.get("self_direction") else event["serial"]
+        item = config["queue"]["tasks"][position - 1]
         return dict(objective=item["goal"], input=item["input"])
     return dict(objective=config["goal"], input=config["inputs"])
 
@@ -68,7 +69,9 @@ def collect(path, *, parent=None, world=1, start=1, limit=64):
         event = describe(row)
         r = row["receipt"]
         try:
-            program = parse_program(event["raw"])
+            program = (
+                event["program"] if "program" in event else parse_program(event["raw"])
+            )
         except Refused:
             program = None
         event.update(
