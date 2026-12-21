@@ -154,3 +154,24 @@ After the first five paths, Pi 1.10.0 qualified through the existing portable Me
 python3 -m genesis2 compare examples/projects/invoice-claude.jsonl examples/projects/invoice-pi.jsonl
 python3 -m unittest test_pi_evidence
 ```
+
+## Voluntary preparation and a real source limit
+
+The [workflow study](workflows.md) tests the value of preparation on a deliberately small problem. Claude Code with Qwen3 8B, diagnostic reference, seed 397, two attempts, one worker, one world and one generation. All runs reserved 40 model calls. Every workflow job has one public example and seven private probes. No goal prescribed a tool. There is one preparation turn per new objective and six production jobs per condition. The inherited run starts from the [earlier directed construction](../../examples/native/creation-claude.jsonl) at action 1. The prepared executable was already usable in that case.
+
+|Run|Production bytes allowed|Inherit|Empty|Equipped|Actual calls across arms|
+|---|---:|---:|---:|---:|---:|
+|[Orders](../../examples/workflows/free-claude.jsonl)|4096|6/6|6/6|6/6|19|
+|[Same jobs](../../examples/workflows/capped-claude.jsonl)|12|0/6|0/6|0/6|37|
+|[Earlier executable](../../examples/workflows/inherited-claude.jsonl)|12|0/6|0/6|0/6|37|
+|[Changing jobs](../../examples/workflows/rotation-claude.jsonl)|12|0/6|0/6|0/6|39|
+
+The unrestricted agent repeated a 23-byte program. Starting empty spent 138 source bytes and 3,135 tokens. Including preparation, inheritance spent 161 bytes and 3,706 tokens. Equipped spent 173 bytes including kit setup and 3,243 model tokens. All three conditions passed all 42 private examples per condition. No stored call occurred. Every limited production submission exceeded its allowance, including the attempts with access to working code. Each was rejected before execution. They received zero score and incurred token cost. These are repeated decisions under greedy decoding, with paired seeds. They are not independent draws from a population of agents.
+
+```sh
+python3 -m genesis2 verify examples/workflows/free-claude.jsonl
+python3 -m genesis2 report examples/workflows/inherited-claude.jsonl limits.html --parent examples/native/creation-claude.jsonl
+python3 -m genesis2 inspect examples/workflows/rotation-claude.jsonl --limit 39
+```
+
+Earlier development panels used six private cases per job. A mutated program with the wrong result when the first input was zero still passed. We added a seventh private case to every job and repeated the studies with the revised generator. The table links to the complete new runs. The same prompts and public inputs make this a regression test of measurement. It is not fresh evidence of generalization.
