@@ -98,3 +98,17 @@ class Retention(unittest.TestCase):
                 ),
                 expected,
             )
+
+    def test_open_work_in_choice_runs(self):
+        counts = Counter()
+        for path in ROOT.glob("*-choice.jsonl"):
+            session = interactive.replay(path).session_summary
+            self.assertIsNotNone(session)
+            assert session is not None
+            self.assertEqual(session["reason"], "limit")
+            self.assertEqual(session["actions"], 10)
+            self.assertTrue({3, 4}.issubset(session["completed"]))
+            counts["runs"] += 1
+            counts["open"] += len(session["pending"])
+            counts["unstarted"] += session["unstarted"]
+        self.assertEqual(counts, {"runs": 6, "open": 10, "unstarted": 4})

@@ -4,11 +4,13 @@ A customer supplies three signed integers. Another customer supplies three diffe
 
 ## What happened
 
-|Work arrangement|Completed runs|Aborted runs|Correct lookups|Correct lookups that failed with blank memory|
+|Work arrangement|Verified runs|Aborted runs|Correct lookups|Correct lookups that failed with blank memory|
 |---|---:|---:|---:|---:|
 |Ordered jobs in one client|8|0|2 of 16|2 of 2|
 |Fresh client for each job|8|0|4 of 16|4 of 4|
 |All four requests visible at once|6|2|10 of 12|0 of 10|
+
+**All six verified all-visible sessions exhausted their ten actions.** The model declared all twelve lookups complete. It closed only two of twelve storage jobs. Ten storage jobs remained open, including four the model never attempted. No all-visible session finished the full queue.
 
 The difference is easiest to see in a trace. In the all-visible condition a program emitted literal values from the public request list. Those literals still worked when its original machine memory was removed. In ordered work one recurring error was to use temporary registers for long-term storage. Another was to overwrite the first customer's values with the second customer's values. None of the verified actions received prior-code invocation credit.
 
