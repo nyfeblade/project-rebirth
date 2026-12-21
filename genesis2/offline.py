@@ -18,6 +18,17 @@ def selection(sub):
 
 
 def commands(subs):
+    report = subs.add_parser(
+        "report", help="write a self-contained offline HTML timeline"
+    )
+    report.add_argument("log", type=Path)
+    report.add_argument("destination", type=Path, help="fresh HTML path")
+    report.add_argument("--parent", type=Path)
+    report.add_argument("--world", type=int, default=1)
+    report.add_argument("--start", type=int, default=1, help="first serial to include")
+    report.add_argument(
+        "--limit", type=int, default=64, help="1..256 actions, default 64"
+    )
     call = subs.add_parser(
         "call", help="run stored code offline on a disposable verified copy"
     )
@@ -188,6 +199,17 @@ def call(path, world, at, entry, requests):
 
 
 def dispatch(a):
+    if a.command == "report":
+        from .report import write
+
+        return write(
+            a.log,
+            a.destination,
+            parent=a.parent,
+            world=a.world,
+            start=a.start,
+            limit=a.limit,
+        )
     if a.command == "call":
         return call(a.log, a.world, a.at, a.entry, json.loads(a.requests))
     if a.command == "inspect":
@@ -210,6 +232,18 @@ def dispatch(a):
 
 
 def display(data):
+    if data["status"] == "Reported":
+        print(
+            "Wrote offline report · world",
+            data["world"],
+            "·",
+            data["actions"],
+            "actions · journal",
+            data["digest"],
+        )
+        if data["next_start"] is not None:
+            print("Next page · --start", data["next_start"])
+        return
     if data["status"] == "Called":
         print(
             "Verified journal", data["digest"], "· disposable calls at", data["entry"]

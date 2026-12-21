@@ -1,0 +1,191 @@
+"use strict";
+(() => {
+  const byId = id => document.getElementById(id);
+  const data = JSON.parse(atob(byId("payload").content.textContent));
+  const run = data.summary;
+  // All guest data stays in text nodes. Display control characters literally.
+  const safe = value => String(value).replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g,
+    ch => "\\u"+ch.charCodeAt(0).toString(16).padStart(4,"0"));
+  const set = (id, value) => { byId(id).textContent = safe(value); };
+  function add(parent,tag,text="") {
+    const item=document.createElement(tag);
+    item.textContent=safe(text);
+    parent.append(item);
+    return item;
+  }
+  const num = n => n.toLocaleString("en-US");
+  const name = s => s[0].toUpperCase()+s.slice(1).replaceAll("_"," ");
+  const vector = v => "["+v.join(", ")+"]";
+  const clients = {claude:"Claude Code",codex:"Codex",opencode:"OpenCode"};
+  const client=Object.hasOwn(clients,run.client)?clients[run.client]:run.client;
+  function metrics(id,items){
+    const dl=byId(id);
+    dl.replaceChildren();
+    for(const [label,val] of items){
+      const group=add(dl,"div");
+      add(group,"dt",label);
+      add(group,"dd",val);
+    }
+  }
+  const total = field => Object.values(run.arms).reduce((n,r)=>n+r[field],0);
+  set("context","World "+data.world+" of "+run.worlds.length+"   /   "+run.format);
+  const toolRun=run.format.startsWith("genesis-tools-");
+  set("heading",toolRun?"Tool session":name(run.mission));
+  set("source",client+"  ·  "+run.model+"  ·  "+run.dispatch+"  ·  "+(run.ancestry==="root"?"Original world":"Parent "+run.ancestry));
+  metrics("totals",[["Run calls",num(run.calls)],["Tokens",num(total("tokens"))],["Fuel",num(total("fuel"))],["Elapsed",num(Math.round(run.elapsed))+"s"]]);
+  const modal=byId("details");
+  byId("more").onclick=()=>modal.showModal();
+  byId("close").onclick=()=>modal.close();
+  for(const [arm,r] of Object.entries(run.arms)){
+    const tr=add(byId("conditions"),"tr");
+    for(const val of [name(arm),r.passed===null?"Ungraded":r.passed+"/"+r.tasks,r.attempts,num(r.tokens),num(r.fuel),r.probes?r.probes_passed+"/"+r.probes:"—"]) add(tr,"td",val);
+  }
+  metrics("meta",[
+    ["Journal",run.digest],["Parent",run.parent ? run.ancestry+" · "+run.parent.digest+" · world "+run.parent.world+" · "+(run.parent.at||"final"):"None"],
+    ["Client",client],["Image",run.image],["Driver",run.driver],["Model",run.model],["Manifest",run.model_digest],
+    ["Policy",run.policy],["Dispatch",run.dispatch],["Reference",run.prompt_version],["Settings",JSON.stringify(run.config)]
+  ]);
+  const filter=byId("filter"),list=byId("list"),map=byId("map"),cell=byId("cell");
+  const context=map.getContext("2d");
+  for(const arm of new Set(data.events.map(e=>e.arm))) add(filter,"option",name(arm)).value=arm;
+  let rows=[],index=0,address=0,phase="after",touched,called;
+  const current=()=>rows[index];
+  const state=()=>data.states[current()[phase]];
+  const outcome=e=>e.passed===null?(e.committed?"Saved":"Fault"):e.passed?"Pass":"Fail";
+  const kind=e=>e.passed===null?(e.committed?"":"fail"):e.passed?"pass":"fail";
+  function populate(){
+    rows=data.events.filter(e=>!filter.value || filter.value===e.arm);
+    list.replaceChildren();
+    rows.forEach((e,i)=>{
+      const button=add(list,"button");
+      button.className="row";
+      button.onclick=()=>select(i);
+      add(button,"span","#"+e.serial);
+      const label=add(button,"span");
+      add(label,"strong",name(e.arm));
+      add(label,"small",num(e.tokens)+" tokens");
+      add(button,"span",outcome(e)).className="flag "+kind(e);
+    });
+    set("coverage",rows.length+" of "+data.events.length+" on this page"+(data.next?" · Next --start "+data.next:" · End of world"));
+    select(0);
+  }
+  function selectedCell(n){
+    address=Math.max(0,Math.min(4095,Math.trunc(n)));
+    cell.value=String(address);
+    const mem=state(),value=mem.cells[address],writer=data.authors[mem.writers[address]];
+    set("value","Value "+value+(value>=32&&value<=126?"   ‘"+String.fromCharCode(value)+"’":""));
+    const author=writer===null?"No writer":writer==="kit"?"Human kit":writer.includes(":")?"Earlier journal "+writer:"Action #"+writer;
+    set("writer",author+(touched.has(address)?" · Touched during this action":""));
+    const change=current().changed;
+    set("transient",Object.hasOwn(change,address)&&!current().committed?
+      "Unsaved change to "+change[address]+" during public execution.":"");
+    const end=Math.min(address+128,4096);
+    set("range",address+" – "+(end-1));
+    set("ascii",mem.cells.slice(address,end).map(v=>v>=32&&v<=126?String.fromCharCode(v):"·").join(""));
+    draw();
+  }
+  function draw(){
+    const box=map.getBoundingClientRect();
+    if(!box.width) return;
+    const scale=Math.min(4,window.devicePixelRatio||1);
+    map.width=Math.round(box.width*scale);
+    map.height=Math.round(box.height*scale);
+    const w=map.width/128,h=map.height/32, gap=Math.max(1,Math.round(w*.16));
+    const cells=state().cells;
+    for(let i=0;i<4096;i++){
+      const x=Math.round((i%128)*w),y=Math.round((i>>7)*h);
+      context.fillStyle=called.has(i)?"#d8782b":touched.has(i)?"#00836e":cells[i]?"#61898a":"#dbe5e1";
+      context.fillRect(x,y,Math.max(1,Math.round((i%128+1)*w)-x-gap),Math.max(1,Math.round(((i>>7)+1)*h)-y-gap));
+    }
+    context.lineWidth=Math.max(1,scale*1.5);
+    context.strokeStyle="#0d2524";
+    context.strokeRect((address%128)*w-.5,(address>>7)*h-.5,w+1,h+1);
+  }
+  function memory(mode,n){
+    phase=mode;
+    for(const id of ["before","after"]) byId(id).setAttribute("aria-pressed",String(id===phase));
+    const e=current();
+    const note=e.retained?"Retained in this world.":e.committed?"Temporary control. Changes stay in this condition.":e.arm==="empty"||e.arm==="equipped"||e.arm==="inherit"?"Disposable or failed transaction. No changes saved.":"Rolled back. No changes saved.";
+    set("scope",note+" "+state().cells.filter(Boolean).length+" of 4,096 cells occupied.");
+    selectedCell(n);
+  }
+  function trace(e){
+    const container=byId("trace");
+    container.replaceChildren();
+    add(container,"p",e.touched.length+" distinct cells touched · "+Object.keys(e.changed).length+" value changes during execution");
+    const edits=Object.entries(e.changed);
+    if(edits.length){
+      const excerpt=edits.slice(0,48).map(([k,v])=>k+" → "+v).join(", ");
+      add(container,"p",(e.committed?"Writes · ":"Unsaved changes · ")+excerpt+(edits.length>48?" … Select a cell to inspect more.":""));
+    }
+    for(const c of e.calls) add(container,"p","Call "+c.address+" · "+c.origin+" · "+(c.ok?c.bytes+" bytes":c.error));
+    for(const [field,label] of [["reused","Prior program"],["entry_reused","Prior private entry"],["private_reused","Prior private call"]]){
+      for(const u of e[field]||[]) add(container,"p",label+" at "+u.address+" × "+u.count+" · "+u.author_count+" source writer(s) · first "+u.authors.join(", "));
+    }
+    if(e.example) add(container,"p","Public requests "+e.example.requests+" · "+(e.example.passed?"passed":"failed"));
+    if(e.failure) add(container,"p","Public request "+e.failure.index+" emitted "+vector(e.failure.output));
+    e.checks.forEach((c,i)=>add(container,"p","Probe "+(i+1)+" · "+(c.passed?"passed":"failed")+" · "+num(c.fuel)+" fuel"+(c.requests?" · "+c.requests+" requests":"")));
+    add(container,"p","Sample seed "+e.seed+" · "+e.input_tokens+" in · "+e.output_tokens+" out · "+e.seconds.toFixed(2)+"s inference");
+  }
+  function centerRow(){
+    const active=list.children[index];
+    if(list.scrollHeight>list.clientHeight) list.scrollTop=active.offsetTop-list.children[0].offsetTop-(list.clientHeight-active.clientHeight)/2;
+    if(list.scrollWidth>list.clientWidth) list.scrollLeft=active.offsetLeft-list.children[0].offsetLeft;
+  }
+  function select(i){
+    index=i;
+    const e=current();
+    Array.from(list.children).forEach((b,j)=>b.setAttribute("aria-current",String(j===i)));
+    centerRow();
+    byId("prev").disabled=i===0;
+    byId("next").disabled=i===rows.length-1;
+    set("number","Action "+e.serial+" · "+name(e.arm));
+    set("status",e.passed===null?(e.committed?"Ungraded":"Fault"):e.passed?"Passed":"Failed");
+    byId("status").className=kind(e);
+    const position=["Generation "+e.generation, "Step "+e.step];
+    if(e.worker!==null) position.push("Worker "+e.worker);
+    position.push("Attempt "+e.turn);
+    set("position",toolRun?"":position.join(" · "));
+    set("objective",e.task.objective);
+    byId("inputs").textContent=e.task.public?e.task.public.map(t=>vector(t.input)+" → "+vector(t.expected)).join("\n"):
+      "Input "+vector(e.task.input)+(e.task.expected?" → "+vector(e.task.expected):"");
+    set("tokens",num(e.tokens)+" tokens");
+    set("code",e.program===null?e.raw:e.program);
+    byId("code").scrollTop=0;
+    const outcomePanel=byId("outcome");
+    outcomePanel.replaceChildren();
+    if(e.error) add(outcomePanel,"strong",e.error);
+    if(e.task.public){
+      const label=e.entry==null?"Unpublished":"Entry "+e.entry;
+      add(outcomePanel,"div",label+" · Construction output "+vector(e.output));
+      if(e.failure) add(outcomePanel,"div","Caller request "+e.failure.index+" emitted "+vector(e.failure.output));
+      else if(e.example) add(outcomePanel,"div","Public requests passed "+e.example.requests+"/"+e.task.public.length);
+    } else add(outcomePanel,"div","Output "+vector(e.output));
+    outcomePanel.scrollTop=0;
+    metrics("metrics",[["Fuel",num(e.fuel)],["Touched",e.touched.length],["VM calls",e.calls.length],["Probes",e.probes]]);
+    trace(e);
+    touched=new Set(e.touched);
+    called=new Set();
+    for(const call of e.calls){
+      for(let j=0;j<call.bytes;j++) called.add(call.address+j);
+    }
+    memory("after",e.entry??e.calls.find(c=>c.ok)?.address??e.touched[0]??data.states[e.after].cells.findIndex(Boolean));
+  }
+  byId("before").onclick=()=>memory("before",address);
+  byId("after").onclick=()=>memory("after",address);
+  byId("prev").onclick=()=>select(index-1);
+  byId("next").onclick=()=>select(index+1);
+  filter.onchange=populate;
+  cell.onchange=()=>selectedCell(Number.isFinite(cell.valueAsNumber)?cell.valueAsNumber:address);
+  map.onclick=ev=>{
+    const box=map.getBoundingClientRect();
+    selectedCell(Math.min(31,Math.floor((ev.clientY-box.top)*32/box.height))*128+Math.min(127,Math.floor((ev.clientX-box.left)*128/box.width)));
+  };
+  map.onkeydown=ev=>{
+    const deltas={ArrowLeft:-1,ArrowRight:1,ArrowUp:-128,ArrowDown:128};
+    if(Object.hasOwn(deltas,ev.key)){ ev.preventDefault(); selectedCell(address+deltas[ev.key]); }
+  };
+  populate();
+  new ResizeObserver(draw).observe(map);
+  new ResizeObserver(centerRow).observe(list);
+})();
