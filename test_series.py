@@ -266,6 +266,7 @@ class Attribution(unittest.TestCase):
             (["(do (put 90 (get 90)) (call 90))"], 0, 0),
             (["(do (put 102 0) (call 90))"], 0, 0),
             (["(do (call 90) (/ 1 0))"], 0, 0),
+            (["(do (call 90) (put 90 0))"], 1, 1),
         ]
         for programs, prior, cross in scenarios:
             with self.subTest(programs=programs):

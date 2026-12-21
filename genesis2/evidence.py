@@ -81,7 +81,7 @@ class Writer:
         info = os.fstat(self.file.fileno())
         return info.st_mtime_ns, info.st_ctime_ns
 
-    def _check(self):
+    def check_custody(self):
         try:
             current = self.path.lstat()
         except OSError:
@@ -97,7 +97,7 @@ class Writer:
 
     def put(self, event: dict):
         require(not self.done and self.index < MAX_EVENTS, "journal closed or at limit")
-        self._check()
+        self.check_custody()
         record = dict(seq=self.index, previous=self.previous, event=event)
         data = encode(record) + b"\n"
         require(len(data) <= MAX_RECORD, "oversized journal event")
@@ -120,7 +120,7 @@ class Writer:
     def commit(self):
         self.put(dict(complete=True))
         os.fsync(self.file.fileno())
-        self._check()
+        self.check_custody()
         self.done = True
         return self.previous
 

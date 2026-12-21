@@ -7,7 +7,7 @@ from . import interactive, reports
 from .broker import driver_id, validate_seed
 from .evidence import Reader, Writer, opened
 from .isolation import require
-from .transport import encode
+from .transport import decode, encode
 
 FORMAT = "genesis-series-v1"
 INDEX = "series.jsonl"
@@ -231,10 +231,9 @@ class _Custody:
 def run(folder, docker, meta, *, observe=None, announce=None):
     """Commit a new series, preserving ordinary member journals on any failure."""
     folder = Path(folder)
-    require(
-        encode(meta) == encode(_validated(meta)) and meta["driver"] == driver_id(),
-        "invalid series launch",
-    )
+    # Detach the complete reservation before any callback or live worker.
+    meta = _validated(decode(encode(_validated(meta))))
+    require(meta["driver"] == driver_id(), "invalid series launch")
     folder.mkdir(mode=0o700)
     custody = _Custody(folder)
     parent = None
@@ -245,6 +244,7 @@ def run(folder, docker, meta, *, observe=None, announce=None):
                 announce(n, slot["identity"]["profile"]["name"])
             path = location(folder, n)
             custody.check()
+            index.check_custody()
             actual = interactive.run(
                 path,
                 docker,

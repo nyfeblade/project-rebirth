@@ -151,3 +151,31 @@ class Launch(unittest.TestCase):
         self.assertEqual(self.run_client.call_count, 1)
         with self.assertRaises(Refused):
             series.replay(self.folder)
+
+    def test_index_damage_before_next_worker(self):
+        def announce(n, name):
+            if n == 2:
+                with (self.folder / "series.jsonl").open("ab") as index:
+                    index.write(b"\n")
+
+        with self.assertRaises(Refused):
+            series.run(self.folder, None, self.meta, announce=announce)
+        self.assertEqual(self.run_client.call_count, 1)
+
+    def test_plan_snapshot(self):
+        from copy import deepcopy
+
+        supplied = deepcopy(self.meta)
+
+        def change(n, client):
+            if n == 2:
+                supplied["plan"]["sessions"][2]["tasks"] = [
+                    dict(goal="other", input=[])
+                ]
+
+        result = series.run(self.folder, None, supplied, announce=change)
+        self.assertEqual(result["status"], "Verified")
+        self.assertEqual(
+            self.run_client.call_args.kwargs["queue"]["tasks"],
+            PLAN["sessions"][2]["tasks"],
+        )
