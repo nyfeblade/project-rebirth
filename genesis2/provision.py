@@ -8,12 +8,14 @@ import hashlib
 from http.client import HTTPSConnection
 from pathlib import Path
 import shutil
+import sys
+import ssl
 import tarfile
 from tempfile import TemporaryDirectory
 from time import monotonic
 
 from .isolation import check_image, image_id, require, Refused
-from .transport import Docker
+from .transport import Docker, Channel
 
 BASE = "python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534"
 MAX_ARCHIVE = 200 << 20
@@ -60,7 +62,9 @@ PACKAGES = {
 
 def fetch(package: Package, path: Path):
     """No npm scripts, proxy environment, credentials, redirects or arbitrary URLs."""
-    client = HTTPSConnection("registry.npmjs.org", timeout=30)
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.load_default_certs()
+    client = HTTPSConnection("registry.npmjs.org", timeout=30, context=context)
     end = monotonic() + 300
     try:
         client.request("GET", package.path, headers={"Accept-Encoding": "identity"})
@@ -117,6 +121,7 @@ def context(dest: Path, package: Package, archive: Path):
 
 def setup(d: Docker, name: str, *, cache: Path | None = None):
     require(name in PACKAGES, "unsupported client package")
+    d.preflight()
     package = PACKAGES[name]
     with TemporaryDirectory(prefix="genesis-setup-") as tmp:
         scratch = Path(tmp)
@@ -138,7 +143,7 @@ def setup(d: Docker, name: str, *, cache: Path | None = None):
                     )
                     sink.write(buf)
         else:
-            fetch(package, archive)
+            download(package, archive)
         ctx = scratch / "build"
         context(ctx, package, archive)
         if cache is None:
@@ -159,3 +164,24 @@ def setup(d: Docker, name: str, *, cache: Path | None = None):
         ident = image_id(result.decode("ascii").strip())
         check_image(d.inspect("image", ident), ident)
         return ident
+
+
+def download(package: Package, path: Path):
+    # Separate process so even blocking DNS and trickle downloads are bounded.
+    command = (
+        "import sys;from pathlib import Path;sys.path.insert(0,sys.argv[1]);"
+        "from genesis2.provision import fetch,PACKAGES;"
+        "fetch(PACKAGES[sys.argv[2]],Path(sys.argv[3]))"
+    )
+    argv = [
+        sys.executable,
+        "-I",
+        "-B",
+        "-c",
+        command,
+        str(Path(__file__).resolve().parents[1]),
+        package.name,
+        str(path.resolve()),
+    ]
+    with Channel(argv, env={}, timeout=300, limit=65536) as worker:
+        worker.collect()

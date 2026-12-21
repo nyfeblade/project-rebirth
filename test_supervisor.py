@@ -140,3 +140,26 @@ class Lifecycle(unittest.TestCase):
                 with self.assertRaises(s.Refused), self.launch():
                     self.fail("invalid runtime")
                 self.assertEqual(self.state, "absent")
+
+    def test_invalid_daemon_prevents_create(self):
+        self.d.preflight.side_effect = s.Refused("unsupported daemon")
+        with self.assertRaises(s.Refused), self.launch():
+            self.fail("started on unsupported daemon")
+        self.d.inspect.assert_not_called()
+        self.d.run.assert_not_called()
+
+    def test_proof_requires_clean_termination(self):
+        self.bad_exit = True
+        with self.assertRaises(s.Refused), self.launch() as failed:
+            pass
+        with self.assertRaises(s.Refused):
+            failed.proof()
+        self.bad_exit = False
+        with self.assertRaises(KeyboardInterrupt), self.launch() as interrupted:
+            raise KeyboardInterrupt
+        with self.assertRaises(s.Refused):
+            interrupted.proof()
+        with self.launch() as ok:
+            with self.assertRaises(s.Refused):
+                ok.proof()
+        self.assertTrue(ok.proof()["removed"])

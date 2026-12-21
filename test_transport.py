@@ -141,3 +141,29 @@ class ChannelTests(unittest.TestCase):
                     self.assertEqual(set(env), {"HOME", "PATH", "LANG"})
                     self.assertNotIn("mustneverappear", repr((argv, env)))
             self.assertFalse(directory.exists())
+
+    def test_engine_capabilities(self):
+        expected = dict(
+            Architecture="aarch64",
+            OSType="linux",
+            CgroupVersion="2",
+            CpuCfsQuota=True,
+            CpuCfsPeriod=True,
+            MemoryLimit=True,
+            SwapLimit=True,
+            PidsLimit=True,
+            DefaultRuntime="runc",
+            SecurityOptions=["name=seccomp,profile=builtin", "name=cgroupns"],
+        )
+        from unittest.mock import MagicMock
+
+        d = MagicMock()
+        d.run.return_value = encode(expected)
+        self.assertEqual(Docker.preflight(d), expected)
+        for field in expected:
+            d.run.return_value = encode({**expected, field: None})
+            with self.subTest(field=field), self.assertRaises(Refused):
+                Docker.preflight(d)
+        d.run.return_value = b"[]"
+        with self.assertRaises(Refused):
+            Docker.preflight(d)

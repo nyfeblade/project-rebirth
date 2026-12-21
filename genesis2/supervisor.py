@@ -58,9 +58,13 @@ class Client:
     image: str
     driver_sha256: str
     removed: bool = False
+    exited_cleanly: bool = False
 
     def proof(self):
-        require(self.removed, "cleanup not verified")
+        require(
+            self.removed and self.exited_cleanly,
+            "successful session and cleanup required",
+        )
         return dict(
             policy="local-container-1",
             image=self.image,
@@ -104,6 +108,7 @@ def session(d: Docker, image: str, *, timeout: int = 120):
     """Authorize the client only after pre-start and runtime policy checks."""
     image_id(image)
     require(type(timeout) is int and 1 <= timeout <= 900, "invalid session lifetime")
+    d.preflight()
     check_image(d.inspect("image", image), image)
     owner = secrets.token_hex(16)
     script = driver_source()
@@ -136,6 +141,7 @@ def session(d: Docker, image: str, *, timeout: int = 120):
             and state.get("Error") == "",
             "client did not stop cleanly",
         )
+        client.exited_cleanly = True
     finally:
         try:
             cleanup(d, owner, cid)

@@ -97,3 +97,18 @@ class ProvisionTests(unittest.TestCase):
                     p.fetch(p.PACKAGES["claude"], self.root / str(code))
                 self.assertEqual(http.call_args.args[0], "registry.npmjs.org")
                 http.return_value.close.assert_called_once()
+
+    def test_download_is_bounded(self):
+        with patch("genesis2.provision.Channel") as channel:
+            p.download(p.PACKAGES["codex"], self.root / "file")
+            self.assertLessEqual(channel.call_args.kwargs["timeout"], 300)
+            self.assertEqual(channel.call_args.kwargs["env"], {})
+            self.assertIn("-I", channel.call_args.args[0])
+            channel.return_value.__enter__.return_value.collect.assert_called_once()
+
+    def test_check_daemon_before_setup(self):
+        d = MagicMock()
+        d.preflight.side_effect = Refused("no engine")
+        with patch("genesis2.provision.fetch") as fetch, self.assertRaises(Refused):
+            p.setup(d, "claude")
+        fetch.assert_not_called()

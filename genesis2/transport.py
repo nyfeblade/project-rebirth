@@ -294,3 +294,30 @@ class Docker:
         return decode(
             self.run("inspect", "--type", kind, "--format", "{{json .}}", ident)
         )
+
+    def preflight(self):
+        obj = decode(self.run("info", "--format", "{{json .}}"))
+        required = dict(
+            Architecture="aarch64",
+            OSType="linux",
+            CgroupVersion="2",
+            CpuCfsQuota=True,
+            CpuCfsPeriod=True,
+            MemoryLimit=True,
+            SwapLimit=True,
+            PidsLimit=True,
+            DefaultRuntime="runc",
+        )
+        for k, v in required.items():
+            require(
+                type(obj.get(k)) is type(v) and obj[k] == v,
+                "unsupported Docker engine setting " + k,
+            )
+        opts = obj.get("SecurityOptions")
+        require(
+            type(opts) is list
+            and "name=seccomp,profile=builtin" in opts
+            and "name=cgroupns" in opts,
+            "Docker engine needs built-in seccomp and cgroup namespaces",
+        )
+        return dict(**required, SecurityOptions=opts)
