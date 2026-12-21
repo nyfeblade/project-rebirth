@@ -32,6 +32,12 @@ def commands(subs, model_arg):
             help="check inputs and print limits without contacting Docker or a model",
         )
         model_arg(sub)
+        sub.add_argument(
+            "--reference",
+            choices=list(schedule.REFERENCES),
+            default="original",
+            help="instruction and repair policy",
+        )
         sub.add_argument("--seed", type=int, default=7)
         sub.add_argument("--input", help="JSON array of up to 32 integers for --goal")
         if name == "tools":
@@ -90,6 +96,7 @@ def dispatch(a, docker):
     if os.path.lexists(a.log):
         raise FileExistsError("choose a fresh journal path")
     identity = validate_lock(read_object(a.lock))
+    version = schedule.REFERENCES[a.reference]
     study = mission(a)
     parent = None
     source = None
@@ -100,7 +107,7 @@ def dispatch(a, docker):
         config = dict(
             steps=a.steps, goal=a.goal, inputs=study["steps"][0]["input"], seed=a.seed
         )
-        interactive.header(identity, a.model, config, driver_id())
+        interactive.header(identity, a.model, config, driver_id(), version)
         maximum = a.steps
         label = "tools"
     else:
@@ -110,6 +117,7 @@ def dispatch(a, docker):
     plan = dict(
         ok=True,
         status="Planned",
+        prompt_version=version,
         client=identity["profile"]["name"],
         model=a.model,
         mission=label,
@@ -127,10 +135,20 @@ def dispatch(a, docker):
     observe = None if a.json else progress
     with docker(a.socket) as d:
         if a.command == "tools":
-            fp = interactive.run(a.log, d, identity, a.model, **config, observe=observe)
+            fp = interactive.run(
+                a.log, d, identity, a.model, **config, observe=observe, version=version
+            )
         else:
             fp = experiments.run(
-                a.log, d, identity, a.model, config, study, observe, parent=parent
+                a.log,
+                d,
+                identity,
+                a.model,
+                config,
+                study,
+                observe,
+                parent=parent,
+                version=version,
             )
     result = reports.summarize(a.log, source)
     require(result["digest"] == fp, "journal changed after run")

@@ -10,7 +10,7 @@ from .broker import Broker, driver_id, validate_answer, validate_lock
 from .evidence import Reader, Writer, opened
 from .isolation import Refused, require
 from .objectives import validate
-from .schedule import PROMPT_VERSION, open_goal, play, reserve
+from .schedule import PROMPT_VERSION, check_version, open_goal, play, reserve
 from .transport import encode
 from .world import World
 
@@ -53,14 +53,14 @@ def _initial(parent):
     return World.restore(parent["snapshot"]).rebase(parent["digest"])
 
 
-def header(identity, model, config, mission, parent, driver):
+def header(identity, model, config, mission, parent, driver, version=PROMPT_VERSION):
     validate_lock(identity)
     validate_mission(mission)
     reserve(config, mission)
     require(type(model) is str and model in DIGESTS, "unsupported model")
     return dict(
         format=FORMAT,
-        prompt_version=PROMPT_VERSION,
+        prompt_version=check_version(version),
         identity=identity,
         model=model,
         digest=DIGESTS[model],
@@ -75,8 +75,19 @@ def _footer(worlds):
     return dict(kind="end", worlds=[world.identity() for world in worlds])
 
 
-def run(path, docker, identity, model, config, mission, observe=None, *, parent=None):
-    meta = header(identity, model, config, mission, parent, driver_id())
+def run(
+    path,
+    docker,
+    identity,
+    model,
+    config,
+    mission,
+    observe=None,
+    *,
+    parent=None,
+    version=PROMPT_VERSION,
+):
+    meta = header(identity, model, config, mission, parent, driver_id(), version)
     initial = _initial(parent)
     with Writer(path) as out:
         out.put(meta)
@@ -88,7 +99,9 @@ def run(path, docker, identity, model, config, mission, observe=None, *, parent=
                 observe(event)
 
         try:
-            worlds = play(config, mission, client.ask, append, initial=initial)
+            worlds = play(
+                config, mission, client.ask, append, initial=initial, version=version
+            )
         except BaseException:
             out.put(
                 dict(
@@ -130,7 +143,9 @@ def replay(path, observe=None, *, parent_path=None, on_commit=None):
         )
         keys = ("identity", "model", "config", "mission", "parent", "driver")
         identity, model, config, mission, parent, driver = (meta[k] for k in keys)
-        canonical = header(identity, model, config, mission, parent, driver)
+        canonical = header(
+            identity, model, config, mission, parent, driver, meta["prompt_version"]
+        )
         require(
             encode(meta) == encode(canonical), "unsupported world version or metadata"
         )
@@ -154,7 +169,13 @@ def replay(path, observe=None, *, parent_path=None, on_commit=None):
                 observe(event)
 
         worlds = play(
-            config, mission, answer, compare, initial=initial, on_commit=on_commit
+            config,
+            mission,
+            answer,
+            compare,
+            initial=initial,
+            on_commit=on_commit,
+            version=meta["prompt_version"],
         )
         require(
             encode(reader.take()) == encode(_footer(worlds)), "final world mismatch"

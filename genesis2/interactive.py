@@ -17,7 +17,8 @@ from .endpoint import observation
 from .evidence import Reader, Writer, opened, digest
 from .experiments import Result
 from .isolation import require
-from .schedule import open_goal, prompt
+from .schedule import open_goal, prompt, check_version, PROMPT_VERSION
+from .diagnostics import feedback
 from .supervisor import expected, session
 from .transport import encode
 from .world import World, submit
@@ -25,7 +26,8 @@ from .world import World, submit
 FORMAT = "genesis-tools-v1"
 
 
-def header(identity, model, config, driver):
+def header(identity, model, config, driver, version=PROMPT_VERSION):
+    check_version(version)
     validate_lock(identity)
     require(
         identity["profile"]["name"] == "claude",
@@ -49,6 +51,7 @@ def header(identity, model, config, driver):
     validate_seed(config["seed"] + config["steps"] - 1)
     return dict(
         format=FORMAT,
+        **({"prompt_version": version} if version != 1 else {}),
         identity=identity,
         model=model,
         digest=DIGESTS[model],
@@ -57,21 +60,24 @@ def header(identity, model, config, driver):
     )
 
 
-def _prompt(world, stage, previous, index, count):
+def _prompt(world, stage, previous, index, count, version):
     lines = [
-        prompt(world, stage, ""),
+        prompt(world, stage, "", version=version),
         f"Action {index} of {count}. Your program will run through step.",
     ]
     if previous:
         r = previous["receipt"]
-        lines.extend(
-            [
-                "Last program: " + previous["program"][:500],
-                "Committed." if r["committed"] else "Discarded. " + r["error"],
-                "Last output: " + str(r["output"])[:500],
-                "Last value: " + str(r["value"]),
-            ]
-        )
+        if version == 3 and not r["locked"]:
+            lines.append(feedback(previous["answer"], r))
+        else:
+            lines.extend(
+                [
+                    "Last program: " + previous["program"][:500],
+                    "Committed." if r["committed"] else "Discarded. " + r["error"],
+                    "Last output: " + str(r["output"])[:500],
+                    "Last value: " + str(r["value"]),
+                ]
+            )
     task = "\n".join(lines).strip()
     validate_task(task)
     return task
@@ -132,17 +138,30 @@ def expect(wire, **frame):
     )
 
 
-def run(path, docker, identity, model, *, goal, inputs, steps, seed, observe=None):
+def run(
+    path,
+    docker,
+    identity,
+    model,
+    *,
+    goal,
+    inputs,
+    steps,
+    seed,
+    observe=None,
+    version=PROMPT_VERSION,
+):
     meta = header(
         identity,
         model,
         dict(goal=goal, inputs=inputs, steps=steps, seed=seed),
         driver_id(),
+        version,
     )
     world = World()
     stage = open_goal(goal, inputs)["steps"][0]
     previous = None
-    first = _prompt(world, stage, None, 1, steps)
+    first = _prompt(world, stage, None, 1, steps, version)
     seconds = 0.0
     start = monotonic()
     with Writer(path) as out:
@@ -160,7 +179,7 @@ def run(path, docker, identity, model, *, goal, inputs, steps, seed, observe=Non
                 )
                 for i in range(1, steps + 1):
                     expect(wire, kind="infer", index=i, task=text_id(first))
-                    task = _prompt(world, stage, previous, i, steps)
+                    task = _prompt(world, stage, previous, i, steps, version)
                     current = seed + i - 1
                     attempts += 1
                     last = None
@@ -202,8 +221,9 @@ def replay(path, observe=None, *, on_commit=None):
         reader = Reader(source)
         meta = reader.take()
         config = meta.get("config")
+        version = meta.get("prompt_version", 1)
         canonical = header(
-            meta.get("identity"), meta.get("model"), config, meta.get("driver")
+            meta.get("identity"), meta.get("model"), config, meta.get("driver"), version
         )
         require(encode(meta) == encode(canonical), "unsupported tool session")
         stage = open_goal(config["goal"], config["inputs"])["steps"][0]
@@ -211,7 +231,7 @@ def replay(path, observe=None, *, on_commit=None):
         previous = None
         seconds = 0.0
         for i in range(1, config["steps"] + 1):
-            task = _prompt(world, stage, previous, i, config["steps"])
+            task = _prompt(world, stage, previous, i, config["steps"], version)
             row = reader.take()
             world, event, _ = transaction(
                 world, stage, i, config["seed"] + i - 1, task, row.get("answer")

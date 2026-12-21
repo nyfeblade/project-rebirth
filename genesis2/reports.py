@@ -112,6 +112,7 @@ def summarize(path, parent=None, *, observe=None, on_commit=None, finish=None):
     return dict(
         ok=True,
         status="Verified",
+        prompt_version=meta.get("prompt_version", 1),
         # Both parsers compare every journal proof to this policy on replay.
         policy="local-container-1",
         runtime=expected()["kernel"],

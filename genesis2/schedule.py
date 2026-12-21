@@ -3,6 +3,7 @@
 import json
 
 from .broker import validate_task
+from .diagnostics import feedback as diagnostic
 from .isolation import require
 from .world import World, equipped, submit
 
@@ -10,6 +11,8 @@ from .world import World, equipped, submit
 LIMITS = dict(worlds=100, generations=20, workers=4, tries=4, budget=14000, seed=2**30)
 ARMS = ("inherit", "empty", "equipped")
 PROMPT_VERSION = 1
+REFERENCES = {"original": 1, "sequence": 2, "diagnostic": 3}
+SEQUENCE = "To emit 19 and then 4, write (do (out 19) (out 4)). Each out takes only one number. All actions must be within one top-level expression."
 REFERENCE = """You have a small integer computer. Return one JSON object with one string field program. Write one executable S-expression. Do not include prose or placeholders. All instructions use prefix notation with parentheses.
 For a different objective, emitting the fourth input plus nine, a valid reply is {"program":"(out (+ (in 3) 9))"}.
 (out n) appends one integer to the output. Returning a number alone does not emit anything. (in i) reads input at zero-based index i. (size) is input length.
@@ -60,8 +63,17 @@ def reserve(config, mission):
     return count
 
 
-def prompt(state, stage, feedback):
+def check_version(version):
+    require(
+        type(version) is int and version in REFERENCES.values(),
+        "unknown machine reference version",
+    )
+    return version
+
+
+def prompt(state, stage, feedback, *, version=PROMPT_VERSION):
     """Use only selected public fields. The tests themselves never enter this path."""
+    check_version(version)
     mode = stage["role"]
     instructions = {
         "train": "Correct output commits your edits for future work. The target is not shown.",
@@ -69,7 +81,7 @@ def prompt(state, stage, feedback):
         "open": "Explore freely. Valid edits persist for future turns. There is no automated score.",
     }
     lines = [
-        REFERENCE,
+        REFERENCE if version == 1 else REFERENCE + "\n" + SEQUENCE,
         instructions[mode],
         "Occupied cells (unlisted cells default to zero unless view truncated):",
         state.view(),
@@ -98,7 +110,9 @@ def correction(response, receipt):
     )
 
 
-def play(config, mission, ask, emit, *, initial=None, on_commit=None):
+def play(
+    config, mission, ask, emit, *, initial=None, on_commit=None, version=PROMPT_VERSION
+):
     reserve(config, mission)
     start = initial if initial is not None else World()
     worlds = [start] * config["worlds"]
@@ -133,7 +147,7 @@ def play(config, mission, ask, emit, *, initial=None, on_commit=None):
                             * 4
                             + turn
                         )
-                        text = prompt(scope, stage, feedback)
+                        text = prompt(scope, stage, feedback, version=version)
                         response = ask(text, seed)
                         updated, receipt = submit(
                             scope, stage, response["raw"], str(serial)
@@ -161,5 +175,9 @@ def play(config, mission, ask, emit, *, initial=None, on_commit=None):
                                 if on_commit is not None and receipt["committed"]:
                                     on_commit(world, serial, state)
                             break
-                        feedback = correction(response, receipt)
+                        feedback = (
+                            diagnostic(response, receipt)
+                            if version == 3
+                            else correction(response, receipt)
+                        )
     return worlds
