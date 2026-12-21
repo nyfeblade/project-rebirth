@@ -1,0 +1,1 @@
+"""Genesis isolated harness laboratory."""
