@@ -1,0 +1,108 @@
+"""Trusted loopback adapter for the two locally verified Qwen3 manifests."""
+
+from http.client import HTTPConnection, HTTPException
+import json
+import socket
+from threading import Timer
+from time import monotonic
+
+DIGESTS = {
+    'qwen3:4b': '359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7',
+    'qwen3:8b': '500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41',
+}
+SCHEMA = {
+    'type': 'object', 'required': ['write', 'run'], 'additionalProperties': False,
+    'properties': {
+        'write': {'type': 'object', 'additionalProperties': {'type': ['string', 'null']}},
+        'run': {'type': 'string'},
+    },
+}
+LIMIT = 1 << 20
+
+
+def _interrupt(sock):
+    try:
+        sock.shutdown(socket.SHUT_RDWR)
+    except OSError:
+        pass  # Connection already closed.
+
+
+def _request(payload=None):
+    body = json.dumps(payload).encode() if payload is not None else None
+    if body and len(body) > 65536:
+        raise ValueError('Inference request too large')
+    deadline = monotonic() + 120
+    conn = HTTPConnection('127.0.0.1', 11434, timeout=120)
+    try:
+        conn.connect()
+        # A socket timeout alone would allow a slow stream to run indefinitely.
+        timer = Timer(max(0, deadline - monotonic()), _interrupt, (conn.sock,))
+        timer.daemon = True
+        timer.start()
+        try:
+            if body:
+                conn.request('POST', '/api/chat', body=body,
+                             headers={'Content-Type': 'application/json'})
+            else:
+                conn.request('GET', '/api/tags')
+            response = conn.getresponse()
+            try:
+                if response.status != 200:
+                    raise OSError(f'Ollama HTTP {response.status}')
+                raw = response.read(LIMIT + 1)
+                if len(raw) > LIMIT or response.length:
+                    raise ValueError('Oversized or truncated response')
+            finally:
+                response.close()
+        finally:
+            timer.cancel()
+        if monotonic() >= deadline:
+            raise TimeoutError('Ollama deadline exceeded')
+        data = json.loads(raw)
+        if not isinstance(data, dict) or 'error' in data:
+            raise ValueError('Invalid Ollama response')
+        return data
+    except (HTTPException, RecursionError) as exc:
+        raise OSError('Malformed Ollama response') from exc
+    finally:
+        conn.close()
+
+
+class Provider:
+    def __init__(self, model):
+        if model not in DIGESTS:
+            raise ValueError('Unsupported model')
+        self.model = model
+        self.digest = DIGESTS[model]
+        self._check()
+
+    def _check(self):
+        models = _request().get('models')
+        if isinstance(models, list):
+            matches = [m for m in models if isinstance(m, dict) and m.get('name') == self.model]
+            if (len(matches) == 1 and matches[0].get('digest') == self.digest
+                    and not matches[0].get('remote_host')):
+                return
+        raise ValueError(f'Expected local {self.model} with digest {self.digest}')
+
+    def ask(self, prompt, seed):
+        start = monotonic()
+        if not isinstance(prompt, str) or len(prompt) > 32768 or type(seed) is not int:
+            raise ValueError('Invalid inference request')
+        self._check()
+        data = _request(dict(
+            model=self.model, messages=[dict(role='user', content=prompt)],
+            stream=False, think=False, format=SCHEMA,
+            options=dict(temperature=0, num_predict=512, num_ctx=8192, seed=seed),
+        ))
+        self._check()
+        message = data.get('message')
+        given, generated = data.get('prompt_eval_count'), data.get('eval_count')
+        if (data.get('model') != self.model or data.get('done') is not True
+                or not isinstance(message, dict) or message.get('tool_calls')
+                or not isinstance(message.get('content'), str)
+                or type(given) is not int or not 0 <= given <= 8192
+                or type(generated) is not int or not 0 <= generated <= 512):
+            raise ValueError('Invalid Ollama completion or token counts')
+        return dict(raw=message['content'], input=given, output=generated,
+                    seconds=monotonic() - start)
