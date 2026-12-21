@@ -77,7 +77,7 @@ All four worlds ended with zero occupied cells. The sequence example improved em
 
 ## From an empty world to a working tool
 
-The next 27 real model calls used the diagnostic reference and three supervised MCP clients. Each client ran three separate sessions with three decisions each. The model used the same programs across the clients. Every identity session emitted 21. Every storage session preserved [12,18,5]. When explicitly asked to construct and reuse an executable, Qwen3 8B selected cell 100 and built the following program on its first action.
+The next 27 real model calls used the diagnostic reference and three supervised MCP clients. Each client ran three separate sessions with three decisions each. The model used the same programs across the clients. Every identity session emitted 21. Every storage session preserved [12,18,5]. When explicitly asked to construct and reuse an executable, Qwen3 8B used cell 100 from the syntax example and built the following program on its first action.
 
 ```text
 (store 100 (do (set x0 (in 0)) (set x1 (in 1)) (set x2 (* x0 x1)) (out x2)))
