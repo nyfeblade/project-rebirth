@@ -5,7 +5,7 @@ import json
 
 if __package__:
     from .profiles import builtin, ensure, launch, parse_line, task_match
-    from .toolwire import ACK, RELAY, TOOL_SCHEMA, ToolExchange
+    from .toolwire import ACK, RELAY, TOOL_SCHEMA, ToolExchange, same_schema
 
 
 OPEN_NAME = "genesis_step"
@@ -97,7 +97,7 @@ class OpenTools(ToolExchange):
         ensure(
             type(fn) is dict
             and fn.get("name") == OPEN_NAME
-            and fn.get("parameters") == TOOL_SCHEMA,
+            and same_schema(fn.get("parameters"), TOOL_SCHEMA),
             "unexpected OpenCode tools",
         )
         rows = body.get("messages")

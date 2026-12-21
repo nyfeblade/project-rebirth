@@ -16,6 +16,13 @@ ACK = '{"complete":true}'
 RELAY = "/tmp/genesis.py"
 
 
+def same_schema(actual, expected):
+    # Python dict equality conflates False with 0 and True with 1.
+    return json.dumps(actual, sort_keys=True, allow_nan=False) == json.dumps(
+        expected, sort_keys=True, allow_nan=False
+    )
+
+
 def tool_command(profile, port, steps):
     ensure(profile == builtin("claude") and type(steps) is int and 1 <= steps <= 10)
     cmd, extra = launch(profile, port)
@@ -123,7 +130,7 @@ class ToolExchange:
             and len(tools) == 1
             and type(tools[0]) is dict
             and tools[0].get("name") == NAME
-            and tools[0].get("input_schema") == TOOL_SCHEMA,
+            and same_schema(tools[0].get("input_schema"), TOOL_SCHEMA),
             "unexpected tools",
         )
         turns = body.get("messages")

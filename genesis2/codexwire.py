@@ -6,7 +6,7 @@ import re
 
 if __package__:
     from .profiles import answer, builtin, ensure, launch, parse_line, task_match
-    from .toolwire import ACK, RELAY, ToolExchange
+    from .toolwire import ACK, RELAY, ToolExchange, same_schema
 
 NAMESPACE = "mcp__genesis"
 # Pinned Codex still advertises these names. No definitions go to the model.
@@ -79,12 +79,14 @@ def validate_codex_tools(tools):
         ensure(
             fn.get("type") == "function"
             and fn.get("name") == "step"
-            and fn.get("parameters")
-            == dict(
-                type="object",
-                properties={"program": dict(type="string")},
-                required=["program"],
-                additionalProperties=False,
+            and same_schema(
+                fn.get("parameters"),
+                dict(
+                    type="object",
+                    properties={"program": dict(type="string")},
+                    required=["program"],
+                    additionalProperties=False,
+                ),
             ),
             "unexpected step declaration",
         )
