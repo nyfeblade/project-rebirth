@@ -4,7 +4,7 @@ from copy import deepcopy
 import json
 import re
 
-from . import strategies, stream_core as core
+from . import strategies, stream_core as core, stream_repairs
 from .broker import (
     Broker,
     driver_id,
@@ -66,17 +66,21 @@ def prompt(task, state, reason, manual):
     return task_text
 
 
-def header(identity, model, plan, *, manual, seed, driver=None, order=None):
+def header(identity, model, plan, *, manual, seed, driver=None, order=None, repairs=0):
     validate_lock(identity)
     selection = resolve(model)
     count = len(list(core.requests(plan)))
     require(type(manual) is bool, "invalid stream policy")
     validate_seed(seed)
     config = dict(manual=manual, seed=seed)
+    require(type(repairs) is int and 0 <= repairs <= 2, "repairs must be 0, 1 or 2")
+    if repairs:
+        config["repairs"] = repairs
+        count *= 1 + repairs
     if order is not None:
         require(order in strategies.ORDERS, "invalid strategy order")
         config["order"] = order
-        if not manual:
+        if not manual or repairs:
             count += len(plan["blocks"])
     validate_seed(seed + count - 1)
     if driver is None:
@@ -91,7 +95,7 @@ def header(identity, model, plan, *, manual, seed, driver=None, order=None):
         model=model,
         digest=selection.digest,
         driver=driver,
-        prompt_version=2 if order is not None else 1,
+        prompt_version=3 if repairs else 2 if order is not None else 1,
         config=config,
         plan=plan,
     )
@@ -113,6 +117,7 @@ def _validate(obj):
         seed=config.get("seed"),
         driver=obj["driver"],
         order=config.get("order"),
+        repairs=config.get("repairs", 0),
     )
     require(encode(obj) == encode(meta), "invalid stream metadata")
     return meta
@@ -155,28 +160,56 @@ def _annotate(meta, event, strategy, planning):
     return event
 
 
-def _transition(meta, state, task, ask, strategy=None):
+def _request(meta, state, task, strategy, count, *, reader=None, ask=None, save=None):
+    """Validate or record each attempt before another client can start."""
     config = meta["config"]
-    seed = config["seed"] + task["serial"] - 1
+    limit = config.get("repairs", 0)
+    events = []
+    original = state
+    reason = ""
+    public_task = strategies.advise(task, strategy) if strategy else task
+    for attempt in range(1, limit + 2):
+        seed = stream_repairs.seed(meta, task, count, attempt)
+        row = reader.take() if reader is not None else None
 
-    def decide(reason):
-        public_task = strategies.advise(task, strategy) if strategy else task
-        public = prompt(public_task, state, reason, config["manual"])
-        answer = ask(public, seed)
-        validate_answer(
-            answer,
-            public,
-            seed,
-            meta["identity"],
-            meta["model"],
-            "machine",
-            meta["driver"],
-        )
-        return answer
+        def decide(fault):
+            nonlocal reason
+            if fault:
+                reason = fault
+            public = prompt(public_task, original, reason, config["manual"])
+            if events:
+                public += "\n" + stream_repairs.note(events[-1])
+                validate_task(public)
+            if row is None:
+                assert ask is not None
+                answer = ask(public, seed)
+            else:
+                answer = row.get("answer")
+            validate_answer(
+                answer,
+                public,
+                seed,
+                meta["identity"],
+                meta["model"],
+                "machine",
+                meta["driver"],
+            )
+            return answer
 
-    following, event = core.step(state, task, decide, manual=config["manual"])
-    event["seed"] = seed
-    return following, event
+        state, event = core.step(state, task, decide, manual=config["manual"])
+        event["seed"] = seed
+        retry = attempt <= limit and not event["receipt"]["committed"]
+        if limit:
+            event.update(attempt=attempt, retry=retry)
+        if row is not None:
+            require(encode(row) == encode(event), "stream request replay mismatch")
+        else:
+            assert save is not None
+            save(event)
+        events.append(event)
+        if not retry:
+            break
+    return state, stream_repairs.joined(events) if limit else events[0]
 
 
 def _end(state, calls):
@@ -190,7 +223,12 @@ def run(path, docker, meta, *, observe=None):
     state = core.State()
     with Writer(path) as out:
         out.put(meta)
-        client = Broker(docker, meta["identity"], meta["model"], budget=len(tasks))
+        client = Broker(
+            docker,
+            meta["identity"],
+            meta["model"],
+            budget=len(tasks) * (1 + meta["config"].get("repairs", 0)),
+        )
         overhead = planning_calls(meta)
         planner = (
             Broker(
@@ -207,6 +245,15 @@ def run(path, docker, meta, *, observe=None):
         strategy = None
         current = client
 
+        def decide(public, seed):
+            out.check_custody()
+            return client.ask(public, seed)
+
+        def save(event):
+            nonlocal confirmed
+            out.put(event)
+            confirmed += int(event["answer"] is not None)
+
         def attempts():
             return client.requests + (planner.requests if planner is not None else 0)
 
@@ -222,9 +269,9 @@ def run(path, docker, meta, *, observe=None):
                     strategy = planning["choice"]
                 out.check_custody()
                 current = client
-                state, event = _transition(meta, state, task, client.ask, strategy)
-                out.put(event)
-                confirmed += int(event["answer"] is not None)
+                state, event = _request(
+                    meta, state, task, strategy, len(tasks), ask=decide, save=save
+                )
                 if observe is not None:
                     observe(deepcopy(_annotate(meta, event, strategy, planning)))
             require(confirmed == attempts(), "inconsistent stream decisions")
@@ -263,12 +310,10 @@ def replay(path, observe=None, *, on_commit=None, parent_path=None, on_trace=Non
                 strategy = planning["choice"]
                 calls += 1
             before = state.world
-            row = reader.take()
-            state, event = _transition(
-                meta, state, task, lambda *_: row.get("answer"), strategy
+            state, event = _request(
+                meta, state, task, strategy, len(tasks), reader=reader
             )
-            require(encode(row) == encode(event), "stream request replay mismatch")
-            calls += int(event["answer"] is not None)
+            calls += int(event["answer"] is not None) + len(event.get("drafts", []))
             event = _annotate(meta, event, strategy, planning)
             if on_trace is not None:
                 on_trace(deepcopy(event), before, state.world)
