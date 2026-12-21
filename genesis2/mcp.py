@@ -4,6 +4,7 @@ import json
 
 VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 MAX_LINE = 65536
+MAX_FRAMES = 2048
 
 
 def tool():
@@ -49,6 +50,7 @@ class Server:
     def handle(self, request):
         if (
             type(request) is not dict
+            or request.keys() - {"id", "jsonrpc", "method", "params"}
             or request.get("jsonrpc") != "2.0"
             or type(request.get("method")) is not str
         ):
@@ -66,7 +68,7 @@ class Server:
         key = request["id"]
         if type(key) not in (int, str) or len(str(key)) > 128 or key in self.seen:
             return failure(None, -32600, "Invalid or duplicate id")
-        if len(self.seen) >= 2048:
+        if len(self.seen) >= MAX_FRAMES:
             return failure(key, -32000, "Request limit reached")
         self.seen.add(key)
 
@@ -74,7 +76,7 @@ class Server:
             return dict(jsonrpc="2.0", id=key, result=result)
 
         bad = failure(key, -32602, "Invalid params")
-        if type(params) is not dict:
+        if type(params) is not dict or type(params.get("_meta", {})) is not dict:
             return bad
         if method == "ping":
             return reply({})
@@ -136,7 +138,7 @@ class Server:
         )
 
     def serve(self, source, sink):
-        while True:
+        for _ in range(MAX_FRAMES):
             line = source.readline(MAX_LINE + 1)
             if len(line) > MAX_LINE or not line.endswith(b"\n"):
                 return

@@ -66,22 +66,29 @@ class Protocol(unittest.TestCase):
         for req in [call("1"), message("notifications/initialized", None), call("2")]:
             s.handle(req)
         s.handle(handshake()[0])
-        self.assertIn("error", s.handle(call("3")))
+        self.assertIn("error", s.handle(call("3", 5)))
         self.handler.assert_not_called()
 
     def test_refuse_unknown_and_notifications(self):
         s = self.ready()
         self.assertIsNone(s.handle(call("x", None)))
-        for msg in [
-            message("tools/run"),
-            message("tools/call", name="bash", arguments={"program": "1"}),
-            message("tools/call", name="step", arguments={"program": "x", "file": "x"}),
-            call(1),
-            call("x" * 4097),
-            call("x", True),
-            message("initialize"),
-            message("tools/call", name="step", arguments={}),
-        ]:
+        for i, msg in enumerate(
+            [
+                message("tools/run"),
+                message("tools/call", name="bash", arguments={"program": "1"}),
+                message(
+                    "tools/call", name="step", arguments={"program": "x", "file": "x"}
+                ),
+                call(1),
+                call("x" * 4097),
+                call("x", True),
+                message("initialize"),
+                message("tools/call", name="step", arguments={}),
+            ],
+            start=10,
+        ):
+            if type(msg["id"]) is not bool:
+                msg["id"] = i
             with self.subTest(method=msg["method"]):
                 self.assertIn("error", s.handle(msg))
         self.handler.assert_not_called()
@@ -162,3 +169,39 @@ class Protocol(unittest.TestCase):
         self.assertTrue(a.step("(put 0 82)")["ok"])
         self.assertEqual(a.step("(out (get 0))")["output"], [82])
         self.assertEqual(b.step("(out (get 0))")["output"], [0])
+
+    def test_malformed_requests_cannot_dispatch(self):
+        s = self.ready()
+        for i, item in enumerate(
+            [
+                call("1") | {"result": {}},
+                call("1") | {"error": {}},
+                call("1") | {"other": 1},
+                call("1")
+                | {"params": dict(name="step", arguments={"program": "1"}, _meta=True)},
+                call("1")
+                | {"params": dict(name="step", arguments={"program": "1"}, task={})},
+            ],
+            start=10,
+        ):
+            with self.subTest(i=i):
+                self.assertIn("error", s.handle(item | dict(id=i)))
+        self.handler.assert_not_called()
+
+    def test_invalid_lines_and_notifications_consume_frames(self):
+        for frame in [
+            b"bad\n",
+            transcript([message("ping", None)]),
+            transcript([message("ping", 5)]),
+        ]:
+            s = self.new()
+            source = io.BytesIO(frame * 2048 + transcript(handshake() + [call("1")]))
+            s.serve(source, io.BytesIO())
+            self.assertEqual(source.tell(), 2048 * len(frame))
+            self.handler.assert_not_called()
+
+    def test_duplicate_call_id(self):
+        s = self.ready()
+        self.assertIn("result", s.handle(call("1", 2)))
+        self.assertIn("error", s.handle(call("1", 2)))
+        self.handler.assert_called_once_with("1")
