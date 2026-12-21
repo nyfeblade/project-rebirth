@@ -1,0 +1,63 @@
+"""The public record includes every client, condition and diagnostic."""
+
+from pathlib import Path
+from unittest import TestCase
+
+from genesis2 import evidence, stream_score
+
+ROOT = Path(__file__).parent / "examples" / "streams"
+CLIENTS = ("claude", "pi", "stdio", "wrapped", "opencode", "codex")
+
+
+def answers(name):
+    sheet = evidence.read_object(ROOT / (name + "-answers.json"))
+    plan = evidence.read_object(ROOT / (name + ".json"))
+    assert sheet["plan"] == plan
+    blocks = plan["blocks"]
+    desired = [[a * b] for a, b in blocks[0]["inputs"]]
+    desired.extend(vec[::-1] for vec in blocks[1]["inputs"])
+    assert sheet["outputs"] == desired
+    return sheet
+
+
+class StreamExamples(TestCase):
+    def test_panel(self):
+        observed = set()
+        for name, mode, baseline, expected in (
+            ("service", "choice", "manual", [(7, 0, 12, 0), (7, 0, 12, 3)]),
+            ("guided", "guided", "guided_manual", [(12, 10, 2, 0), (12, 0, 12, 0)]),
+        ):
+            sheet = answers(name)
+            for client in CLIENTS:
+                paths = [
+                    ROOT / "journals" / f"{client}-{suffix}.jsonl"
+                    for suffix in (mode, baseline)
+                ]
+                result = stream_score.score(paths[0], sheet, paths[1])
+                for run, metrics in zip(result["runs"], expected, strict=True):
+                    observed.add(run["digest"])
+                    self.assertEqual(run["seed"], 125)
+                    self.assertEqual(run["model"], "qwen3:8b")
+                    self.assertEqual(
+                        tuple(
+                            run["totals"][k]
+                            for k in ("correct", "automatic_correct", "calls", "failed")
+                        ),
+                        metrics,
+                    )
+        self.assertEqual(len(observed), 24)
+
+    def test_diagnostics(self):
+        folder = ROOT / "diagnostics"
+        for trial, correct, calls in (
+            ("free", 9, 12),
+            ("manual", 8, 12),
+            ("install", 12, 2),
+            ("recover", 2, 4),
+        ):
+            sheet = evidence.read_object(folder / (trial + ".json"))
+            result = stream_score.score(folder / (trial + ".jsonl"), sheet)
+            run = result["runs"][0]
+            self.assertEqual(run["seed"], 775)
+            self.assertEqual(run["totals"]["correct"], correct)
+            self.assertEqual(run["totals"]["calls"], calls)

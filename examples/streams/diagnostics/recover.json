@@ -1,0 +1,1 @@
+{"outputs":[[-18],[12],[0],[0],[3913],[186]],"plan":{"blocks":[{"goal":"Install a program in memory with store to serve the requests. Each customer sends two numbers and needs their product as one output. An empty input needs one output equal to zero.","inputs":[[6,-3],[3,4],[0,6],[],[91,43],[31,6]]}],"name":"counters","version":1},"version":1}

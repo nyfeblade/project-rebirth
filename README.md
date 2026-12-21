@@ -9,12 +9,15 @@ An operator runs a real coding client in a fresh supervised container. A separat
 Use Python 3.11 or later from this directory. The following commands run offline with the standard library. No container, model or account required.
 
 ```sh
+python3 -m genesis2 score-stream examples/streams/journals/claude-guided.jsonl examples/streams/guided-answers.json --against examples/streams/journals/claude-guided_manual.jsonl --html automation.html
 python3 -m genesis2 report examples/handoff/explicit-codex.jsonl handoff.html --parent examples/native/creation-claude.jsonl
 python3 -m genesis2 inspect examples/projects/invoice-claude.jsonl --at 1 --limit 1
 python3 -m genesis2 call examples/projects/invoice-claude.jsonl --at 1 --entry 0 --requests '[[3,4],[-23,2]]'
 python3 -m genesis2 verify examples/native/creation-claude.jsonl
 python3 -m unittest discover
 ```
+
+Open `automation.html` to step through 12 requests handled with two model decisions. The objective asked for installation. In the [matching study without that instruction](examples/streams/README.md), the model made a decision every time and missed five requests.
 
 Open `handoff.html` for an [interactive timeline](docs/v2/reports.md) of Codex invoking a program saved by Claude Code. The assignment explicitly requested that handoff.
 
