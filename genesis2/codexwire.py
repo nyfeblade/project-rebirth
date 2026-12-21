@@ -218,15 +218,48 @@ class CodexTools(ToolExchange):
     def result(self, style, data):
         ensure(self.done and not self.failed and style == "codex")
         rows = [parse_line(line) for line in data.splitlines() if line.strip()]
+        fields = {
+            "thread.started": {"type", "thread_id"},
+            "turn.started": {"type"},
+            "turn.completed": {"type", "usage"},
+            "item.started": {"type", "item"},
+            "item.completed": {"type", "item"},
+        }
         ensure(
-            all(not r.keys() - {"type", "thread_id", "usage", "item"} for r in rows),
+            all(
+                type(r.get("type")) is str and set(r) == fields.get(r["type"])
+                for r in rows
+            ),
             "unexpected Codex event fields",
         )
-        ensure(rows and rows[0].get("type") == "thread.started")
+        ensure(
+            rows
+            and rows[0]["type"] == "thread.started"
+            and type(rows[0]["thread_id"]) is str
+            and rows[0]["thread_id"]
+        )
+        ensure(rows[-1]["type"] == "turn.completed")
+        usage = rows[-1]["usage"]
+        ensure(
+            type(usage) is dict
+            and set(usage)
+            == {
+                "input_tokens",
+                "output_tokens",
+                "cached_input_tokens",
+                "cache_write_input_tokens",
+                "reasoning_output_tokens",
+            }
+            and all(type(n) is int and n >= 0 for n in usage.values()),
+            "unexpected usage",
+        )
         if len(rows) > 1 and rows[1].get("type") == "item.completed":
             item = rows.pop(1).get("item")
             ensure(
                 type(item) is dict
+                and set(item) == {"type", "message", "severity", "id"}
+                and type(item["message"]) is str
+                and type(item["id"]) is str
                 and item.get("type") == "error"
                 and item.get("severity") == "warning"
             )
@@ -268,6 +301,14 @@ class CodexTools(ToolExchange):
                 ),
                 "Codex event output mismatch",
             )
+        final = rows[-2].get("item")
+        ensure(
+            type(final) is dict
+            and set(final) == {"id", "text", "type"}
+            and type(final["id"]) is str
+            and final["id"] not in ids,
+            "conflicting final item",
+        )
         rest = b"\n".join(json.dumps(r).encode("ascii") for r in rows[:2] + rows[-2:])
         ensure(answer(style, rest) == ACK, "Codex acknowledgement mismatch")
         return dict(kind="done", steps=self.steps)

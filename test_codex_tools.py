@@ -62,7 +62,7 @@ ITEM = dict(
     status="in_progress",
 )
 END: list[dict] = [
-    dict(type="thread.started"),
+    dict(type="thread.started", thread_id="thread"),
     dict(type="turn.started"),
     dict(type="item.started", item=ITEM),
     dict(
@@ -75,8 +75,17 @@ END: list[dict] = [
             ),
         ),
     ),
-    dict(type="item.completed", item=dict(type="agent_message", text=ACK)),
-    dict(type="turn.completed"),
+    dict(type="item.completed", item=dict(type="agent_message", text=ACK, id="final")),
+    dict(
+        type="turn.completed",
+        usage=dict(
+            input_tokens=12,
+            output_tokens=8,
+            cached_input_tokens=0,
+            cache_write_input_tokens=0,
+            reasoning_output_tokens=0,
+        ),
+    ),
 ]
 PATH = "/v1/responses"
 
@@ -185,5 +194,18 @@ class CodexDispatch(unittest.TestCase):
         for idx in range(len(END)):
             events = deepcopy(END)
             events[idx]["error"] = "failed"
+            with self.assertRaises(Refused):
+                ex.result("codex", lines(events))
+
+    def test_nested_conflict(self):
+        ex = self.called()
+        ex.post(PATH, FINAL)
+        for i, change in [
+            (-1, dict(item=dict(type="error", severity="error"))),
+            (-2, dict(item=END[-2]["item"] | dict(error="failed"))),
+            (-1, dict(usage={"error": "failed"})),
+        ]:
+            events = deepcopy(END)
+            events[i].update(change)
             with self.assertRaises(Refused):
                 ex.result("codex", lines(events))
