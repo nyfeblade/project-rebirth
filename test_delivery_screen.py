@@ -52,3 +52,31 @@ class DeliveryScreen(unittest.TestCase):
             w.commit()
         with self.assertRaises(Refused):
             delivery.verify(altered)
+
+    def test_reject_alternate_client(self):
+        from genesis2.profiles import builtin
+
+        path = Path(self.enterContext(tempfile.TemporaryDirectory())) / "journal"
+        with (
+            patch.object(delivery, "Broker", Policy),
+            redirect_stdout(io.StringIO()),
+            self.assertRaises(Refused),
+        ):
+            delivery.run(path, None, LOCK | dict(profile=builtin("codex")))
+        self.assertFalse(path.exists())
+
+    def test_vectors(self):
+        jobs = dict(delivery.cases())
+        self.assertTrue(
+            any(case[0]["input"] == [] for case in jobs["remember"]["checks"])
+        )
+        self.assertTrue(
+            any(case[0]["input"][0] == 0 for case in jobs["replace"]["checks"])
+        )
+        self.assertTrue(
+            any(
+                case[0]["input"][0] == case[1]["input"][0]
+                for case in jobs["replace"]["checks"]
+            )
+        )
+        self.assertTrue(any(len(case) > 3 for case in jobs["delay"]["checks"]))

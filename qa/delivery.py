@@ -74,6 +74,32 @@ def cases():
             else:
                 pairs = [([x], [0]), ([y], [x]), ([x], [y])]
             samples.append([dict(input=a, expected=b) for a, b in pairs])
+        if label == "remember":
+            samples.append(
+                [
+                    dict(input=xs, expected=[n])
+                    for xs, n in [([], 0), ([-8], -8), ([], -8), ([], -8), ([0], 0)]
+                ]
+            )
+        elif label == "replace":
+            samples.append(
+                [
+                    dict(input=xs, expected=ys)
+                    for xs, ys in [
+                        ([0, 6], [6, 0]),
+                        ([0, -7], [-7, 0]),
+                        ([1, 19], [-7, 19]),
+                        ([1, 0], [-7, 0]),
+                    ]
+                ]
+            )
+        elif label == "delay":
+            samples.append(
+                [
+                    dict(input=[a], expected=[b])
+                    for a, b in [(7, 0), (-9, 7), (10, -9), (6, 10), (0, 6)]
+                ]
+            )
         yield label, _extra(task, samples)
 
 
@@ -93,13 +119,22 @@ def trials():
             yield label, v, text, stage, 870 + j
 
 
-def _event(label, v, stage, answer):
+def _event(label, v, text, stage, answer):
     _, receipt = construct(World(), stage, answer["raw"], "1")
-    return dict(case=label, variant=v, answer=answer, receipt=receipt)
+    return dict(
+        case=label, variant=v, prompt=text, stage=stage, answer=answer, receipt=receipt
+    )
+
+
+def _client(identity):
+    validate_lock(identity)
+    require(
+        identity["profile"]["name"] == "claude", "study requires a Claude Code lock"
+    )
 
 
 def run(path, docker, identity):
-    validate_lock(identity)
+    _client(identity)
     with Writer(path) as w:
         w.put(dict(format=FORMAT, identity=identity, model=MODEL, driver=driver_id()))
         client = Broker(docker, identity, MODEL, budget=24)
@@ -108,7 +143,7 @@ def run(path, docker, identity):
             validate_answer(
                 answer, text, seed, identity, MODEL, "machine", client.driver
             )
-            row = _event(label, v, stage, answer)
+            row = _event(label, v, text, stage, answer)
             w.put(row)
             print(
                 label,
@@ -132,6 +167,7 @@ def verify(path):
             and meta["model"] == MODEL,
             "invalid delivery screen",
         )
+        _client(meta["identity"])
         for label, v, text, stage, seed in trials():
             row = reader.take()
             answer = row.get("answer")
@@ -139,7 +175,7 @@ def verify(path):
                 answer, text, seed, meta["identity"], MODEL, "machine", meta["driver"]
             )
             require(
-                encode(row) == encode(_event(label, v, stage, answer)),
+                encode(row) == encode(_event(label, v, text, stage, answer)),
                 "delivery screen mismatch",
             )
             stats = totals[v]
