@@ -66,3 +66,16 @@ class SavedDeliveries(unittest.TestCase):
             sum(r["receipt"]["error"] == "unknown or missing operator" for r in rows),
             10,
         )
+
+    def test_edits(self):
+        path = BASE / "projects" / "edits-codex.jsonl"
+        rows = []
+        r = reports.summarize(path, observe=rows.append)
+        self.assertEqual(r["mission"], "edits")
+        self.assertEqual(r["client"], "codex")
+        self.assertEqual(r["config"]["seed"], 129)
+        self.assertEqual(
+            {row["arm"] for row in rows}, {"build", "empty", "inherit", "equipped"}
+        )
+        self.assertEqual(sum(s["tasks"] for s in r["arms"].values()), 8)
+        self.assertEqual(sum(s["passed"] for s in r["arms"].values()), 0)
