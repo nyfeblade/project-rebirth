@@ -2,10 +2,13 @@
 
 from pathlib import Path
 import re
+import os
 
 from . import challenge
-from .evidence import read_object
-from .isolation import Refused
+from .evidence import read_object, new_file
+from .report import render
+from .timeline import MAX_BYTES
+from .isolation import Refused, require
 
 
 def commands(subs):
@@ -21,6 +24,12 @@ def commands(subs):
         required=True,
         help="retained serial or end, then a colon and cell address. Repeat for 1 to 4 tools",
     )
+    p.add_argument(
+        "--html",
+        type=Path,
+        metavar="FILE",
+        help="create private offline comparison in a new file",
+    )
     p.add_argument("--world", type=int, default=1)
     p.add_argument("--parent", type=Path, help="verify the immediate parent checkpoint")
 
@@ -35,13 +44,22 @@ def selection(value):
 
 def dispatch(a):
     tools = [selection(v) for v in a.tool]
-    return challenge.assess(
+    result = challenge.assess(
         a.log,
         read_object(a.suite, challenge.MAX_BYTES),
         tools,
         world=a.world,
         parent=a.parent,
     )
+    if a.html is not None:
+        document = render(result, challenge=True).encode()
+        require(len(document) <= MAX_BYTES, "tool report exceeds 8 MiB")
+        with new_file(a.html) as out:
+            out.write(document)
+            out.flush()
+            os.fsync(out.fileno())
+        result["html_created"] = True
+    return result
 
 
 def display(data):
@@ -62,7 +80,7 @@ def display(data):
         origin = tool["origin"]
         if origin["sha256"] is not None:
             print(
-                f"Source {origin['sha256']} · {origin['bytes']} bytes · first writer {origin['first_writer']} · {origin['author_count']} writers"
+                f"Source {origin['sha256']} · {origin['bytes']} bytes · first writer {origin['first_writer']} · {origin['author_count']} writer{'s' if origin['author_count'] != 1 else ''}"
             )
         else:
             print("No readable source at this entry")
@@ -87,3 +105,5 @@ def display(data):
                 for key in ("chained", "reset")
             ]
             print(f"  {case['name']} · chained {scores[0]}/{n} · reset {scores[1]}/{n}")
+    if data.get("html_created"):
+        print("Offline comparison created")

@@ -66,7 +66,7 @@ python3 -m genesis2 stream claude.lock examples/streams/service.json service.jso
 Use [challenge](docs/v2/challenge.md) to test the stored programs on eight fresh inputs. Compare the two versions at address 100 without launching a model.
 
 ```sh
-python3 -m genesis2 challenge examples/streams/planning/once-first.jsonl examples/challenge/services.json --tool 1:100 --tool 7:100
+python3 -m genesis2 challenge examples/streams/planning/once-first.jsonl examples/challenge/services.json --tool 1:100 --tool 7:100 --html ToolTrials.html
 ```
 
 ## Can it prepare for future work?

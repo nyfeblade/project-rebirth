@@ -16,9 +16,11 @@ def _hash(text):
     return base64.b64encode(hashlib.sha256(text.encode()).digest()).decode("ascii")
 
 
-def render(page, *, score=False):
+def render(page, *, score=False, challenge=False):
     assets = ASSETS / "score" if score else ASSETS
     title = "Stream assessment" if score else "World report"
+    if challenge:
+        assets, title = ASSETS / "challenge", "Tool trials"
     css = (assets / "style.css").read_text(encoding="utf-8")
     body = (assets / "body.html").read_text(encoding="utf-8")
     script = (assets / "viewer.js").read_text(encoding="utf-8")

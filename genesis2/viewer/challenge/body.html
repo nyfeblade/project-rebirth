@@ -1,0 +1,39 @@
+<header>
+ <div class="logo"><svg width="24" height="24" viewBox="0 0 25 25" aria-hidden="true"><path fill="currentColor" d="M0 0h11v11H0zM14 0h11v11H14zM0 14h11v11H0z"/><circle cx="19.5" cy="19.5" r="5.5" fill="#f4a361"/></svg>Genesis <span>Tool trials</span></div>
+ <button id="about">Evidence <span aria-hidden="true">↗</span></button>
+</header>
+<noscript>Enable JavaScript for this offline report.</noscript>
+<main>
+ <div class="intro">
+  <div><div class="kicker" id="source"></div><h1 id="title"></h1></div>
+  <div class="modes" role="group" aria-label="State between requests">
+   <button id="chained" aria-pressed="true">Chained</button>
+   <button id="reset" aria-pressed="false">Reset</button>
+  </div>
+ </div>
+ <p id="mode" aria-live="polite"></p>
+ <section id="totals" aria-label="Summary by checkpoint"></section>
+ <section class="panel">
+  <div class="apart">
+   <h2>Coverage by request</h2>
+   <div id="legend"><span class="pass">✓ Correct</span><span class="wrong">× Wrong</span><span class="fault">! Fault</span></div>
+  </div>
+  <div id="grid" aria-label="Select a request" role="group"></div>
+  <div id="pairs"></div>
+ </section>
+ <section class="panel">
+  <div class="apart">
+   <h2 id="request" aria-live="polite"></h2>
+   <div class="controls"><button id="prev" aria-label="Previous request">←</button><span id="count"></span><button id="next" aria-label="Next request">→</button></div>
+  </div>
+  <div id="vectors"></div>
+  <div id="results"></div>
+ </section>
+ <footer id="footer"></footer>
+</main>
+<dialog id="proof" aria-labelledby="heading">
+ <div class="apart"><h2 id="heading">Evidence</h2><form method="dialog"><button>Close</button></form></div>
+ <p>Genesis replayed the complete journal before running these trials. Digests identify the recorded data. The journal is unsigned and does not prove authorship.</p>
+ <dl id="hashes"></dl>
+ <p>The first writer shown is the last writer of the first source byte. The writer count includes the terminator. The entry digest covers only the top-level program. Other cells can affect behavior even when this digest stays the same.</p>
+</dialog>
