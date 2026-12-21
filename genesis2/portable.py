@@ -30,6 +30,8 @@ class PortableResult:
 
     def result(self, style, data):
         ensure(self.done and not self.failed and style in ("text", "json"))
+        if style == "json":
+            ensure(len(data.splitlines()) == 1, "expected one final record")
         ensure(answer(style, data) == ACK, "client acknowledgement mismatch")
         return dict(kind="done", steps=self.steps)
 

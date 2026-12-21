@@ -135,3 +135,17 @@ class Portable(unittest.TestCase):
         r = reports.summarize(script.log)
         self.assertEqual(r["dispatch"], "portable-stdio-step-1")
         self.assertEqual(r["client"], "myclient")
+
+    def test_no_blank_final_records(self):
+        with self.assertRaises(Refused):
+            self.stdio(lines(FIRST, CALL, NEXT, ACKED) + b"\n\n")
+
+    def test_transport_only_claim(self):
+        p = PROFILE | dict(protocol="messages", tool_loop="mcp")
+        h = header(
+            LOCK | dict(profile=p),
+            MODEL,
+            dict(steps=1, seed=7, goal="Task", inputs=[]),
+            "a" * 64,
+        )
+        self.assertEqual(h["dispatch"], "portable-messages-contract-1")

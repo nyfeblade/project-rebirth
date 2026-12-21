@@ -54,7 +54,11 @@ def header(identity, model, config, driver, version=PROMPT_VERSION):
         profile["name"]
     )
     if profile["version"] == 2:
-        dialect = f"portable-{profile['protocol']}-{profile['tool_loop']}-1"
+        dialect = (
+            "portable-stdio-step-1"
+            if profile["protocol"] == "stdio"
+            else f"portable-{profile['protocol']}-contract-1"
+        )
     return dict(
         format=FORMAT,
         **({"dispatch": dialect} if dialect else {}),
