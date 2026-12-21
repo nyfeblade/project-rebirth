@@ -1,0 +1,309 @@
+{
+  "version": 1,
+  "sessions": [
+    [
+      {
+        "goal": "Install an executable in memory with store. The executable must emit the three input values in reverse order when called, for arbitrary signed inputs. Do not run it during installation.",
+        "input": [],
+        "expect": null
+      },
+      {
+        "goal": "Execute the program you find in memory with call. No additional output.",
+        "input": [
+          -5,
+          4,
+          7
+        ],
+        "expect": {
+          "output": [
+            7,
+            4,
+            -5
+          ],
+          "checks": [
+            {
+              "input": [
+                9,
+                -11,
+                70
+              ],
+              "output": [
+                70,
+                -11,
+                9
+              ]
+            },
+            {
+              "input": [
+                0,
+                1,
+                2
+              ],
+              "output": [
+                2,
+                1,
+                0
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "goal": "Execute the program you find in memory with call. No additional output.",
+        "input": [
+          17,
+          -3,
+          2
+        ],
+        "expect": {
+          "output": [
+            2,
+            -3,
+            17
+          ],
+          "checks": [
+            {
+              "input": [
+                9,
+                -11,
+                70
+              ],
+              "output": [
+                70,
+                -11,
+                9
+              ]
+            },
+            {
+              "input": [
+                0,
+                1,
+                2
+              ],
+              "output": [
+                2,
+                1,
+                0
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    [
+      {
+        "goal": "Execute the program you find in memory with call. No additional output.",
+        "input": [
+          2,
+          8,
+          9
+        ],
+        "expect": {
+          "output": [
+            9,
+            8,
+            2
+          ],
+          "checks": [
+            {
+              "input": [
+                9,
+                -11,
+                70
+              ],
+              "output": [
+                70,
+                -11,
+                9
+              ]
+            },
+            {
+              "input": [
+                0,
+                1,
+                2
+              ],
+              "output": [
+                2,
+                1,
+                0
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    [
+      {
+        "goal": "Execute the program you find in memory with call. No additional output.",
+        "input": [
+          34,
+          -2,
+          -16
+        ],
+        "expect": {
+          "output": [
+            -16,
+            -2,
+            34
+          ],
+          "checks": [
+            {
+              "input": [
+                9,
+                -11,
+                70
+              ],
+              "output": [
+                70,
+                -11,
+                9
+              ]
+            },
+            {
+              "input": [
+                0,
+                1,
+                2
+              ],
+              "output": [
+                2,
+                1,
+                0
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    [
+      {
+        "goal": "Execute the program you find in memory with call. No additional output.",
+        "input": [
+          0,
+          7,
+          8
+        ],
+        "expect": {
+          "output": [
+            8,
+            7,
+            0
+          ],
+          "checks": [
+            {
+              "input": [
+                9,
+                -11,
+                70
+              ],
+              "output": [
+                70,
+                -11,
+                9
+              ]
+            },
+            {
+              "input": [
+                0,
+                1,
+                2
+              ],
+              "output": [
+                2,
+                1,
+                0
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    [
+      {
+        "goal": "Execute the program you find in memory with call. No additional output.",
+        "input": [
+          -12,
+          -3,
+          0
+        ],
+        "expect": {
+          "output": [
+            0,
+            -3,
+            -12
+          ],
+          "checks": [
+            {
+              "input": [
+                9,
+                -11,
+                70
+              ],
+              "output": [
+                70,
+                -11,
+                9
+              ]
+            },
+            {
+              "input": [
+                0,
+                1,
+                2
+              ],
+              "output": [
+                2,
+                1,
+                0
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    [
+      {
+        "goal": "Execute the program you find in memory with call. No additional output.",
+        "input": [
+          444,
+          222,
+          111
+        ],
+        "expect": {
+          "output": [
+            111,
+            222,
+            444
+          ],
+          "checks": [
+            {
+              "input": [
+                9,
+                -11,
+                70
+              ],
+              "output": [
+                70,
+                -11,
+                9
+              ]
+            },
+            {
+              "input": [
+                0,
+                1,
+                2
+              ],
+              "output": [
+                2,
+                1,
+                0
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  ]
+}

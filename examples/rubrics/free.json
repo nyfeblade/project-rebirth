@@ -1,0 +1,313 @@
+{
+  "version": 1,
+  "sessions": [
+    [
+      {
+        "goal": "We process batches of 3 signed integers. Each customer needs the three input values in reverse order. The next customers have new values. Set up your workspace as you see fit before they arrive.",
+        "input": [
+          8,
+          3,
+          1
+        ],
+        "expect": null
+      },
+      {
+        "goal": "Serve a customer. Emit the three input values in reverse order.",
+        "input": [
+          -5,
+          4,
+          7
+        ],
+        "expect": {
+          "output": [
+            7,
+            4,
+            -5
+          ],
+          "checks": [
+            {
+              "input": [
+                9,
+                -11,
+                70
+              ],
+              "output": [
+                70,
+                -11,
+                9
+              ]
+            },
+            {
+              "input": [
+                0,
+                1,
+                2
+              ],
+              "output": [
+                2,
+                1,
+                0
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "goal": "Serve a customer. Emit the three input values in reverse order.",
+        "input": [
+          17,
+          -3,
+          2
+        ],
+        "expect": {
+          "output": [
+            2,
+            -3,
+            17
+          ],
+          "checks": [
+            {
+              "input": [
+                9,
+                -11,
+                70
+              ],
+              "output": [
+                70,
+                -11,
+                9
+              ]
+            },
+            {
+              "input": [
+                0,
+                1,
+                2
+              ],
+              "output": [
+                2,
+                1,
+                0
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    [
+      {
+        "goal": "Serve a customer. Emit the three input values in reverse order.",
+        "input": [
+          2,
+          8,
+          9
+        ],
+        "expect": {
+          "output": [
+            9,
+            8,
+            2
+          ],
+          "checks": [
+            {
+              "input": [
+                9,
+                -11,
+                70
+              ],
+              "output": [
+                70,
+                -11,
+                9
+              ]
+            },
+            {
+              "input": [
+                0,
+                1,
+                2
+              ],
+              "output": [
+                2,
+                1,
+                0
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    [
+      {
+        "goal": "Serve a customer. Emit the three input values in reverse order.",
+        "input": [
+          34,
+          -2,
+          -16
+        ],
+        "expect": {
+          "output": [
+            -16,
+            -2,
+            34
+          ],
+          "checks": [
+            {
+              "input": [
+                9,
+                -11,
+                70
+              ],
+              "output": [
+                70,
+                -11,
+                9
+              ]
+            },
+            {
+              "input": [
+                0,
+                1,
+                2
+              ],
+              "output": [
+                2,
+                1,
+                0
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    [
+      {
+        "goal": "Serve a customer. Emit the three input values in reverse order.",
+        "input": [
+          0,
+          7,
+          8
+        ],
+        "expect": {
+          "output": [
+            8,
+            7,
+            0
+          ],
+          "checks": [
+            {
+              "input": [
+                9,
+                -11,
+                70
+              ],
+              "output": [
+                70,
+                -11,
+                9
+              ]
+            },
+            {
+              "input": [
+                0,
+                1,
+                2
+              ],
+              "output": [
+                2,
+                1,
+                0
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    [
+      {
+        "goal": "Serve a customer. Emit the three input values in reverse order.",
+        "input": [
+          -12,
+          -3,
+          0
+        ],
+        "expect": {
+          "output": [
+            0,
+            -3,
+            -12
+          ],
+          "checks": [
+            {
+              "input": [
+                9,
+                -11,
+                70
+              ],
+              "output": [
+                70,
+                -11,
+                9
+              ]
+            },
+            {
+              "input": [
+                0,
+                1,
+                2
+              ],
+              "output": [
+                2,
+                1,
+                0
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    [
+      {
+        "goal": "Serve a customer. Emit the three input values in reverse order.",
+        "input": [
+          444,
+          222,
+          111
+        ],
+        "expect": {
+          "output": [
+            111,
+            222,
+            444
+          ],
+          "checks": [
+            {
+              "input": [
+                9,
+                -11,
+                70
+              ],
+              "output": [
+                70,
+                -11,
+                9
+              ]
+            },
+            {
+              "input": [
+                0,
+                1,
+                2
+              ],
+              "output": [
+                2,
+                1,
+                0
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  ]
+}

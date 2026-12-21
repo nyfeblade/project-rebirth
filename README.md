@@ -70,6 +70,7 @@ A mission test runs with the inherited memory, a blank machine and an operator-p
 ## Choose a path
 
 - [Run a series](docs/v2/series.md) of up to 64 fresh supervised clients sharing only the machine memory. Replay all handoffs offline with `python3 -m genesis2 verify-series examples/series/explicit`.
+- [Check declared outputs](docs/v2/assessment.md) on the original memory and on a blank machine. Compare the recorded program on extra inputs without another model call.
 - [Operate and troubleshoot](docs/v2/operations.md) or [connect a different harness](docs/v2/clients.md).
 - [Use MCP](docs/v2/tools.md) from an external client. This isolates only the temporary world. An external client retains its ordinary permissions and does not qualify as supervised.
 - [Explore the machine](docs/v2/machine.md), [design an objective](docs/v2/objectives.md) and [interpret results](docs/v2/worlds.md).

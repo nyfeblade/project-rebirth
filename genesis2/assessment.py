@@ -7,7 +7,7 @@ import stat
 from . import interactive, series
 from .evidence import digest, read_object
 from .isolation import require
-from .machine import VECTOR
+from .machine import VECTOR, execute
 from .objectives import _vector
 from .transport import encode
 
@@ -25,7 +25,20 @@ def _session(path, parent=None):
     actions = []
 
     def trace(row, before, after):
-        actions.append((row, before.cells))
+        # Retain no raw answers, VM call logs or writer arrays across sessions.
+        receipt = row["receipt"]
+        action = dict(
+            index=row["index"],
+            step=row.get("step"),
+            advanced=row.get("advanced"),
+            program=row["program"],
+            committed=receipt["committed"],
+            prior_calls=sum(entry["count"] for entry in receipt["reused"]),
+            fuel=receipt["fuel"],
+            output=receipt["output"],
+            tokens=row["answer"]["input"] + row["answer"]["output"],
+        )
+        actions.append((action, before.cells))
 
     result = interactive.replay(path, on_trace=trace, parent_path=parent)
     config = result.header["config"]
@@ -160,22 +173,46 @@ def _bind(sessions, sheet):
     require(checks <= MAX_CHECKS, "at most 256 additional checks")
 
 
+def _probe(program, inputs, target, cells=None):
+    outcome = execute(program, inputs, cells)
+    return dict(
+        match=outcome["ok"] and outcome["output"] == target,
+        ok=outcome["ok"],
+        output=outcome["output"],
+        error=outcome["error"],
+        fuel=outcome["fuel"],
+    )
+
+
 def _job(n, j, mode, item, actions):
     expected = item["expect"]
-    selected = None
-    commits = tokens = fuel = 0
+    selected = memory = None
+    commits = tokens = fuel = prior = 0
     earlier = False
     for event, cells in actions:
-        receipt = event["receipt"]
-        tokens += event["answer"]["input"] + event["answer"]["output"]
-        fuel += receipt["fuel"]
-        if receipt["committed"]:
+        tokens += event["tokens"]
+        fuel += event["fuel"]
+        prior += event["prior_calls"]
+        if event["committed"]:
             commits += 1
             if mode == "fixed" or event["advanced"]:
-                selected = event
-            elif expected is not None and receipt["output"] == expected["output"]:
+                selected, memory = event, cells
+            elif expected is not None and event["output"] == expected["output"]:
                 earlier = True
-    output = selected["receipt"]["output"] if selected else None
+    output = selected["output"] if selected else None
+    checks = []
+    blank = None
+    if selected is not None and expected is not None:
+        program = selected["program"]
+        blank = _probe(program, item["input"], expected["output"])
+        for case in expected["checks"]:
+            inputs, target = case["input"], case["output"]
+            checks.append(
+                dict(
+                    original=_probe(program, inputs, target, memory),
+                    blank=_probe(program, inputs, target),
+                )
+            )
     if expected is None:
         status = "unscored"
     elif not actions:
@@ -198,6 +235,13 @@ def _job(n, j, mode, item, actions):
         action=selected["index"] if selected else None,
         output=output,
         earlier_match=earlier,
+        prior_calls=prior,
+        requested=len(expected["checks"]) if expected else 0,
+        blank=blank,
+        checks=checks,
+        blank_fuel=(blank["fuel"] if blank else 0)
+        + sum(c["blank"]["fuel"] for c in checks),
+        check_fuel=sum(c["original"]["fuel"] for c in checks),
     )
 
 
@@ -208,12 +252,25 @@ def assess(path, sheet, *, parent=None):
     for n, (session, group) in enumerate(zip(sessions, sheet["sessions"]), 1):
         for j, (item, actions) in enumerate(zip(group, session["jobs"]), 1):
             jobs.append(_job(n, j, session["mode"], item, actions))
+    checks = [c for r in jobs for c in r["checks"]]
     totals = dict(
         calls=sum(r["attempts"] for r in jobs),
         tokens=sum(r["tokens"] for r in jobs),
         fuel=sum(r["fuel"] for r in jobs),
         scored=sum(r["status"] != "unscored" for r in jobs),
         matched=sum(r["status"] == "match" for r in jobs),
+        prior_calls=sum(r["prior_calls"] for r in jobs),
+        requires_memory=sum(
+            r["status"] == "match" and not r["blank"]["match"] for r in jobs
+        ),
+        checks=sum(r["requested"] for r in jobs),
+        tested=len(checks),
+        passed=sum(c["original"]["match"] for c in checks),
+        check_requires_memory=sum(
+            c["original"]["match"] and not c["blank"]["match"] for c in checks
+        ),
+        check_fuel=sum(r["check_fuel"] for r in jobs),
+        blank_fuel=sum(r["blank_fuel"] for r in jobs),
     )
     return dict(
         ok=True,

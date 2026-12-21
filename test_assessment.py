@@ -1,6 +1,7 @@
 """An operator oracle must never modify or retroactively grade an open session."""
 
 from copy import deepcopy
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -212,3 +213,139 @@ class Outcomes(unittest.TestCase):
             )
             self.assertEqual([r["attempts"] for r in rows], [1, 0, 2, 1])
             self.assertEqual([r["commits"] for r in rows], [1, 0, 0, 0])
+
+
+class Dependence(unittest.TestCase):
+    def test_same_answers_different_mechanisms(self):
+        for path in (INSTALL, FREE):
+            expected = sheet(path)
+            for group in expected["sessions"]:
+                for item in group:
+                    if item["expect"] is not None:
+                        item["expect"]["checks"] = [
+                            dict(input=[9, -11, 70], output=[70, -11, 9]),
+                            dict(input=[0, 1, 2], output=[2, 1, 0]),
+                        ]
+            result = assessment.assess(path, expected)
+            totals = result["totals"]
+            self.assertEqual(totals["checks"], 14)
+            self.assertEqual(totals["tested"], 14)
+            self.assertEqual(totals["passed"], 14)
+            self.assertEqual(totals["requires_memory"], 7 if path == INSTALL else 0)
+            self.assertEqual(
+                totals["check_requires_memory"], 14 if path == INSTALL else 0
+            )
+            self.assertEqual(totals["prior_calls"], 7 if path == INSTALL else 0)
+            self.assertEqual(
+                totals["check_fuel"], 14 * (144 if path == INSTALL else 10)
+            )
+            self.assertEqual(
+                totals["blank_fuel"], sum(r["blank_fuel"] for r in result["jobs"])
+            )
+            self.assertIsNone(result["jobs"][0]["blank"])
+            for job in result["jobs"][1:]:
+                self.assertEqual(job["blank"]["match"], path == FREE)
+                self.assertEqual(job["blank"]["ok"], path == FREE)
+                self.assertEqual(job["checks"][1]["original"]["output"], [2, 1, 0])
+                self.assertEqual(job["checks"][1]["blank"]["match"], path == FREE)
+
+    def test_probes_use_fresh_copies_of_pre_action_memory(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "run"
+            first = next(series.slots(header()))
+            program = "(do (out (+ (get 22) (in 0))) (put 22 100))"
+            synthetic(
+                path,
+                first,
+                [
+                    dict(program="(put 22 16)", finish=False),
+                    dict(program=program, finish=True),
+                ],
+            )
+            before = path.read_bytes()
+            obj = assessment.rubric(path)
+            item = obj["sessions"][0][0]
+            item["expect"] = dict(
+                output=[71],
+                checks=[
+                    dict(input=[3], output=[19]),
+                    dict(input=[0], output=[16]),
+                    dict(input=[], output=[]),
+                ],
+            )
+            result = assessment.assess(path, obj)
+            self.assertEqual(result["totals"]["matched"], 1)
+            self.assertEqual(result["totals"]["passed"], 2)
+            self.assertEqual(result["totals"]["prior_calls"], 0)
+            job = result["jobs"][0]
+            self.assertEqual(job["blank"]["output"], [55])
+            self.assertEqual(
+                [c["original"]["output"] for c in job["checks"]], [[19], [16], []]
+            )
+            self.assertFalse(job["checks"][-1]["original"]["match"])
+            self.assertEqual(result, assessment.assess(path, obj))
+            self.assertEqual(path.read_bytes(), before)
+            self.assertEqual(interactive.replay(path).worlds[0].cells[22], 100)
+
+    def test_no_selection_and_mismatch(self):
+        obj = sheet(REVERSE)
+        for item in obj["sessions"][0]:
+            item["expect"] = dict(
+                output=[0], checks=[dict(input=[0, 0, 0], output=[0, 0, 0])]
+            )
+        result = assessment.assess(REVERSE, obj)
+        totals = result["totals"]
+        self.assertEqual(
+            (totals["checks"], totals["tested"], totals["passed"]), (3, 2, 0)
+        )
+        self.assertEqual(result["jobs"][0]["requested"], 1)
+        self.assertEqual(result["jobs"][0]["checks"], [])
+        self.assertIsNone(result["jobs"][0]["blank"])
+        self.assertFalse(result["jobs"][1]["blank"]["match"])
+        self.assertEqual(totals["requires_memory"], 0)
+
+    def test_max_analysis_budget(self):
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            slot = PLAN["sessions"][-1]
+            meta = header(dict(PLAN, sessions=[slot] * 17))
+            parent = None
+            with Writer(folder / series.INDEX) as writer:
+                writer.put(meta)
+                for n, s in enumerate(series.slots(meta), 1):
+                    sig, parent = synthetic(
+                        series.location(folder, n),
+                        s | dict(parent=parent),
+                        [dict(program="(out (in 0))")],
+                    )
+                    writer.put(dict(index=n, digest=sig))
+                writer.commit()
+            obj = assessment.rubric(folder)
+            for group in obj["sessions"]:
+                group[0]["expect"] = dict(
+                    output=[55], checks=[dict(input=[i], output=[i]) for i in range(16)]
+                )
+            with self.assertRaises(Refused):
+                assessment.assess(folder, obj)
+            obj["sessions"][-1][0]["expect"]["checks"] = []
+            self.assertEqual(assessment.assess(folder, obj)["totals"]["passed"], 256)
+
+
+class Published(unittest.TestCase):
+    def test_complete_rubrics(self):
+        for path in (INSTALL, FREE):
+            source = ROOT / "rubrics" / f"{path.name}.json"
+            obj = json.loads(source.read_text())
+            result = assessment.assess(path, obj)
+            stats = result["totals"]
+            self.assertEqual(stats["matched"], 7)
+            self.assertEqual(stats["tested"], 14)
+            self.assertEqual(stats["passed"], 14)
+            self.assertEqual(
+                stats["check_requires_memory"], 14 if path == INSTALL else 0
+            )
+        obj = json.loads((ROOT / "rubrics" / "reversal.json").read_text())
+        result = assessment.assess(REVERSE, obj)
+        self.assertEqual(result["totals"]["matched"], 0)
+        self.assertTrue(result["jobs"][1]["earlier_match"])
+        self.assertEqual(result["totals"]["passed"], 0)
