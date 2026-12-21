@@ -72,10 +72,11 @@ function render(){
   write("mode",mode==="fixture"?"Fixture · scripted":mode||"");
   write("identity",[text(info.model),text(info.client),info.workers?count(info.workers)+(info.workers===1?" worker":" workers"):""].filter(Boolean).join(" · ")||"Waiting for a session");
   write("seed",info.jobs?"Seed "+count(info.seed)+" · "+count(info.jobs)+" jobs":"");
-  write("notice",text(end?.reason)||(!connected&&!offline?"Waiting for the event feed. Showing the last available snapshot.":""));
+  write("notice",end?.complete===true?"":text(end?.reason)||(!connected&&!offline?"Waiting for the event feed. Showing the last available snapshot.":""));
   $("notice").hidden=!$("notice").textContent;
   let usd=0,seconds=0;
   for(const [arm,c] of Object.entries(cards)){
+    c.card.hidden=Array.isArray(info.arms)&&!info.arms.includes(arm);
     const jobs=new Map();
     let tokens=0,spent=0;
     for(let i=0;i<=cursor;i++){
@@ -91,7 +92,7 @@ function render(){
     c.rate.textContent=jobs.size?Math.round(100*passed/jobs.size)+"% correct":"No final results";
     c.tokens.textContent=count(tokens)+" tokens · "+spent+(spent===1?" action":" actions");
   }
-  write("total","Through selected action · "+seconds.toFixed(1)+" s · $"+usd.toFixed(4)+" reported · Scores count final jobs only");
+  write("total","Through selected action · "+seconds.toFixed(1)+" s · $"+usd.toFixed(4)+" estimated · Scores count final jobs only");
   write("position",n?"Action "+(cursor+1)+" / "+n:"No actions");
   $("timeline").max=Math.max(n,1);$("timeline").value=cursor+1;
   $("timeline").disabled=n<2;
@@ -107,8 +108,18 @@ function render(){
   write("result",a?a.final===true?a.passed===true?"Passed":"Missed":"Attempt":"");
   $("result").hidden=!a;
   $("result").className=a && (a.ok!==true || (a.final===true&&a.passed!==true))?"warn":"";
+  const op=info.history?["Approve","Revise","Recall","Merge","Recall pair"][a?.inputs?.[0]]:null;
+  write("request",op?op+"  ·  Customer "+count(a.job):"");
   write("goal",a?text(a.goal):end||offline?"No actions recorded.":"Waiting for the first action.");
   for(const key of ["inputs","output"])write(key,list(a?.[key]));
+  const src=a?.trace?.inherited;
+  $("saved").hidden=!src;
+  write("origin",src?"Stored source at "+count(src.address)+" · Last change in job "+count(src.job):"");
+  write("source",text(src?.source));
+  const writes=a?.trace?.writes;
+  write("writes",writes?.length?("Changed bytes"+(a.changed>writes.length?" · first "+writes.length:"")+"\n"+writes.map(([i,x,y])=>"["+i+"]   "+x+" → "+y).join("\n")):"");
+  const checks=a?.checks;
+  write("checks",a?(a.public?"Public match · "+checks.filter(Boolean).length+" / "+checks.length+" extra checks passed"+(a.blank_public===false?" · Lost on blank memory":""):"No public match"):"");
   write("program",text(a?.program)||"—");
   $("program").scrollTop=0;
   write("error",text(a?.error));$("error").hidden=!$("error").textContent;

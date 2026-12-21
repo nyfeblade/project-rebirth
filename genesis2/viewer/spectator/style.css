@@ -68,3 +68,11 @@ button,select{padding:0 9px}#play{min-width:75px}
 .transport .row:first-child .group{display:contents}
 .transport .row:first-child small{order:3;flex:1 0 100%;font-size:12px}
 }
+
+[hidden]{display:none!important}
+#cards:has(.card[hidden]){grid-template-columns:1fr}
+#request{color:var(--accent);font-weight:650;margin-top:12px}
+#saved h2{font-size:14px;margin:18px 0 10px}
+#source{color:var(--accent);font-size:13px}
+#checks{font-size:14px;margin:4px 0 6px}
+#writes{font:13px/1.5 ui-monospace,monospace;white-space:pre-wrap;margin-top:16px;color:var(--muted)}

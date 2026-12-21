@@ -1,8 +1,9 @@
 """Read-only loopback spectator. No run controls or file access over HTTP."""
 
+import re
 import secrets
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from threading import Thread
+from threading import Event, Thread
 
 from .spectator import page
 from .transport import encode
@@ -11,6 +12,9 @@ from .transport import encode
 class Watch:
     def __init__(self):
         self.rows = []
+        self.delivered = Event()
+        self.final = None
+        self.viewed = False
         self.prefix = "/" + secrets.token_urlsafe(24) + "/"
         self.html = page()
         watch = self
@@ -33,10 +37,23 @@ class Watch:
                 ):
                     self.send_error(403)
                     return
+                delivered = False
                 if self.path == watch.prefix:
                     data, kind = watch.html, "text/html"
-                elif self.path == watch.prefix + "events":
-                    data, kind = b"[" + b",".join(watch.rows) + b"]", "application/json"
+                elif match := re.fullmatch(
+                    re.escape(watch.prefix) + r"events(?:/([0-9]{1,6}))?", self.path
+                ):
+                    first = int(match[1] or 0)
+                    end = len(watch.rows)
+                    if first > end:
+                        self.send_error(404)
+                        return
+                    watch.viewed = True
+                    delivered = watch.final == end and first < end
+                    data, kind = (
+                        b"[" + b",".join(watch.rows[first:end]) + b"]",
+                        "application/json",
+                    )
                 else:
                     self.send_error(404)
                     return
@@ -50,6 +67,8 @@ class Watch:
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers()
                 self.wfile.write(data)
+                if delivered:
+                    watch.delivered.set()
 
         class Quiet(HTTPServer):
             def handle_error(self, request, client_address):
@@ -65,9 +84,13 @@ class Watch:
         return self
 
     def __exit__(self, *args):
+        if self.viewed and self.final is not None:
+            self.delivered.wait(2)
         self.server.shutdown()
         self.server.server_close()
         self.thread.join()
 
     def emit(self, row):
+        if row.get("kind") == "end":
+            self.final = len(self.rows) + 1
         self.rows.append(encode(row))

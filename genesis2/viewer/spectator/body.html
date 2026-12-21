@@ -19,18 +19,22 @@
 <section class="panel" id="inspector">
 <div class="row"><h2 id="title">Action detail</h2><strong id="result"></strong></div>
 <div id="meta"></div>
+<div id="request"></div>
 <p id="goal" dir="auto">Actions will appear here.</p>
 <div class="io"><div><label for="inputs">Input</label><code id="inputs"></code></div><div><label for="output">Output</label><code id="output"></code></div></div>
 <label for="program">Submitted program</label>
 <pre id="program" tabindex="0"></pre>
 <pre id="error" hidden></pre>
+<div id="checks"></div>
 <div id="usage"></div>
+<div id="saved" hidden><h2 id="origin"></h2><pre id="source" tabindex="0"></pre></div>
 </section>
 <section class="panel"><div class="row"><h2>Memory</h2><span id="percent"></span></div>
 <div id="occupied"></div>
 <canvas id="memory" width="640" height="640" role="img" aria-label="Nonzero bytes per block"></canvas>
 <div class="row legend"><small>Empty</small><div></div><small>256 bytes</small></div>
 <div id="hover">256 blocks · 256 bytes each</div>
+<div id="writes"></div>
 </section>
 </div>
 <footer id="total"></footer>

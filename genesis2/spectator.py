@@ -27,7 +27,7 @@ def page(events=None) -> bytes:
         connect = "connect-src 'self'; "
     else:
         raw = json.dumps(
-            events, ensure_ascii=True, allow_nan=False, separators=(",", ":")
+            events, sort_keys=True, ensure_ascii=True, allow_nan=False, separators=(",", ":")
         )
         data = base64.b64encode(raw.encode("ascii")).decode()
     policy = (

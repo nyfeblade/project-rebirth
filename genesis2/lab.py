@@ -1,8 +1,7 @@
 """Matched, fresh-client Loom trials with replayable public actions."""
 
-import subprocess
-from .cli import Parser
 import json
+import subprocess
 import sys
 from contextlib import ExitStack
 from pathlib import Path
@@ -11,10 +10,12 @@ from time import monotonic
 from . import labjobs, loom
 from .broker import driver_id, text_id, validate_lock
 from .cancellation import managed_stops
+from .cli import Parser
 from .evidence import Reader, Writer, new_file, opened, read_object
 from .interactive import require_tools
 from .isolation import Refused, require
-from .labclient import MODEL, Subscription, exchange, cli_program
+from .labclient import MODEL, Subscription, cli_program, exchange
+from .labmonitor import Inspector
 from .labspace import FILES, Workspace, payload, snapshot
 from .models import Provider
 from .supervisor import expected
@@ -386,7 +387,8 @@ def report(events, path):
     from .spectator import page
 
     with new_file(path) as f:
-        f.write(page(events))
+        view = Inspector()
+        f.write(page([view.add(r) for r in events]))
 
 
 def preview(url):
@@ -487,9 +489,11 @@ def main():
                 if args.open:
                     preview(watch.url)
 
+            view = Inspector()
+
             def show(event):
                 if watch:
-                    watch.emit(event)
+                    watch.emit(view.add(event))
                 if event["kind"] == "action":
                     print(
                         event["arm"],
@@ -507,7 +511,18 @@ def main():
                         flush=True,
                     )
 
-            events = run(meta, args.journal, show)
+            try:
+                events = run(meta, args.journal, show)
+            except BaseException:
+                if watch:
+                    watch.emit(
+                        dict(
+                            kind="end",
+                            complete=False,
+                            reason="Run stopped. No verified completion.",
+                        )
+                    )
+                raise
             report(events, html)
             if args.open:
                 preview(html.resolve().as_uri())

@@ -1,9 +1,9 @@
 """Loom. Parse a restricted Python grammar, then interpret data nodes only."""
 
 import ast
-from collections.abc import Callable
 import operator
 import re
+from collections.abc import Callable
 
 SIZE = 65536
 FUEL = 200_000

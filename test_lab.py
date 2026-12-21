@@ -137,7 +137,8 @@ class Limits(unittest.TestCase):
 
     def test_delayed(self):
         from contextlib import nullcontext
-        from unittest.mock import patch, Mock
+        from unittest.mock import Mock, patch
+
         from genesis2.broker import lock
 
         provider = Mock()
