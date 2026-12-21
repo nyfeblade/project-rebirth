@@ -1,7 +1,7 @@
 """Collect a finite, operator-only window onto a fully verified world journal."""
 
 from . import strategies
-from .actions import parse_program
+from .actions import parse_program, preview
 from .isolation import require, Refused
 from .offline import describe
 from .reports import summarize
@@ -78,6 +78,9 @@ def collect(path, *, parent=None, world=1, start=1, limit=64):
             return
         event = describe(row)
         r = row["receipt"]
+        if "route" in row and row["answer"] is not None:
+            event["program"] = preview(event["raw"])
+            event["raw"] = None
         try:
             program = (
                 event["program"] if "program" in event else parse_program(event["raw"])

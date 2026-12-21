@@ -87,8 +87,8 @@
       }
       add(box,"p","Final program seed "+r.seed,"small");
     }
-    if(r.interrupted) add(panel,"p",(r.recovered?"Recovered":"Recovery failed")+" after handler "+r.prior+" stopped.","error");
-    for(const error of r.trace.errors) add(panel,"p",error,"error");
+    if(r.interrupted) add(panel,"p",(r.recovered?"Recovered":"Recovery failed")+" after handler "+r.prior+" stopped · "+r.trace.interruption_error,"error");
+    for(const error of r.trace.errors) add(panel,"p","Final attempt · "+error,"error");
     let caption=r.inference?"Submitted program":"Stored program · first byte from request "+r.trace.writer;
     if(r.trace.length>r.trace.program.length) caption+=" · first "+r.trace.program.length+" of "+r.trace.length+" bytes";
     else if(r.trace.length) caption+=" · "+r.trace.length+(r.trace.length===1?" byte":" bytes");

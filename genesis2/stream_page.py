@@ -23,11 +23,17 @@ def trace(row, before):
         writer = before.writers[address]
     else:
         program = preview(answer["raw"])
+    parts = row["parts"]
+    interrupted = row["prior"] is not None and answer is not None
+    # Keep the original handler fault separate from any discarded drafts.
+    first = sum(d["length"] for d in row.get("drafts", []))
+    final = parts[first:] if first else parts[int(interrupted) :]
     return dict(
+        interruption_error=parts[0]["error"] if interrupted else "",
         program=program[:700],
         length=len(program),
         writer=writer,
-        errors=[part["error"] for part in row["parts"] if part["error"]],
+        errors=[part["error"] for part in final if part["error"]],
     )
 
 

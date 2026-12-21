@@ -238,7 +238,7 @@
     byId("inputs").textContent=e.task.public?e.task.public.map(t=>vector(t.input)+" → "+vector(t.expected)).join("\n"):
       "Input "+vector(e.task.input)+(e.task.expected?" → "+vector(e.task.expected):"");
     set("tokens",e.route==="automatic"?"No model call":num(e.tokens)+" tokens");
-    set("code",e.program===null?e.raw:e.program);
+    set("code",stream?(e.program||"No displayable program"):(e.program===null?e.raw:e.program));
     byId("code").scrollTop=0;
     const outcomePanel=byId("outcome");
     outcomePanel.replaceChildren();

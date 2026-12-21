@@ -122,3 +122,36 @@ class Cost(TestCase):
         self.assertEqual(score["correct"], 1)
         self.assertEqual(score["failed"], 1)
         self.assertEqual(score["wrong"], 1)
+
+    def test_exhausted_final_privacy(self):
+        path = self.folder / "canary"
+        self.code = Client(
+            [
+                "INVALID_DRAFT",
+                "INVALID_FINAL",
+                raw("(BAD_DRAFT"),
+                raw("(BAD_FINAL"),
+                raw("(/ 1 0)"),
+                raw("(out 8)"),
+            ]
+        )
+        stream.run(path, None, header(manual=True, repairs=1))
+        timeline_page = timeline.collect(path)
+        score = stream_score.score(path, SHEET, explain=True)
+        raw_data = json.dumps(offline.inspect(path))
+        for marker in ["INVALID_DRAFT", "INVALID_FINAL", "BAD_DRAFT", "BAD_FINAL"]:
+            self.assertNotIn(marker, json.dumps(timeline_page))
+            self.assertNotIn(marker, json.dumps(score))
+            self.assertIn(marker, raw_data)
+        self.assertEqual(timeline_page["events"][2]["program"], "(out 8)")
+        self.assertIsNone(timeline_page["events"][0]["raw"])
+
+    def test_final_errors_are_not_discarded_errors(self):
+        score = stream_score.score(self.path, SHEET, explain=True)
+        action = score["runs"][0]["requests"][1]
+        self.assertEqual(action["trace"]["errors"], [])
+        self.assertEqual(
+            action["trace"]["interruption_error"], "input index out of range"
+        )
+        self.assertEqual(action["drafts"][0]["error"], "input index out of range")
+        self.assertEqual(action["drafts"][1]["error"], "invalid wire JSON")
