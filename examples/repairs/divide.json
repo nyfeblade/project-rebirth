@@ -1,0 +1,1 @@
+{"blocks":[{"goal":"Each request contains two integers. Emit the first divided by the second, rounded toward zero. If the second is zero, emit zero.","inputs":[[20,4],[77,12],[8,-4],[9,0],[-21,5],[10,0],[24,12],[0,9]]}],"name":"divide","version":1}

@@ -1,0 +1,1 @@
+{"blocks":[{"goal":"Each request brings one signed change. Emit the running balance including this change. The initial balance is zero.","inputs":[[17],[2],[-4],[-19],[4],[16],[0],[-1]]}],"name":"balance","version":1}

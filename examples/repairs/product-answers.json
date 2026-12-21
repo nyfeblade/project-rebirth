@@ -1,0 +1,1 @@
+{"outputs":[[27],[-20],[22],[13],[72],[-7],[0],[9]],"plan":{"blocks":[{"goal":"Each customer sends a unit price and quantity. Emit their product as one integer. If the quantity is omitted, use one.","inputs":[[9,3],[-4,5],[11,2],[13],[6,12],[-7],[9,0],[1,9]]}],"name":"product","version":1},"version":1}
