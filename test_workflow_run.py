@@ -200,3 +200,50 @@ class WorkflowRun(unittest.TestCase):
         a, b = run(7), run(8)
         self.assertNotEqual(a[2], b[2])
         self.assertEqual(a[:2], b[:2])
+
+    def test_operator_cost_view(self):
+        lab.run(self.log, None, LOCK, MODEL, CONFIG, custom())
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            cli.main(["verify", str(self.log)])
+        text = buf.getvalue()
+        self.assertIn("Including preparation", text)
+        self.assertIn("Operator kit", text)
+        self.assertIn("1 over limit", text)
+        html = self.base / "trial.html"
+        self.invoke("report", self.log, html)
+        self.assertIn("workflow_cost", html.read_text())
+        self.assertIn("e.source_bytes", html.read_text())
+
+    def test_malformed_raw_encoding_refused(self):
+        from genesis2.world import World
+
+        with self.assertRaises(Refused):
+            workflows.perform(World(), work(), chr(0xDFFF), "1", "inherit")
+
+    def test_worst_case_prompt(self):
+        from genesis2.world import World
+
+        s = World(cells=(-2147483648,) * 4096)
+        cfg = dict(CONFIG, tries=2, budget=188)
+        huge = dict(objective="z" * 768, input=[-2147483648] * 32)
+        mission = custom()
+        stages = [dict(prep(), **huge)] + [
+            dict(
+                work(),
+                expected=[-2147483648] * 32,
+                limit=4096,
+                checks=[
+                    dict(input=[i * 2], expected=[1]),
+                    dict(input=[i * 2 + 1], expected=[42]),
+                ],
+                **huge,
+            )
+            for i in range(31)
+        ]
+        mission["steps"] = stages
+        lab.validate_mission(mission)
+        for stage in stages[:2]:
+            text = schedule.prompt(s, stage, "x" * 900, version=3, upcoming=[4096] * 31)
+            self.assertLessEqual(len(text), 7168)
+        self.assertEqual(schedule.reserve(cfg, mission), 188)

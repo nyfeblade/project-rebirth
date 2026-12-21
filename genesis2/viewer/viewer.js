@@ -40,6 +40,21 @@
     const tr=add(byId("conditions"),"tr");
     for(const val of [name(arm),r.passed===null?"Ungraded":r.passed+"/"+r.tasks,r.attempts,num(r.tokens),num(r.fuel),r.probes?r.probes_passed+"/"+r.probes:"—"]) add(tr,"td",val);
   }
+  if(run.workflow_cost){
+    const costs=run.workflow_cost;
+    const block=byId("costs");
+    add(block,"h3","Production with setup");
+    add(block,"p","Inheritance includes all preparation. Equipped includes a single operator setup of "+num(costs.kit.source_bytes)+" source bytes and "+num(costs.kit.public_fuel)+" fuel. Human labor is unpriced."+(costs.prior_investment_unknown?" Parent costs are unknown and excluded.":""));
+    const table=add(add(block,"div"),"table");
+    table.parentElement.className="scroll";
+    const header=add(add(table,"thead"),"tr");
+    for(const key of ["Condition","Source bytes","Over limit","Unmeasured","Tokens","Public fuel"]) add(header,"th",key);
+    const body=add(table,"tbody");
+    for(const arm of ["inherit","empty","equipped"]){
+      const r=costs[arm],tr=add(body,"tr");
+      for(const value of [name(arm),num(r.source_bytes),num(run.arms[arm].over_limit+(arm==="inherit"?(run.arms.prepare?.over_limit||0):0)),num(r.unmeasured),num(r.tokens),num(r.public_fuel)]) add(tr,"td",value);
+    }
+  }
   metrics("meta",[
     ["Journal",run.digest],["Parent",run.parent ? run.ancestry+" · "+run.parent.digest+" · world "+run.parent.world+" · "+(run.parent.at||"final"):"None"],
     ["Client",client],["Image",run.image],["Driver",run.driver],["Model",run.model],["Manifest",run.model_digest],
@@ -155,6 +170,7 @@
     const outcomePanel=byId("outcome");
     outcomePanel.replaceChildren();
     if(e.error) add(outcomePanel,"strong",e.error);
+    if(e.limit!==undefined) add(outcomePanel,"div",(e.source_bytes===null?"Unknown":num(e.source_bytes))+" / "+num(e.limit)+" source bytes · "+num(e.wire_bytes)+" reply bytes");
     if(e.task.public){
       const label=e.entry==null?"Unpublished":"Entry "+e.entry;
       add(outcomePanel,"div",label+" · Construction output "+vector(e.output));

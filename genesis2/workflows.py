@@ -72,6 +72,11 @@ def perform(state, stage, raw, writer, arm):
         "invalid workflow scope",
     )
     limit = _limit(stage["limit"])
+    require(type(raw) is str, "expected a text submission")
+    try:
+        wire_bytes = len(raw.encode("utf-8"))
+    except UnicodeError:
+        raise Refused("invalid submission encoding") from None
     size = None
     try:
         size = len(parse_program(raw).encode("utf-8"))
@@ -86,7 +91,7 @@ def perform(state, stage, raw, writer, arm):
     )
     r.update(
         source_bytes=size,
-        wire_bytes=len(raw.encode("utf-8")),
+        wire_bytes=wire_bytes,
         over_limit=over,
         limit=limit,
         retained=r["committed"],

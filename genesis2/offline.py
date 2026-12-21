@@ -311,10 +311,28 @@ def display(data):
         print(
             f"{arm:9} {score:>8} {s['attempts']:7} {s['tokens']:8} {s['fuel']:8} {s['commits']:9} {s['prior_calls']:7} {s['private_prior_calls']:9} {probes:>8}"
         )
+        if "source_bytes" in s:
+            print(
+                f"          {s['source_bytes']} source bytes · {s['wire_bytes']} reply bytes · {s['over_limit']} over limit · {s['unmeasured']} unmeasurable"
+            )
         if "private_requests" in s:
             print(
                 f"          {s['retained']} retained · {s['public_deliveries']} public passes · {s['private_requests']} private requests · {s['private_entry_calls']} prior entry calls · {s['private_prior_calls']} prior nested calls"
             )
+    if "workflow_cost" in data:
+        c = data["workflow_cost"]
+        kit = c["kit"]
+        print(
+            f"Operator kit · {kit['source_bytes']} source bytes · {kit['public_fuel']} fuel · {kit['writes']} cells"
+        )
+        print("Including preparation for inherit and one kit setup for equipped")
+        for arm in ("inherit", "empty", "equipped"):
+            cost = c[arm]
+            print(
+                f"  {arm:9} {cost['source_bytes']} source bytes · {cost['unmeasured']} unmeasurable · {cost['tokens']} tokens · {cost['public_fuel']} public fuel"
+            )
+        if c["prior_investment_unknown"]:
+            print("Parent investment unknown and excluded")
     if data["paired"]:
         print(
             "Training + inheritance tokens in this journal",

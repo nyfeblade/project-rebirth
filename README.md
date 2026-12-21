@@ -36,6 +36,10 @@ python3 -m genesis2 inspect session.jsonl
 
 The bundled Claude Code, Codex and OpenCode profiles dispatch native MCP tool calls. The local model chooses a program and an adapter translates that decision to a tool call. The client must invoke the single authorized tool and return its actual result. [Custom clients](docs/v2/clients.md) can use the portable HTTP or stdio step protocol. Genesis verifies those exchanges and makes no claim about how a custom client dispatches tools internally. These sessions are ungraded.
 
+## Can it prepare for future work?
+
+A [recurring workflow](docs/v2/workflows.md) gives the agent a preparation turn and measures whether the investment pays off on later jobs. Try `--workflow orders` with and without a production size limit. Inspect private correctness, actual calls to inherited code and total costs including preparation.
+
 ## Run a controlled study
 
 Use `setup codex codex.lock`, `setup opencode opencode.lock` or `setup pi pi.lock` to switch clients. Pi uses the portable Messages adapter with its native MCP extension. Each fresh worker makes a single native text round trip per attempt. All four bundled clients use the same broker policy. Here the model is free to leave useful infrastructure in memory as the task changes.
