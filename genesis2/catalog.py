@@ -18,11 +18,11 @@ def _stage(objective, public, checks=None):
 
 
 def _invoice(rng):
-    numbers = iter(rng.sample(range(11, 100), 24))
+    numbers = iter(rng.sample(range(11, 100), 30))
     goal = "Each request gives two signed integers, quantity and price. Emit their product."
 
-    def make(price, fee=None):
-        a = next(numbers)
+    def make(price, fee=None, sign=1):
+        a = next(numbers) * sign
         total = a * price
         return [
             dict(input=[a, price], expected=[total])
@@ -31,7 +31,9 @@ def _invoice(rng):
         ]
 
     def plain():
-        return [make(n) for n in (1, -1, 0, 7, -9, 17)]
+        return [
+            make(n, sign=-1 if n in (-1, 7) else 1) for n in (1, -1, 0, 7, -9, 17)
+        ] + [make(next(numbers), sign=0)]
 
     kit = "(store 800 (* (in 0) (in 1)))"
     return kit, [
@@ -41,7 +43,7 @@ def _invoice(rng):
             "Each request gives three signed integers, quantity, price and fee. Emit the product of quantity and price followed by that product plus the fee.",
             make(4, 3),
             [
-                make(n, m)
+                make(n, m, sign=-1 if n in (-1, 8) else 0 if n == 10 else 1)
                 for n, m in [(0, 1), (-1, 0), (8, -3), (10, 7), (-7, -8), (1, 19)]
             ],
         ),
@@ -55,7 +57,8 @@ def _counter(rng):
     def case(tail, previous=False):
         result = []
         balance = 0
-        for n in [next(starts), *tail]:
+        start = next(starts)
+        for n in [-start if tail in ([0], [-99, 2]) else start, *tail]:
             new = balance + n
             result.append(
                 dict(input=[n], expected=[balance, new] if previous else [new])

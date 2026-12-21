@@ -107,3 +107,19 @@ class CatalogTests(unittest.TestCase):
                         tuple(request["expected"])
                     )
             self.assertTrue(any(len(v) > 1 for v in by_input.values()))
+
+    def test_release_kills_nonpositive_quantity_mutant(self):
+        for stage, program in zip(
+            build("invoice", 7)["steps"], PROGRAMS["invoice"], strict=True
+        ):
+            if stage["role"] != "release":
+                continue
+            for excluded in ("(< (in 0) 0)", "(= (in 0) 0)"):
+                mutant = f"(store 0 (if {excluded} (out 9999) {program}))"
+                _, r = construct(World(), stage, json.dumps(dict(program=mutant)), "1")
+                self.assertTrue(r["locked"])
+                self.assertFalse(r["passed"])
+
+    def test_opening_negative_change(self):
+        for stage in build("counter", 7)["steps"][1:]:
+            self.assertTrue(any(case[0]["input"][0] < 0 for case in stage["checks"]))
