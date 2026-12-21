@@ -12,13 +12,24 @@ This design intentionally standardizes model context for controlled comparisons.
 
 The advertised provider model identifiers only select client protocol behavior. The actual model identity comes from the broker. Ignore synthetic CLI cost fields. Inspect the broker record for the measured usage. A pinned image ID establishes which build was selected. Audit any third-party image before trusting the identity of the client inside.
 
+## Test a new client
+
+```sh
+python3 -m genesis2 qualify client.lock --tools
+python3 -m genesis2 --json qualify client.lock --tools --live
+```
+
+Plain qualification and registration check one scripted text round trip. Add `--tools` for three more disposable guests. The fixed test sends ten 4096-byte programs and checks 256 outputs per turn. The directed and free-order tests each store code, interrupt a destructive edit with a fault, then invoke the original program twice on different inputs. Each must finish after four of ten actions. The free-order test selects tasks 2, 1, 1, 2. A failure stops qualification. A legacy text-only profile cannot request this check. A wrapper that handles only fixed sessions may pass plain qualification and fail the directed test. Support early acknowledgments before using such a wrapper for dynamic queues.
+
+All four scripted checks run without inference. Add `--live` to include one real text decision and two live tool decisions after those checks. With `--live` alone there is just one real text decision. Inspect `live.objective_passed` and `live_tools.matches` in the combined JSON report. A model can send a valid transaction yet fail to emit the right value. Only committed outputs count. The live tool session runs through the regular journal and replay code in a temporary directory. Qualification reports are diagnostics. Use `tools` to retain a study journal. All tests verify the controlled transport. For custom images the operator must establish which executable handles it.
+
 ## Pi through the portable contract
 
 Pi 1.10.0 runs in the supervised guest using its print mode, the [portable profile](../../examples/adapters/pi/profile.json) and a small [launcher](../../examples/adapters/pi/client.py). It uses the same Messages exchange available to any compatible client. No new host dispatch type or tool permission is required.
 
 ```sh
 python3 -m genesis2 setup pi pi.lock
-python3 -m genesis2 qualify pi.lock --live
+python3 -m genesis2 qualify pi.lock --tools --live
 python3 -m qa.tools pi.lock
 python3 -m genesis2 tools pi.lock continuation.jsonl --source examples/native/creation-claude.jsonl --at 1 --queue examples/execute-queue.json
 python3 -m genesis2 verify continuation.jsonl --parent examples/native/creation-claude.jsonl
@@ -64,7 +75,7 @@ python3 -m qa.tools wrapped.lock
 python3 -m genesis2 tools wrapped.lock example.jsonl --steps 2 --goal "Emit the first input unchanged." --input '[9]'
 ```
 
-The first two commands create local images and lock files, perform a real text round trip and check ten scripted transactions. The third repeats the scripted test on an existing image. Only the final command performs live inference. For your own image, supply its immutable ID to `python3 -m genesis2 register PROFILE IMAGE LOCK`, then exercise the same qa.tools test. A successful register checks text only. Inspect the dispatch field in the verified report for the actual transport. Every failure is terminal for that session. Qualification does not grant new host permissions.
+The first two commands create local images and lock files, perform a real text round trip and check ten scripted transactions. The third repeats the scripted test on an existing image. Only the final command performs live inference. For your own image, supply its immutable ID to `python3 -m genesis2 register PROFILE IMAGE LOCK`, then run the tool qualification above. A successful register checks text only. Inspect the dispatch field in the verified report for the actual transport. Every failure is terminal for that session. Qualification does not grant new host permissions.
 
 ### Optional early completion
 

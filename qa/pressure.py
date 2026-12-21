@@ -9,13 +9,8 @@ from unittest.mock import patch
 from genesis2 import broker, interactive
 from genesis2.evidence import read_object
 from genesis2.isolation import require
+from genesis2.qualification import FILL, MIN
 from genesis2.transport import Docker
-
-MIN = -(2**31)
-FILL = (
-    "(do (while (< x0 270) (do (put x0 -2147483648) (set x0 (+ x0 1)))) "
-    "(while (< x1 256) (do (out -2147483648) (set x1 (+ x1 1)))))"
-).ljust(4096)
 
 
 def fixture(program):

@@ -35,12 +35,12 @@ python3 -m genesis2 setup opencode opencode.lock
 python3 -m genesis2 setup pi pi.lock
 python3 -m genesis2 --json doctor claude.lock
 python3 -m genesis2 --json qualify claude.lock
-python3 -m genesis2 --json qualify claude.lock --live --model qwen3:8b
+python3 -m genesis2 --json qualify claude.lock --tools --live --model qwen3:8b
 ```
 
 Choose only the clients you need. Setup alone fetches software. It downloads pinned npm registry archives, checks SHA-512 and uses a digest-pinned Linux arm64 base. No package install scripts run. The build context contains the Dockerfile and approved executable. Pi also includes its verified JavaScript bundle, package metadata and operator wrapper. For offline setup, make the pinned base available locally and use `--cache DIRECTORY` with the original archive named as in [provision.py](../../genesis2/provision.py). Client images and Docker build cache remain local. The lock contains a profile and a full immutable local image ID. Rebuild with a fresh lock if the image is absent.
 
-Doctor checks container execution and cleanup. Qualification exercises a scripted transport round trip. With --live it additionally makes one real call and checks the identity task on three inputs. Check the objective result separately from transport success. Live runs use Ollama on 127.0.0.1 port 11434 with a built-in Qwen3 manifest digest or an [explicit operator pin](weights.md). The host checks before and after inference. It never pulls weights, installs a service, enables cloud access or switches to a fallback provider. The model must already be available. See [client integration](clients.md) for custom adapters.
+Doctor checks container execution and cleanup. The optional [tool checks](clients.md#test-a-new-client) add 18 scripted actions and, with `--live`, two further model calls. Plain qualification exercises a scripted transport round trip. With --live it additionally makes one real call and checks the identity task on three inputs. Check the objective result separately from transport success. Live runs use Ollama on 127.0.0.1 port 11434 with a built-in Qwen3 manifest digest or an [explicit operator pin](weights.md). The host checks before and after inference. It never pulls weights, installs a service, enables cloud access or switches to a fallback provider. The model must already be available. See [client integration](clients.md) for custom adapters.
 
 ## Run and budget
 

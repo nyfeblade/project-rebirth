@@ -29,10 +29,12 @@ The tested setup is Apple silicon with a local Linux arm64 Docker engine via Orb
 ```sh
 python3 -m genesis2 setup claude claude.lock
 python3 -m genesis2 doctor claude.lock
-python3 -m genesis2 qualify claude.lock --live
+python3 -m genesis2 qualify claude.lock --tools --live
 python3 -m genesis2 tools claude.lock session.jsonl --steps 4 --goal "Keep a running total of the first input across actions. Emit the total each time." --input '[7]'
 python3 -m genesis2 inspect session.jsonl
 ```
+
+The [qualification command](docs/v2/clients.md#test-a-new-client) above exercises long tool sessions, rollback, reuse and task selection, then makes three local model calls. Omit `--live` for a scripted check.
 
 The bundled Claude Code, Codex and OpenCode profiles dispatch native MCP tool calls. The local model chooses a program and an adapter translates that decision to a tool call. The client must invoke the single authorized tool and return its actual result. [Custom clients](docs/v2/clients.md) can use the portable HTTP or stdio step protocol. Genesis verifies those exchanges and makes no claim about how a custom client dispatches tools internally. These sessions are ungraded.
 

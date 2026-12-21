@@ -161,3 +161,41 @@ class Qualification(TestCase):
         self.text.assert_not_called()
         self.assertNotIn("tools", self.invoke())
         self.text.assert_called_once()
+
+    def test_live_needs_replay_and_valid_schema(self):
+        self.model.return_value.ask.return_value = dict(
+            raw="[]", input=9, output=2, seconds=0.0
+        )
+        with self.assertRaises(Refused):
+            self.invoke("--live", "--tools")
+        self.assertEqual(self.model.return_value.ask.call_count, 1)
+        self.model.return_value.ask.return_value = dict(
+            raw='{"program":"(out (in 0))"}', input=9, output=2, seconds=0.0
+        )
+        with patch.object(interactive, "replay") as replay:
+            replay.return_value.digest = "0" * 64
+            with self.assertRaisesRegex(Refused, "replay mismatch"):
+                self.invoke("--live", "--tools")
+            self.assertFalse(replay.call_args.args[0].exists())
+
+    def test_live_text_unchanged(self):
+        d = self.invoke("--live")
+        self.assertNotIn("tools", d)
+        self.assertNotIn("live_tools", d)
+        self.live.assert_called_once()
+        self.model.assert_not_called()
+        self.assertFalse(self.frames)
+
+    def test_protocol_success_cannot_mask_an_incorrect_world(self):
+        accept = interactive.initiative.Session.accept
+
+        def altered(state, answer):
+            event, view = accept(state, answer)
+            if state.used == 3:
+                event["receipt"]["output"] = []
+            return event, view
+
+        with patch.object(interactive.initiative.Session, "accept", altered):
+            with self.assertRaisesRegex(Refused, "stored program output mismatch"):
+                self.invoke("--tools", "--live")
+        self.live.assert_not_called()
