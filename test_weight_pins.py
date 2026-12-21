@@ -33,6 +33,53 @@ class LocalModel(unittest.TestCase):
     def chat_paths(self):
         return [c.args[:2] for c in self.conn.request.call_args_list]
 
+    def test_builtin_tags_require_unambiguous_identity(self):
+        tag = dict(name=NAME, digest=DIGEST)
+        for models in [
+            [tag | dict(model="different")],
+            [tag, dict(name="other", model=NAME, digest=DIGEST)],
+            [tag | dict(remote_model="private")],
+            [tag | dict(details=DETAILS | dict(remote_host="private"))],
+            [tag | dict(capabilities=["completion", "remote"])],
+            [tag | dict(size=False)],
+        ]:
+            with self.subTest(models=models), self.assertRaises(ValueError):
+                self.queue(dict(models=models))
+                broker.Provider(NAME)
+        self.assertNotIn(("POST", "/api/chat"), self.chat_paths())
+
+    def test_builtin_response_contradictions(self):
+        tags = dict(models=[dict(name=NAME, digest=DIGEST)])
+        for change in [
+            dict(digest=SHA),
+            dict(remote_host="private"),
+            dict(remote_model="private"),
+            dict(message=dict(content="{}", role="user")),
+            dict(message=dict(content="{}", role=None)),
+            dict(message=dict(content="{}", role="assistant", remote_host="private")),
+            dict(message=dict(content="{}", images=["private"])),
+        ]:
+            self.conn.reset_mock()
+            self.queue(tags, tags, CHAT | change, tags)
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                broker.Provider(NAME).ask("Assigned", 1)
+            self.assertEqual(self.chat_paths().count(("POST", "/api/chat")), 1)
+
+    def test_builtin_compatible_omissions(self):
+        tag = dict(name=NAME, digest=DIGEST)
+        for row in (
+            tag,
+            tag | dict(model=NAME, details=DETAILS),
+            tag | dict(capabilities=CAP),
+        ):
+            for change in (
+                {},
+                dict(digest=DIGEST, message=dict(content="{}", role="assistant")),
+            ):
+                tags = dict(models=[row])
+                self.queue(tags, tags, CHAT | change, tags)
+                self.assertEqual(broker.Provider(NAME).ask("Assigned", 1)["raw"], "{}")
+
     def test_explicit_policy(self):
         self.queue(TAGS, SHOW, TAGS, SHOW, REPLY, TAGS, SHOW)
         provider = broker.Provider(PIN)

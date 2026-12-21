@@ -63,15 +63,19 @@ def _family(value):
     )
 
 
-def _completion(record):
-    caps = record.get("capabilities")
-    details = record.get("details")
+def _check_capabilities(caps):
     require(
         type(caps) is list
         and all(type(c) is str for c in caps)
         and "completion" in caps
-        and set(caps) <= {"completion", "thinking", "tools", "vision", "insert"}
-        and type(details) is dict
+        and set(caps) <= {"completion", "thinking", "tools", "vision", "insert"},
+        "need local completion capability",
+    )
+
+
+def _check_details(details):
+    require(
+        type(details) is dict
         and details.keys()
         <= {
             "parent_model",
@@ -104,6 +108,11 @@ def _completion(record):
         "unsupported model details",
     )
     return details["family"]
+
+
+def _completion(record):
+    _check_capabilities(record.get("capabilities"))
+    return _check_details(record.get("details"))
 
 
 def _strings(values):
@@ -202,8 +211,6 @@ class Provider(provider.Provider):
         self._check()
 
     def _check(self):
-        if not self.explicit:
-            return super()._check()
         envelope = provider._request(metadata=True)
         require(envelope.keys() == {"models"}, "unexpected local model list")
         items = envelope["models"]
@@ -218,12 +225,21 @@ class Provider(provider.Provider):
         require(
             row.keys() <= _TAG_FIELDS
             and type(row.get("modified_at", "")) is str
-            and row.get("name") == row.get("model") == self.model
-            and type(row.get("size")) is int
-            and row["size"] > 0
+            and row.get("name") == self.model
+            and ("model" not in row or row["model"] == self.model)
+            and ("size" not in row or (type(row["size"]) is int and row["size"] > 0))
             and row.get("digest") == self.digest,
             "unsupported local manifest or digest mismatch",
         )
+        if not self.explicit:
+            # Built-in manifests are pinned in the source. Older local servers
+            # can omit optional metadata but must not contradict the pin.
+            if "capabilities" in row:
+                _check_capabilities(row["capabilities"])
+            if "details" in row:
+                _check_details(row["details"])
+            return
+        require("model" in row and "size" in row, "incomplete local manifest")
         family = _completion(row)
         show = provider._request(metadata=True, describe=self.model)
         require(
@@ -245,8 +261,6 @@ class Provider(provider.Provider):
         self.fingerprint = current
 
     def _check_response(self, data):
-        if not self.explicit:
-            return
         message = data.get("message")
         require(
             data.keys()
@@ -269,7 +283,10 @@ class Provider(provider.Provider):
             and type(message) is dict
             and message.keys()
             <= {"role", "content", "thinking", "tool_calls", "images"}
-            and message.get("role") == "assistant"
+            and (
+                message.get("role") == "assistant"
+                or (not self.explicit and "role" not in message)
+            )
             and all(
                 type(data.get(key, "")) is str for key in ("created_at", "done_reason")
             )

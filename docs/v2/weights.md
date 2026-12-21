@@ -29,3 +29,7 @@ The [operator policy](../../genesis2/models.py) requires matching local name and
 ## Evidence
 
 The full model reference and digest are stored in the journal. The operator selects the model again when resuming. Loaded logs and guest requests cannot select a provider. Verification checks reference integrity offline. It cannot prove that the named weights actually produced a response. Matching requires the same selection form, even when two forms refer to the same manifest. A fully specified pin documents a local operator decision and carries no project endorsement of those weights.
+
+## Built-in identity checks in Genesis 2
+
+Both policies require one matching local tag and its approved digest before and after a request. For built-in pins the local service may omit the tag's model alias, size, details or capabilities. If present these must pass the same checks as operator-selected weights. The completion must name the selected model. The optional digest must match the pin. A built-in reply may omit the message role. A supplied role must be assistant. Unknown metadata, including remote service markers on these records, causes refusal. An invalid response still consumes a request. This policy applies to the supervised launcher. The original standalone experiment retains its legacy provider.
