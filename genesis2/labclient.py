@@ -10,7 +10,7 @@ from pathlib import Path
 from .broker import text_id, validate_lock
 from .evidence import digest
 from .interactive import expect, require_tools
-from .isolation import require
+from .isolation import Refused, require
 from .labspace import payload
 from .supervisor import session
 from .transport import decode, encode
@@ -39,6 +39,12 @@ def cli_program(text):
 class Subscription:
     """Meter Claude's retail estimates. Subscription credits are controlled by Anthropic."""
 
+    instruction = "Output exactly one JSON object with one field program (a string). No markdown. No tools."
+    effort = "medium"
+    output_limit = "4096"
+    request_timeout = 200
+    convert = staticmethod(cli_program)
+
     def __init__(self, limit, calls):
         require(
             type(limit) in (int, float)
@@ -66,7 +72,7 @@ class Subscription:
             CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1",
             DISABLE_AUTOUPDATER="1",
             CLAUDE_CODE_DISABLE_BUNDLED_SKILLS="1",
-            CLAUDE_CODE_MAX_OUTPUT_TOKENS="4096",
+            CLAUDE_CODE_MAX_OUTPUT_TOKENS=self.output_limit,
         )
         args = [
             "-p",
@@ -82,11 +88,11 @@ class Subscription:
             "--permission-prompts",
             "none",
             "--system-prompt",
-            "Output exactly one JSON object with one field program (a string). No markdown. No tools.",
+            self.instruction,
             "--model",
             MODEL,
             "--effort",
-            "medium",
+            self.effort,
             "--max-turns",
             "1",
             "--output-format",
@@ -107,6 +113,21 @@ class Subscription:
                     timeout=timeout,
                     env=env,
                 )
+                if p.returncode and argv[0] == "-p":
+                    message = (p.stdout + p.stderr).lower()
+                    for fragment, explanation in (
+                        (b"rate_limit", "Provider rate limit"),
+                        (b"hit your", "Claude subscription limit"),
+                        (b"usage limit", "Claude subscription limit"),
+                        (b"overloaded", "Provider overloaded"),
+                        (b"timed out", "Provider timed out"),
+                        (b"connection", "Provider connection error"),
+                        (b"max_output_tokens", "Response exceeded output token cap"),
+                        (b"authentication", "Provider authentication error"),
+                        (b"api error", "Provider API error"),
+                    ):
+                        if fragment in message:
+                            raise Refused(explanation)
                 require(
                     len(p.stdout) <= 1 << 20 and p.returncode == 0,
                     "Signed-in Claude request failed. Check model access and plan limits.",
@@ -119,7 +140,13 @@ class Subscription:
                 and status.get("authMethod") == "claude.ai",
                 "A Claude subscription login is required",
             )
-            r = invoke(args, task.encode(), 200)
+            r = invoke(args, task.encode(), self.request_timeout)
+        if r.get("subtype") == "error_max_turns":
+            raise Refused("Claude reached the single turn limit")
+        if r.get("subtype") == "error_max_budget_usd":
+            raise Refused("Claude reached the estimate limit")
+        if r.get("num_turns") != 1:
+            raise Refused("Unexpected Claude turn count")
         require(
             r.get("type") == "result"
             and r.get("subtype") == "success"
@@ -140,7 +167,7 @@ class Subscription:
         )
         self.remaining_usd -= cost
         return dict(
-            program=cli_program(r["result"]),
+            program=self.convert(r["result"]),
             input=sum(
                 tokens.get(k, 0)
                 for k in [
