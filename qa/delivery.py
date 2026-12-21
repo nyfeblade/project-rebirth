@@ -12,7 +12,9 @@ from genesis2.broker import (
 )
 from genesis2.catalog import build
 from genesis2.evidence import Writer, Reader, opened, read_object
-from genesis2.isolation import require
+from genesis2.isolation import require, Refused
+from genesis2.actions import parse_program
+from genesis2.machine import _parse, _Fault, execute
 from genesis2.projects import construct, validate
 from genesis2.schedule import prompt
 from genesis2.supervisor import Docker
@@ -78,7 +80,14 @@ def cases():
             samples.append(
                 [
                     dict(input=xs, expected=[n])
-                    for xs, n in [([], 0), ([-8], -8), ([], -8), ([], -8), ([0], 0)]
+                    for xs, n in [
+                        ([], 0),
+                        ([-8], -8),
+                        ([], -8),
+                        ([], -8),
+                        ([0], 0),
+                        ([12], 12),
+                    ]
                 ]
             )
         elif label == "replace":
@@ -119,10 +128,49 @@ def trials():
             yield label, v, text, stage, 870 + j
 
 
+def _failure(raw, receipt):
+    if receipt["passed"]:
+        return ""
+    if receipt["committed"]:
+        return "private" if receipt["locked"] else "public"
+    try:
+        _parse(parse_program(raw))
+    except Refused:
+        return "envelope"
+    except _Fault:
+        return "syntax"
+    return "runtime"
+
+
+def _outputs(state, entry, case):
+    cells = state.cells
+    result = []
+    for request in case:
+        item = execute(f"(call {entry})", request["input"], cells)
+        result.append(item["output"])
+        if not item["ok"] or item["output"] != request["expected"]:
+            break
+        cells = item["memory"]
+    return result
+
+
 def _event(label, v, text, stage, answer):
-    _, receipt = construct(World(), stage, answer["raw"], "1")
+    state, receipt = construct(World(), stage, answer["raw"], "1")
+    outputs = []
+    if receipt["entry"] is not None:
+        cases = [stage["public"]]
+        if receipt["locked"]:
+            cases.extend(stage["checks"])
+        outputs = [_outputs(state, receipt["entry"], case) for case in cases]
     return dict(
-        case=label, variant=v, prompt=text, stage=stage, answer=answer, receipt=receipt
+        failure=_failure(answer["raw"], receipt),
+        outputs=outputs,
+        case=label,
+        variant=v,
+        prompt=text,
+        stage=stage,
+        answer=answer,
+        receipt=receipt,
     )
 
 
@@ -157,7 +205,17 @@ def run(path, docker, identity):
 
 
 def verify(path):
-    totals = [dict(public=0, passes=0, tokens=0, capped=0, cases={}) for _ in range(3)]
+    totals = [
+        dict(
+            failures=dict(envelope=0, syntax=0, runtime=0, public=0, private=0),
+            public=0,
+            passes=0,
+            tokens=0,
+            capped=0,
+            cases={},
+        )
+        for _ in range(3)
+    ]
     with opened(path) as f:
         reader = Reader(f)
         meta = reader.take()
@@ -180,6 +238,8 @@ def verify(path):
             )
             stats = totals[v]
             r = row["receipt"]
+            if row["failure"]:
+                stats["failures"][row["failure"]] += 1
             stats["tokens"] += answer["input"] + answer["output"]
             stats["capped"] += int(answer["output"] == 512)
             stats["passes"] += int(r["passed"])

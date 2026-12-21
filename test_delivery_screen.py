@@ -80,3 +80,45 @@ class DeliveryScreen(unittest.TestCase):
             )
         )
         self.assertTrue(any(len(case) > 3 for case in jobs["delay"]["checks"]))
+
+    def test_counterexamples_and_traces(self):
+        jobs = dict(delivery.cases())
+        for label, source in [
+            (
+                "replace",
+                "(store 100 (do (put (- 1 (get 500)) (in 1)) (put 500 (- 1 (get 500))) (out (get 0)) (out (get 1))))",
+            ),
+            (
+                "remember",
+                "(store 100 (do (if (get 400) (if (size) (put 401 (in 0)) 0) (put 401 (in 0))) (put 400 1) (out (get 401))))",
+            ),
+            (
+                "delay",
+                "(store 100 (do (out (get 501)) (if (< (get 500) 2) (put 501 (in 0)) 0) (put 500 (+ (get 500) 1))))",
+            ),
+        ]:
+            with self.subTest(label=label):
+                row = delivery._event(
+                    label,
+                    0,
+                    "prompt",
+                    jobs[label],
+                    dict(raw=json.dumps(dict(program=source))),
+                )
+                self.assertTrue(row["receipt"]["locked"])
+                self.assertFalse(row["receipt"]["passed"])
+                self.assertEqual(
+                    row["outputs"][0], [r["expected"] for r in jobs[label]["public"]]
+                )
+                self.assertEqual(len(row["outputs"]), len(jobs[label]["checks"]) + 1)
+
+    def test_failure_classes(self):
+        for raw, expected in [
+            ("invalid", "envelope"),
+            ('{"program":"(eq 1 2)"}', "syntax"),
+            ('{"program":"(/ 1 0)"}', "runtime"),
+        ]:
+            row = delivery._event(
+                "test", 0, "task", dict(delivery.cases())["replace"], dict(raw=raw)
+            )
+            self.assertEqual(row["failure"], expected)
