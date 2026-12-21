@@ -178,6 +178,7 @@ def display(data):
         round(data["elapsed"], 2),
         "s",
     )
+    print(data["policy"], "· image", data["image"])
     print("Journal", data["digest"], "· parent", data["ancestry"])
     print(
         "Arm         Solved   Calls   Tokens     Fuel   Commits   Prior   Private   Probes"

@@ -123,3 +123,32 @@ class Operator(Cases):
         self.assertEqual(r["format"], interactive.FORMAT)
         self.assertEqual(r["arms"]["open"]["prior_calls"], 1)
         self.assertEqual(r["calls"], 3)
+
+    def test_dry_run_missing_directory(self):
+        with self.assertRaises(Refused):
+            self.invoke(
+                "run",
+                self.lock,
+                self.base / "absent" / "log",
+                "--dry-run",
+                "--goal",
+                "Hello",
+            )
+        self.docker.assert_not_called()
+
+    def test_world_two(self):
+        self.invoke("run", self.lock, self.log, "--worlds", 2, "--goal", "Build")
+        result = self.invoke(
+            "resume",
+            self.lock,
+            self.log,
+            self.base / "sub",
+            "--world",
+            2,
+            "--goal",
+            "Continue",
+        )
+        self.assertEqual(result["parent"]["world"], 2)
+        self.assertEqual(result["policy"], "local-container-1")
+        self.assertEqual(result["runtime"]["interfaces"], ["lo"])
+        self.assertEqual(result["runtime"]["capabilities"], 0)

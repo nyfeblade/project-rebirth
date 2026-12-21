@@ -86,6 +86,7 @@ def progress(row):
 def dispatch(a, docker):
     if a.command == "catalog":
         return dict(ok=True, status="Available", missions=list(objectives.CATALOG))
+    require(a.log.parent.is_dir(), "journal parent directory is missing")
     if os.path.lexists(a.log):
         raise FileExistsError("choose a fresh journal path")
     identity = validate_lock(read_object(a.lock))

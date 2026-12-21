@@ -3,6 +3,7 @@
 from .experiments import replay_world
 from .evidence import digest
 from .transport import encode
+from .supervisor import expected
 from .isolation import require
 
 
@@ -111,6 +112,9 @@ def summarize(path, parent=None, *, observe=None, on_commit=None, finish=None):
     return dict(
         ok=True,
         status="Verified",
+        # Both parsers compare every journal proof to this policy on replay.
+        policy="local-container-1",
+        runtime=expected()["kernel"],
         format=meta["format"],
         digest=checked.digest,
         driver=meta["driver"],
