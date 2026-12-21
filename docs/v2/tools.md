@@ -88,6 +88,8 @@ For an external client, configure a stdio MCP server with the project as working
 ["-m","genesis2","mcp","--input","[7,9]","--steps","32"]
 ```
 
+To omit worked examples from the server's initialization instructions, append `"--reference","bare"` to the argument array. This sends the same symbolic grammar as the supervised bare reference with the external tool's input and step budget. Omitting the option keeps the original reference. The external client can still add its own examples, context and tools.
+
 Only the ephemeral world is isolated here. The external application retains its ordinary privileges, context and other tools. It can ignore this server entirely. Use supervised mode for an isolation experiment. No automatic installation, registry edit, model use or durable storage takes place in the external endpoint.
 
 The server accepts newline-delimited UTF-8 JSON-RPC over stdio. It negotiates one of the declared protocol versions, accepts initialized, ping, tools/list and tools/call, and exposes only step. Requests require distinct integer or string IDs. Every input line consumes one of 2,048 frames, including notifications and invalid lines. A line can contain at most 65,536 bytes including the newline. Overlong or incomplete input closes the session. Default 32 transactions, maximum 256. Each transaction receives the same vector of up to 32 signed integers. The result contains ok, error, output, value, fuel and a capped memory view. EOF discards the world. Two clients in separate processes have separate worlds.

@@ -3,6 +3,7 @@
 import json
 import sys
 
+from .bare_reference import EXPRESSION
 from .mcp import Server
 from .schedule import open_goal, REFERENCE
 from .world import World, submit
@@ -33,9 +34,13 @@ def observation(state, result):
     )
 
 
-def run(inputs, limit):
+def run(inputs, limit, *, bare=False):
     world = External(inputs)
-    reference = REFERENCE[REFERENCE.index("(out n)") :]
+    reference = (
+        "The program is " + EXPRESSION
+        if bare
+        else REFERENCE[REFERENCE.index("(out n)") :]
+    )
     instructions = (
         f"Use step with a single expression as program. Input {inputs}. Up to {limit} steps. "
         + reference

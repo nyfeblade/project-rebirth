@@ -172,6 +172,12 @@ def parser():
     )
     sub.add_argument("--input", default="[]", help="JSON array of signed integers")
     sub.add_argument("--steps", type=int, default=32)
+    sub.add_argument(
+        "--reference",
+        choices=("original", "bare"),
+        default="original",
+        help="machine instructions for the external client only",
+    )
     return root
 
 
@@ -484,7 +490,7 @@ def main(argv=None):
 
         if a.json or a.socket:
             raise ValueError("mcp uses plain stdio only")
-        run(json.loads(a.input), a.steps)
+        run(json.loads(a.input), a.steps, bare=a.reference == "bare")
         return
     try:
         result = dispatch(a)
