@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 
+from .bare_reference import TOOL_LABEL
 from . import vm_calls
 from . import operator, schedule, series
 from .broker import driver_id
@@ -20,7 +21,7 @@ def commands(subs, model_arg):
         "locks", nargs="+", type=Path, help="cycle through these client locks"
     )
     sub.add_argument(
-        "--reference", choices=list(schedule.REFERENCES), default="original"
+        "--reference", choices=list(schedule.TOOL_REFERENCES), default="original"
     )
     sub.add_argument("--seed", type=int, default=7)
     sub.add_argument(
@@ -45,7 +46,7 @@ def dispatch(a, docker):
         [read_object(p) for p in a.locks],
         a.model,
         a.seed,
-        schedule.REFERENCES[a.reference],
+        schedule.TOOL_REFERENCES[a.reference],
         driver_id(),
     )
     plan = series.summary(meta)
@@ -71,6 +72,8 @@ def display(data):
     print(
         f"{data['status']} · {data['session_count']} supervised sessions · ungraded · {data['model']}"
     )
+    if data["prompt_version"] == schedule.BARE_TOOLS:
+        print(TOOL_LABEL)
     print("Client rotation · " + " → ".join(data["clients"]))
     print(
         f"Up to {data['max_calls']} calls · {data['max_generated_tokens']} generated tokens",

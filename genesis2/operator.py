@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 
+from .bare_reference import TOOL_LABEL
 from . import (
     catalog,
     experiments,
@@ -43,7 +44,9 @@ def commands(subs, model_arg):
         model_arg(sub)
         sub.add_argument(
             "--reference",
-            choices=list(schedule.REFERENCES),
+            choices=list(
+                schedule.TOOL_REFERENCES if name == "tools" else schedule.REFERENCES
+            ),
             default="original",
             help="instruction and repair policy",
         )
@@ -222,7 +225,10 @@ def dispatch(a, docker):
     if os.path.lexists(a.log):
         raise FileExistsError("choose a fresh journal path")
     identity = validate_lock(read_object(a.lock))
-    version = schedule.REFERENCES[a.reference]
+    references = (
+        schedule.TOOL_REFERENCES if a.command == "tools" else schedule.REFERENCES
+    )
+    version = references[a.reference]
     parent = None
     source = None
     if a.command in ("resume", "tools"):
@@ -325,6 +331,8 @@ def display(data):
             "· supervised container required",
             flush=True,
         )
+        if data["prompt_version"] == schedule.BARE_TOOLS:
+            print(TOOL_LABEL)
         if data.get("choose_order"):
             print("Model chooses order · all public requests visible")
         if "goals" in data:

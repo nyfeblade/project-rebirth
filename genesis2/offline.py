@@ -2,6 +2,8 @@
 
 import json
 from pathlib import Path
+from .bare_reference import TOOL_LABEL
+from .schedule import BARE_TOOLS
 from . import stream_repairs
 from . import strategies
 from . import vm_calls
@@ -360,6 +362,8 @@ def display(data):
     )
     if data.get("config", {}).get("bare"):
         print("Bare reference · no worked examples or planning menu")
+    elif data["mission"] == "tools" and data["prompt_version"] == BARE_TOOLS:
+        print(TOOL_LABEL)
     print("Journal", data["digest"], "· parent", data["ancestry"])
     print(
         "Arm         Solved   Calls   Tokens     Fuel   Commits   Prior   Private   Probes"

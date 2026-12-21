@@ -8,6 +8,18 @@ By default the host assigns one objective and a fixed input vector. One real mod
 
 A failed VM operation returns an error observation and rolls back writes. An invalid model envelope, non-printable program, duplicate dispatch, unsolicited tool or missing acknowledgement aborts the whole session. The journal remains incomplete. Replaying a completed journal checks the entire sequence from zero cells or an embedded checkpoint. There is no score. Local records are unsigned and the transport relies on the integrity of the approved client image and the driver. Runtime checks protect the host and constrain the world. A deliberately substituted client cannot be authenticated by a message transcript.
 
+### Start without examples
+
+```sh
+python3 -m genesis2 tools claude.lock trial.jsonl --reference bare --steps 4 --goal "Emit the total of all inputs received so far." --input '[7]' --dry-run
+```
+
+Remove `--dry-run` for up to four real decisions. The [bare reference](../../genesis2/bare_reference.py) supplies the response format and symbolic instruction grammar. It gives no worked expressions, suggested storage locations or planning menu. The prompt still includes your objective, public inputs, the current memory view, action limits and feedback from the previous action. A directed session also explains when an assignment closes. A free-order session lists the public choices. Supplying a queue with examples or importing a checkpoint can introduce hints or code. For an empty machine omit `--source`.
+
+This option is available for fixed, self-directed and free-order tools and [series](series.md). It changes model instructions only. Each action still needs a decision, and the client must still return its tool observation. To let a program answer subsequent requests by itself, use [stream](streams.md) with `--bare`. Supervised qualification is its own transport check. Claude Code's `--bare` process switch is independent.
+
+Check `prompt_version` in the JSON plan and replay summary. Tool version 4 means bare. The default remains `original` (1). The earlier `sequence` (2) and `diagnostic` (3) references include examples. Graded world and project studies use their own instructions.
+
 Run `python3 -m qa.tools LOCK` to exercise the maximum ten dispatches with scripted decisions through the actual client executable. This check uses no inference. It intentionally fails one transaction and verifies eight later calls to an earlier stored expression.
 
 ## Let the model decide how long to spend

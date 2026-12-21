@@ -1,11 +1,12 @@
 """An ungraded supervised coding client session with native MCP tool dispatch."""
 
 from copy import deepcopy
+import json
 import re
 from time import monotonic
 
 from .models import Provider, resolve
-from . import agenda, initiative
+from . import agenda, initiative, bare_reference
 from .actions import parse_program
 from .broker import (
     _usage,
@@ -20,7 +21,7 @@ from .evidence import Reader, Writer, opened, digest
 from .experiments import Result, initial_world
 from .isolation import require
 from .initiative import queue_stages as queue_stages
-from .schedule import open_goal, prompt, check_version, PROMPT_VERSION
+from .schedule import BARE_TOOLS, open_goal, prompt, check_version, PROMPT_VERSION
 from .diagnostics import feedback
 from .supervisor import expected, session
 from .transport import encode
@@ -74,7 +75,7 @@ def require_tools(identity):
 
 
 def header(identity, model, config, driver, version=PROMPT_VERSION, *, parent=None):
-    check_version(version)
+    check_version(version, tools=True)
     validate_lock(identity)
     require_tools(identity)
     profile = identity["profile"]
@@ -116,10 +117,18 @@ def header(identity, model, config, driver, version=PROMPT_VERSION, *, parent=No
 
 
 def _prompt(world, stage, previous, index, count, version):
-    lines = [
-        prompt(world, stage, "", version=version),
-        f"Action {index} of {count}. Your program will run through step.",
-    ]
+    if version == BARE_TOOLS:
+        lines = [
+            bare_reference.REFERENCE,
+            "Successful actions keep cell writes. Faults undo the action. No automatic grading.",
+            "Occupied cells (unlisted cells default to zero unless view truncated):",
+            world.view(),
+            "Objective: " + stage["objective"],
+            "Input: " + json.dumps(stage["input"]),
+        ]
+    else:
+        lines = [prompt(world, stage, "", version=version)]
+    lines.append(f"Action {index} of {count}. Your program will run through step.")
     if previous:
         r = previous["receipt"]
         if version == 3 and not r["locked"]:

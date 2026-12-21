@@ -39,9 +39,11 @@ The tested setup is Apple silicon with a local Linux arm64 Docker engine via Orb
 python3 -m genesis2 setup claude claude.lock
 python3 -m genesis2 doctor claude.lock
 python3 -m genesis2 qualify claude.lock --tools --live
-python3 -m genesis2 tools claude.lock session.jsonl --steps 4 --goal "Keep a running total of the first input across actions. Emit the total each time." --input '[7]'
+python3 -m genesis2 tools claude.lock session.jsonl --reference bare --steps 4 --goal "Emit the total of all inputs received so far." --input '[7]'
 python3 -m genesis2 inspect session.jsonl
 ```
+
+This session starts empty. Each action receives the same input, so the requested totals are 7, 14, 21 and 28. The agent gets the machine grammar and no worked programs. It chooses how to remember the total. An ungraded session can end with incorrect answers. Add `--dry-run` to the tools command to check limits before launch.
 
 The [qualification command](docs/v2/clients.md#test-a-new-client) above exercises long tool sessions, rollback, reuse and task selection, then makes three local model calls. Omit `--live` for a scripted check.
 

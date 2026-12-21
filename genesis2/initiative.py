@@ -7,7 +7,8 @@ from .diagnostics import feedback
 from .endpoint import observation
 from .evidence import digest
 from .isolation import require, Refused
-from .schedule import REFERENCE, SEQUENCE, check_version, open_goal
+from . import bare_reference
+from .schedule import BARE_TOOLS, REFERENCE, SEQUENCE, check_version, open_goal
 from .transport import decode, encode
 from .world import submit
 
@@ -80,10 +81,17 @@ def parse(raw):
     return obj["program"], obj["finish"]
 
 
-RULES = """You have a small integer computer. Return exactly one JSON object with two fields. program is one executable S-expression in prefix notation. finish is a boolean. No prose or placeholders.
-For a different objective, emitting the fourth input plus nine and finishing, a reply is {"program":"(out (+ (in 3) 9))","finish":true}.
-You control how much time to spend on each assignment. Set finish to false to work further on this one. Set finish to true to move on after this program runs successfully. Faults roll back this action and keep you on this assignment. Only the cells persist across assignments. The action limit is shared."""
+FIELDS = """You have a small integer computer. Return exactly one JSON object with two fields. program is one executable S-expression in prefix notation. finish is a boolean. No prose or placeholders."""
+DEMO = """For a different objective, emitting the fourth input plus nine and finishing, a reply is {"program":"(out (+ (in 3) 9))","finish":true}."""
+CONTROL = """You control how much time to spend on each assignment. Set finish to false to work further on this one. Set finish to true to move on after this program runs successfully. Faults roll back this action and keep you on this assignment. Only the cells persist across assignments. The action limit is shared."""
+RULES = "\n".join((FIELDS, DEMO, CONTROL))
 MACHINE = REFERENCE[REFERENCE.index("(out n)") :]
+
+
+def instructions(version, rules, bare_rules):
+    if version == BARE_TOOLS:
+        return [bare_rules, "The program is " + bare_reference.EXPRESSION]
+    return [rules, MACHINE] if version == 1 else [rules, MACHINE, SEQUENCE]
 
 
 class Session:
@@ -91,7 +99,7 @@ class Session:
 
     def __init__(self, config, world, version):
         self.jobs = stages(config)
-        self.version = check_version(version)
+        self.version = check_version(version, tools=True)
         self.world = world
         self.seed = config["seed"]
         self.limit = config["steps"]
@@ -111,9 +119,7 @@ class Session:
     def task(self):
         require(not self.done, "session already ended")
         stage = self.jobs[self.declared]
-        lines = [RULES, MACHINE]
-        if self.version != 1:
-            lines.append(SEQUENCE)
+        lines = instructions(self.version, RULES, FIELDS + "\n" + CONTROL)
         lines.extend(
             [
                 f"Action {self.index} of {self.limit}. Assignment {self.declared + 1} of {len(self.jobs)}.",

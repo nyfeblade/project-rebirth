@@ -4,6 +4,8 @@ Use a series when a single [tool session](tools.md) is too short or when you wan
 
 Each session starts in a fresh supervised container. A worker receives its own assignments, the machine reference, a limited view of the shared cells and feedback within that session. Previous conversations, working directories, host evidence, future sessions and client identity rotation stay outside the model prompt. Cells can encode instructions or misleading content. Rotate only within the same trust group. Run unrelated work in separate series.
 
+Use `--reference bare` for a series without built-in examples or assigned addresses. Every session uses the same [reference policy](tools.md#start-without-examples). The first starts at zero. Later clients can see previous work in the cells. A supplied task can itself include instructions, so review your plan before attributing a convention to the agent.
+
 ## Replay two finished examples offline
 
 From the project root, use Python 3.11 or newer. No Docker, inference or setup is needed for replay.

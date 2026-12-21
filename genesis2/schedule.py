@@ -14,7 +14,9 @@ from .world import World, equipped, submit
 LIMITS = dict(worlds=100, generations=20, workers=4, tries=4, budget=14000, seed=2**30)
 ARMS = ("inherit", "empty", "equipped")
 PROMPT_VERSION = 1
+BARE_TOOLS = 4
 REFERENCES = {"original": 1, "sequence": 2, "diagnostic": 3}
+TOOL_REFERENCES = REFERENCES | {"bare": BARE_TOOLS}
 SEQUENCE = "To emit 19 and then 4, write (do (out 19) (out 4)). Each out takes only one number. All actions must be within one top-level expression."
 REFERENCE = """You have a small integer computer. Return one JSON object with one string field program. Write one executable S-expression. Do not include prose or placeholders. All instructions use prefix notation with parentheses.
 For a different objective, emitting the fourth input plus nine, a valid reply is {"program":"(out (+ (in 3) 9))"}.
@@ -67,9 +69,10 @@ def reserve(config, mission):
     return count
 
 
-def check_version(version):
+def check_version(version, *, tools=False):
+    allowed = TOOL_REFERENCES if tools else REFERENCES
     require(
-        type(version) is int and version in REFERENCES.values(),
+        type(version) is int and version in allowed.values(),
         "unknown machine reference version",
     )
     return version

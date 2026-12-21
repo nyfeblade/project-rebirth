@@ -60,9 +60,7 @@ class Session(initiative.Session):
 
     def task(self):
         require(not self.done, "session already ended")
-        lines = [RULES, initiative.MACHINE]
-        if self.version != 1:
-            lines.append(initiative.SEQUENCE)
+        lines = initiative.instructions(self.version, RULES, RULES)
         lines.extend(
             [
                 f"Action {self.index} of {self.limit}. Occupied cells (others zero unless truncated):",
