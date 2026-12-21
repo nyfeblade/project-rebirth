@@ -105,3 +105,10 @@ class Tour(TestCase):
             self.assertEqual(choice["totals"]["automatic_correct"], 0)
         self.assertIn("0/32", html)
         self.assertIn("2/32", html)
+
+    def test_manual_labels(self):
+        tour.create(self.dest)
+        page = (self.dest / "StartHere.html").read_text()
+        self.assertIn("Bare manual</span><strong>3/12", page)
+        self.assertIn("Planning manual</span><strong>7/12", page)
+        self.assertIn("call stored code", page)
