@@ -1,8 +1,8 @@
-:root{color-scheme:dark;--bg:#0c1016;--panel:#151b24;--border:#2b3543;--text:#f1f5fa;--muted:#a2b1c5;--accent:#71ead4;--A:#f9b36b;--B:#65ead6;--C:#b59afa;--bad:#ff9287;font:15px/1.48 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--text)}
+:root{color-scheme:dark;--bg:#0e0f11;--panel:#151619;--border:#2d2e33;--text:#f1f5fa;--muted:#aaaab4;--accent:#aaaef5;--A:#f9b36b;--B:#65ead6;--C:#b59afa;--bad:#ff9287;font:15px/1.48 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--text)}
 *{box-sizing:border-box}
-body{margin:0;background:radial-gradient(ellipse at 70% 0%,#182633,transparent 55%)}
+body{margin:0;background:var(--bg)}
 .wrap{width:min(1120px,92%);margin:auto}
-header{border-bottom:1px solid var(--border);background:#10151d}
+header{border-bottom:1px solid var(--border);background:#111214}
 header .row{min-height:66px}
 .row,.group,.brand,.flags{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .row{justify-content:space-between}
@@ -23,7 +23,7 @@ strong{border:1px solid currentColor;border-radius:6px;color:var(--accent);paddi
 #cards,.detail,.io{display:grid;gap:14px}
 #cards{grid-template-columns:repeat(3,minmax(0,1fr))}
 .detail{grid-template-columns:minmax(0,1.8fr) minmax(286px,1fr)}
-.panel,.card{border:1px solid var(--border);border-radius:15px;background:var(--panel);padding:20px}
+.panel,.card{border:1px solid var(--border);border-radius:9px;background:var(--panel);padding:20px}
 .A{--accent:var(--A)}.B{--accent:var(--B)}.C{--accent:var(--C)}
 .card{border-top:3px solid var(--accent);padding:15px 18px}
 .card.selected{background:#1b2431;box-shadow:inset 0 0 0 1px var(--accent)}
@@ -76,3 +76,7 @@ button,select{padding:0 9px}#play{min-width:75px}
 #source{color:var(--accent);font-size:13px}
 #checks{font-size:14px;margin:4px 0 6px}
 #writes{font:13px/1.5 ui-monospace,monospace;white-space:pre-wrap;margin-top:16px;color:var(--muted)}
+
+body{font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;letter-spacing:-.01em}
+.brand,.logo{font-size:16px;font-weight:580;letter-spacing:-.03em}.brand svg,.logo svg{width:21px;height:21px}.brand span,.logo span{font-size:13px}
+button,select{transition:background-color .12s,border-color .12s}h1{letter-spacing:-.04em}h2{letter-spacing:-.022em}

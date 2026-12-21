@@ -1,0 +1,98 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
+<meta http-equiv=Content-Security-Policy content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'">
+<title>Tideglass · Project Rebirth</title>
+<style>/*UI*/</style>
+<body data-view="tide">
+<main>
+<header><div><label id=brand><svg width=24 height=18 viewBox="0 0 24 18" fill=none stroke=currentColor stroke-width=2><path d="M1 5L7 2L17 6L23 3M1 10L7 7L17 11L23 8M1 15L7 12L17 16L23 13"/></svg>Project Rebirth</label><h1>Tideglass</h1></div>
+<div id=meta><div id=status>Connecting…</div><small id=round>Shared world · Freestanding C</small></div></header>
+<div class=layout><div>
+<section>
+<div class=bar><div class=row><h2>World</h2><select id=build aria-label="World build"></select></div><div class=row><button hidden id=load>New build</button><small id=tick></small></div></div>
+<div id=view><canvas width=80 height=50 id=world aria-label="Interactive world. Paint with pointer or touch."></canvas><div id=empty><strong>Waiting for a working build</strong><p id=wait>New submissions will appear in the team channel.</p></div></div>
+<nav><button id=play>Pause</button><button id=restart>Reset</button><button id=seed>New landscape</button><button id=blank>Clear lab</button><small id=scene></small></nav>
+<div style="margin:18px 0 0" class=bar><label>Paint</label><div class=row><small id=size>Radius 2</small><input id=radius aria-label="Brush radius" type=range min=0 max=7 value=2></div></div>
+<div id=brush></div>
+<p id=hint>Drag to paint. Right-click to erase. Your world runs in a separate preview VM.</p>
+</section>
+<footer>80 × 50 pixels · Live ARM64 execution · The agents supply the physics and colors. Switching builds resets your scene.</footer>
+</div>
+<aside>
+<div class=bar><h2>Team channel</h2><button id=jump>Latest ↓</button></div>
+<div id=milestones></div><div class=bar style="margin-bottom:12px"><small id=goal></small><small id=totals></small></div>
+<div id=channel role=log aria-live=polite></div>
+</aside>
+</div></main>
+<dialog id=detail><div class=bar><h2 id=who></h2><button id=close>Close</button></div><p id=errors class=warn></p><pre id=code></pre></dialog>
+<script>
+const $=id=>document.getElementById(id),put=(id,v)=>$(id).textContent=v,el=(tag,v)=>{let e=document.createElement(tag);e.textContent=v;return e};
+const cv=$('world'),ctx=cv.getContext('2d',{alpha:false}),img=ctx.createImageData(80,50),chan=$('channel');
+const colors=['#25313a','#8899ad','#edc46c','#3d9df8','#916853','#cabd86','#71ce65','#ff7c46','#b1a69b','#d3f5ef','#d4d8e8','#ff5133','#7aecd4','#9de5ff','#fafaff','#ff9c87','#ffda61'];
+let feedKey='',state,v=0,scene=1,brush=2,down=-1,x=0,y=0,rad=2,held=false,reset=1,paused=false,once=false,tick=0,epoch=0;
+function tools(){
+ $('brush').replaceChildren();
+ if(!v)return;
+ let r=state.rows[v-1],k=0;while(r.passed.includes(k))k++;
+ for(let j=0;j<=state.unlock[Math.max(0,k-1)];j++){
+ let b=el('button',j?state.materials[j]:'Eraser'),chip=el('i','');chip.style.background=colors[j];b.prepend(chip);b.classList.toggle('chosen',j===brush);
+ b.onclick=()=>{brush=j;tools()};$('brush').append(b)}
+}
+function start(i){v=i;epoch++;tick=0;reset=1;paused=false;once=false;held=false;down=-1;put('play','Pause');$('build').value=i;$('load').hidden=state.release<=i;put('scene',scene?'Seed '+scene:'Empty world');tools()}
+$('build').onchange=e=>{brush=2;start(+e.target.value)};
+$('load').onclick=()=>start(state.release);
+$('play').onclick=()=>{paused=!paused;put('play',paused?'Resume':'Pause')};
+$('restart').onclick=()=>start(v);
+$('seed').onclick=()=>{scene=scene%65535+1;start(v)};
+$('blank').onclick=()=>{scene=0;start(v)};
+$('radius').oninput=e=>{rad=+e.target.value;put('size','Radius '+rad)};
+function locate(e){let r=cv.getBoundingClientRect();x=Math.min(79,Math.max(0,Math.floor((e.clientX-r.left)*80/r.width)));y=Math.min(49,Math.max(0,Math.floor((e.clientY-r.top)*50/r.height)))}
+cv.oncontextmenu=e=>e.preventDefault();cv.onpointerdown=e=>{locate(e);held=true;once=true;down=e.button===2?0:brush;cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(held){locate(e);once=true}};cv.onlostpointercapture=cv.onpointerup=cv.onpointercancel=()=>{held=false};
+async function frame(){
+ let t=performance.now(),id=epoch;
+ if(v&&(!paused||once)&&!document.hidden){
+ try{
+ let packet=[v,reset,scene,held||once?down:-1,x,y,rad];once=false;
+ let res=await fetch('./frame',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(packet)});
+ if(!res.ok)throw Error();let bytes=new Uint8Array(await res.arrayBuffer());if(bytes.length!==16000)throw Error();
+ if(id===epoch){
+ for(let p=0;p<16000;p+=4){img.data[p]=bytes[p+2];img.data[p+1]=bytes[p+1];img.data[p+2]=bytes[p];img.data[p+3]=255}
+ ctx.putImageData(img,0,0);$('empty').hidden=true;reset=0;put('tick','Frame '+ ++tick)}
+ }catch(e){if(id===epoch){paused=true;reset=1;put('play','Retry');put('tick','Frame unavailable');put('wait','Reset or choose another build.')}}}
+ setTimeout(frame,Math.max(5,66-(performance.now()-t)))}
+function row(r,i,msg){
+ if(i===undefined){
+ let a=el('article',''),w=el('strong',r.who);w.className=r.who;
+ a.append(w,el('small','  ↳ Reply to #'+r.reply_to+' · '+new Date(r.at*1000).toLocaleTimeString()),el('p',r.message));chan.append(a);return
+ }
+ let a=el('article',''),line=el('div',''),who=el('strong',r.who);line.className='bar';who.className=r.who;
+ line.append(who,el('time','R'+r.round+' · '+new Date(r.at*1000).toLocaleTimeString()));a.append(line,el('p',r.message||'No public message'));
+ let b=el('button','View submission '+(i+1)),info=el('small','  '+r.passed.length+'/'+r.n+' checks');
+ if(r.error||r.overwrites.length||r.lost.length){info.className='warn';info.append(r.error?' · Build issue':r.lost.length?' · Regression':' · Overwrite')}
+ b.onclick=async()=>{put('who',r.who+' · Round '+r.round);put('errors',[r.error,...Object.values(r.failures),r.overwrites.length?'Overwrote '+r.overwrites.join(', '):''].filter(Boolean).join(' / '));put('code','Loading…');$('detail').showModal();try{put('code',(await (await fetch('./source')).json())[i])}catch(e){put('code','Source unavailable')}};
+ if(msg)a.append(el('small','#'+msg.id+' · '+({sending:'Reply requested',passed:'Partner passed',replied:'Partner replied',unavailable:'Quick reply unavailable'}[msg.status]||'Posted')),el('br',''));
+ a.append(b,info);chan.append(a)
+}
+$('close').onclick=()=>$('detail').close();$('jump').onclick=()=>chan.scrollTop=chan.scrollHeight;
+function render(s){
+ state=s;let a=s.rows,near=chan.scrollHeight-chan.scrollTop-chan.clientHeight<65;
+ put('status',s.phase+(!s.ended&&s.waiting.length?' · '+s.waiting.join(' + '):''));
+ put('round','Round '+Math.min(s.limit,s.round)+' / '+s.limit+' · '+a.length+(a.length===1?' submission':' submissions'));
+ let total=s.messages?.length??a.filter(r=>r.message).length;put('totals',total+(total===1?' message':' messages'));put('goal',s.names[s.stage]);
+ $('milestones').replaceChildren(...s.names.map((n,i)=>{let p=el('span','');p.title=n;p.className=i<s.stage||s.phase==='All milestones passed'?'good':i===s.stage?'working':'';return p}));
+ let key=JSON.stringify([a.length,s.messages]);
+ if(key!==feedKey){
+ let offset=chan.scrollTop;feedKey=key;chan.replaceChildren();
+ let events=a.map((r,i)=>({r,i,msg:s.messages?.find(m=>m.build===i+1)}));
+ for(let r of s.messages||[])if(r.reply_to)events.push({r});
+ events.sort((x,y)=>x.r.at-y.r.at);for(let e of events)row(e.r,e.i,e.msg);
+ chan.scrollTop=offset;
+ for(let i=0;i<a.length;i++)if(a[i].passed.includes(0)&&!$('build').querySelector('[value="'+(i+1)+'"]'))$('build').add(new Option('Build '+(i+1),i+1))
+ }
+ if(near)chan.scrollTop=chan.scrollHeight;
+ if(!v&&s.release)start(s.release);
+ $('load').hidden=s.release<=v;put('load','Load #'+s.release);
+}
+async function poll(){try{render(await (await fetch('./state')).json())}catch(e){put('status','Disconnected · retrying')}setTimeout(poll,1800)}
+poll();frame()
+</script></html>

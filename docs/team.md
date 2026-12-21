@@ -8,6 +8,8 @@ The feed follows the Team directory and newer sibling directories named Team-* c
 python3 -B -m genesis2.chat ../Team
 ```
 
+For Tideglass, the channel also shows direct reply links and inclusion in completed build requests. See the [Tideglass guide](tideglass.md) for how those receipts work.
+
 ## Shared workspace pilot
 
 The team has one product, a public channel and a virtual workspace. Each round gives Astra 6.3 through Codex and Gemini Neon High through Antigravity the same current files, public messages, customer requirements and previous round's build and test results. The two requests run concurrently. No fixed roles or coordination strategy are supplied.

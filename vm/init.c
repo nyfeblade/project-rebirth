@@ -19,7 +19,12 @@
 #include <termios.h>
 #include <unistd.h>
 
-enum { RAM=65536, SRC=16384, STRIDE=2*RAM+SRC, CAP=4096 };
+#ifdef TIDEGLASS
+#define SOURCE_BYTES 49152
+#else
+#define SOURCE_BYTES 16384
+#endif
+enum { RAM=65536, SRC=SOURCE_BYTES, STRIDE=2*RAM+SRC, CAP=4096 };
 static int port, used;
 static unsigned char *past,*code;
 static struct packet { int result; int output[4096]; unsigned char mem[RAM]; } *buf;
@@ -118,7 +123,7 @@ static void seal(void){
 }
 typedef int (*program)(const int*,int,int*,unsigned char*,const unsigned char*,int);
 static unsigned char state[RAM];
-static void run(int n){
+static void run(int n,int persist){
     int input[256]={0};
     if(n<0||n>256)die();
     recvbytes(input,n*4);
@@ -139,7 +144,8 @@ static void run(int n){
         reply(2,msg,l);return;
     }
     reply(0,buf->output,buf->result*4);
-    if(!n){memcpy(state,buf->mem,RAM);sendall(state,RAM);}
+    if(!n||persist)memcpy(state,buf->mem,RAM);
+    if(!n)sendall(state,RAM);
 }
 int main(void){
     mount("devtmpfs","/dev","devtmpfs",0,0);
@@ -157,7 +163,11 @@ int main(void){
     for(;;){
         int h[2];recvbytes(h,8);
         if(h[0]==1)compile(h[1]);
-        else if(h[0]==2)run(h[1]);
+        else if(h[0]==2)run(h[1],0);
+#ifdef TIDEGLASS
+        else if(h[0]==4 && h[1]==6)run(h[1],1);
+        else if(h[0]==5 && !h[1]){memset(state,0,RAM);reply(0,NULL,0);}
+#endif
         else if(h[0]==3 && used<CAP && h[1]==STRIDE){
             unsigned char *a=past+(size_t)used*STRIDE;
             recvbytes(a,STRIDE);memcpy(state,a,RAM);used++;

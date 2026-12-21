@@ -1,0 +1,33 @@
+:root{--rail:214px;--top:49px;--rb-line:#292a2e;--rb-side:#111214;--rb-text:#f2f2f4;--rb-grey:#9c9da5;padding-left:var(--rail);padding-top:var(--top)}
+.rb-ui,.rb-ui *{box-sizing:border-box}
+.rb-ui{font:13px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:var(--rb-text);letter-spacing:-.01em;color-scheme:dark;text-align:left}
+.rb-ui svg{display:block;width:16px;height:16px;flex:none}
+.rb-ui a,.rb-ui button{display:flex;gap:10px;align-items:center;text-decoration:none;cursor:pointer;white-space:nowrap;font:inherit;border:0;box-shadow:none;color:inherit;letter-spacing:inherit;background:none}
+#rb-rail{position:fixed;inset:0 auto 0 0;width:var(--rail);background:var(--rb-side);border-right:1px solid var(--rb-line);z-index:20;display:flex;flex-direction:column;padding:0 10px 14px;overflow:auto}
+#rb-rail .rb-home{height:var(--top);padding-left:9px;flex:none;font-size:14px;font-weight:600;letter-spacing:-.025em}
+#rb-rail .rb-home svg{width:21px;height:21px;color:#d4d6ff}
+#rb-rail .rb-find{width:100%;height:31px;border:1px solid var(--rb-line);background:#18191c;padding:0 9px;border-radius:6px;color:#a7a8b0;margin:8px 0 10px}
+.rb-ui kbd{font:11px/1.5 var(--mono,monospace);padding:0 4px;border:1px solid #36373d;border-radius:4px;color:#a7a8b0;margin-left:auto}
+.rb-group{font-weight:500;color:#85868f;margin:19px 10px 6px;font-size:12px}
+.rb-link{color:#c9cad1!important;min-height:33px;border-radius:6px;padding:7px 10px;margin-bottom:1px}
+.rb-link svg{color:#989aa4}#rb-rail .rb-link:hover,#rb-rail .rb-find:hover,#rb-search a:hover,.rb-ui button:hover{background:#202125;color:white}
+.rb-link[aria-current=page]{background:#27282c;color:#fff!important;font-weight:510}
+.rb-link[aria-current=page] svg{color:#c1c4ff}
+.rb-foot{display:flex;align-items:center;gap:7px;color:var(--rb-grey);font-size:12px;margin-top:auto;padding:22px 10px 3px}
+#rb-bar{display:flex;height:var(--top);position:fixed;inset:0 0 auto var(--rail);align-items:center;border-bottom:1px solid var(--rb-line);background:#101113;z-index:15;padding:0 24px;gap:11px}
+#rb-bar a{color:#a5a6af}#rb-bar a:hover{color:white}#rb-bar .rb-sep{color:#55565d}
+#rb-bar button{display:none}#rb-bar .rb-hint{display:flex;align-items:center;margin-left:auto;gap:9px;font-size:12px;color:#afb0ba}
+.rb-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#67c69c}
+#rb-search{background:#191a1d;color:#e9eaf0;border:1px solid #404147;box-shadow:0 28px 100px #000a;width:min(520px,94vw);margin:13vh auto 0;padding:0;border-radius:12px;overflow:hidden}
+#rb-search::backdrop{background:#0304059e;backdrop-filter:blur(3px)}
+#rb-search form{display:flex;align-items:center;gap:12px;border-bottom:1px solid #34353a;padding:14px 16px}
+#rb-search input{flex:1;width:70%;border:0;background:transparent;color:white;outline:none;font-family:inherit;line-height:1.7;font-size:15px}
+#rb-search button{padding:3px 6px;color:#aeafb7;border:1px solid #393b40;border-radius:5px;font-size:12px}
+#rb-results{overflow:auto;max-height:55vh;padding:7px}#rb-results a{padding:10px 12px;border-radius:6px}
+#rb-results a.rb-current{background:#303238}#rb-results span{padding:22px;display:block}
+@media(max-width:1000px){:root{--rail:0px;--top:45px}#rb-rail{display:none}#rb-bar button{display:flex;padding:6px;border-radius:4px}#rb-bar{padding:0 12px;gap:8px}}
+@media(max-width:480px){#rb-bar .rb-hint{font-size:0;gap:0}}
+@media print{#rb-bar,#rb-rail,#rb-search{display:none}:root{padding:0}}
+
+body[data-view="tide"] #brand{display:none}
+body[data-view="chat"] header label{font-size:0}body[data-view="chat"] header label:before{content:"Public channel";font-size:12px}

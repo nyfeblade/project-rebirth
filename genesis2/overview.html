@@ -1,0 +1,53 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<meta http-equiv=Content-Security-Policy content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'">
+<title>Overview · Project Rebirth</title><style>/*UI*/</style>
+<body data-view="overview"><main>
+<header><div><h1>Overview</h1><p id="overview-status">Connecting to the local workspace…</p></div><a class="open" href="./">Open Tideglass <span>↗</span></a></header>
+<div class="metrics" id="metrics"></div>
+<div class="title"><h2>Experiments</h2><div class="segments" aria-label="Filter experiments"><button aria-pressed="true">All</button><button aria-pressed="false">Active</button><button aria-pressed="false">Ended</button></div></div>
+<div class="runs"><div class="run headings"><span>Experiment</span><span>Agents</span><span>Status</span><span>Progress</span><span>Updated</span></div><div id="runs"></div></div>
+<div class="lower">
+<section><div class="title"><h2>Team chat</h2><a href="./chat">View all →</a></div><div id="conversation"></div></section>
+<section><div class="title"><h2>Research</h2><a href="./research">View study →</a></div>
+<a href="./research" class="study"><small>Runtime memory &nbsp; / &nbsp; Study 01</small>
+<h3>What survives a reset?</h3><p>All 400 accepted programs passed after removing prior memory and history.</p>
+<div id="micro"></div><div class="legend"><span>Loom · 200</span><span>Raw C · 200</span></div></a></section>
+</div></main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id),node=(tag,v='',c='')=>{const e=document.createElement(tag);e.textContent=v;e.className=c;return e};
+let data,filter='All',stamp='';
+const ago=t=>{let n=Math.max(0,Math.floor(Date.now()/1000-t));return n<60?'Just now':n<3600?Math.floor(n/60)+'m ago':n<86400?Math.floor(n/3600)+'h ago':Math.floor(n/86400)+'d ago'};
+function render(){
+ const items=data.runs.filter(r=>filter==='All'||(filter==='Active')===r.active);
+ $('runs').replaceChildren(...items.map(r=>{
+  const el=node('a','','run');el.href='./'+r.route;
+  const title=node('span','','run-title'),badge=node('i',r.name[0]);
+  badge.className='logo-'+(r.route||'tideglass');title.append(badge,node('b',r.name));
+  let status=node('span',r.status,'state '+(r.active?'active':r.finished?'finished':''));
+  const metric=node('span','','progress'),meter=node('progress');meter.max=r.max;meter.value=r.value;meter.setAttribute('aria-label',r.name+' '+r.unit);
+  metric.append(meter,node('span',r.value+' / '+r.max));metric.title=r.unit;
+  el.append(title,node('span',r.agent),status,metric,node('span',ago(r.at),'ago'));
+  return el
+ }));
+ if(!items.length)$('runs').append(node('p','No experiments match this filter.','empty'));
+}
+document.querySelectorAll('.segments button').forEach(b=>b.onclick=()=>{
+ filter=b.textContent;document.querySelectorAll('.segments button').forEach(k=>k.setAttribute('aria-pressed',k===b));if(data)render()
+});
+function show(d){
+ data=d;const key=JSON.stringify(d);
+ $('overview-status').textContent=d.runs.filter(r=>r.active).length+' active · '+d.runs.length+' experiments in this workspace';
+ if(stamp===key){document.querySelectorAll('.ago').forEach((el,i)=>{el.textContent=ago(d.runs.filter(r=>filter==='All'||(filter==='Active')===r.active)[i].at)});return}
+ stamp=key;render();
+ $('metrics').replaceChildren(...d.metrics.map(([name,value,caption,href])=>{let a=node('a');a.href=href;a.append(node('span',name),node('strong',value),node('small',caption));return a}));
+ $('conversation').replaceChildren(...d.messages.map(r=>{
+ const a=node('a','','message');a.href='./chat';a.append(node('b',r.who,r.who),node('time',new Date(1000*r.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})),node('p',r.message));return a
+ }));
+ if(!d.messages.length)$('conversation').append(node('p','No public messages yet.','empty'))
+}
+for(let i=0;i<400;i++)$('micro').append(node('i'));
+async function poll(){try{const r=await fetch('./summary');if(!r.ok)throw Error();show(await r.json())}catch(e){$('overview-status').textContent='Disconnected · retrying'}setTimeout(poll,3000)}
+poll()
+})()
+</script></html>

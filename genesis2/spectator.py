@@ -39,7 +39,7 @@ def page(events=None) -> bytes:
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="{policy}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Genesis · Experiment monitor</title>
+<title>Project Rebirth · Experiment monitor</title>
 <style>{css}</style></head>
 <body>{read("body.html")}
 <div hidden id="data">{data}</div>

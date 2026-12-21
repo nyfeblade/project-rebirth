@@ -43,7 +43,7 @@ Last actions: {json.dumps(latest)}
 Current files: {json.dumps(files, sort_keys=True)}"""
 
 
-def parse(text):
+def split_message(text):
     text = text.strip()
     m = re.fullmatch(r"```(?:c|C)?\s*\n(.*)\n```", text, re.DOTALL)
     if m:
@@ -53,8 +53,14 @@ def parse(text):
         line, _, text = text.partition("\n")
         message = line[7:].strip()
         require(len(message) <= 800, "Message too long")
+    return message, text
+
+
+def parse(text):
+    message, text = split_message(text)
+    require(len(text) <= 24576, "C submission exceeds 24576 bytes")
     require(
-        text.isascii() and "\x00" not in text and len(text) <= 24576,
+        text.isascii() and "\x00" not in text,
         "Invalid source bytes",
     )
     writes = {}
@@ -89,7 +95,7 @@ def source(files):
     return "\n".join(files[k] for k in sorted(files) if k.endswith(".c"))
 
 
-def merge(base, live, writes):
+def merge(base, live, writes, *, source_limit=SRC, total_limit=22000):
     conflicts = [
         k
         for k, v in writes.items()
@@ -103,8 +109,8 @@ def merge(base, live, writes):
             new.pop(k, None)
     require(
         len(new) <= 40
-        and sum(map(len, new.values())) <= 22000
-        and len(source(new)) <= SRC,
+        and sum(map(len, new.values())) <= total_limit
+        and len(source(new)) <= source_limit,
         "Workspace size limit",
     )
     return new, conflicts

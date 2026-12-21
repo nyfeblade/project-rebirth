@@ -10,7 +10,7 @@ from .transport import encode
 
 
 class Watch:
-    def __init__(self):
+    def __init__(self, *, port=0):
         self.rows = []
         self.delivered = Event()
         self.final = None
@@ -74,7 +74,7 @@ class Watch:
             def handle_error(self, request, client_address):
                 pass
 
-        self.server = Quiet(("127.0.0.1", 0), Feed)
+        self.server = Quiet(("127.0.0.1", port), Feed)
         self.host = f"127.0.0.1:{self.server.server_port}"
         self.url = "http://" + self.host + self.prefix
 

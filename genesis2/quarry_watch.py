@@ -9,6 +9,7 @@ from pathlib import Path
 
 from .quarry import grade
 from .quarry_run import atomic
+from .surface import template
 from .watch import Watch
 
 
@@ -16,13 +17,7 @@ def page(events=None):
     data = json.dumps(events, ensure_ascii=True, separators=(",", ":")).replace(
         "<", r"\u003c"
     )
-    return (
-        Path(__file__)
-        .with_name("quarry.html")
-        .read_text()
-        .replace("/*FEED*/null", data)
-        .encode()
-    )
+    return template("quarry").replace("/*FEED*/null", data).encode()
 
 
 def observe(root):

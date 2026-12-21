@@ -1,0 +1,30 @@
+:root{
+ color-scheme:dark;--page:#0d0e10;--panel:#131416;--subtle:#191a1e;--edge:#2b2c30;
+ --strong:#f2f2f4;--quiet:#a2a3ab;--muted:#888992;--focus:#a4a6ff;--ok:#5dd7a2;--alert:#f2b977;
+ --sans:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+ --mono:"SF Mono",SFMono-Regular,ui-monospace,Menlo,Consolas,monospace;
+ background:var(--page);scrollbar-color:#38393f transparent
+}
+*{box-sizing:border-box}
+body{margin:auto;background:var(--page);color:var(--strong);font:14px/1.55 var(--sans);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;letter-spacing:-.008em}
+h1,h2,h3{color:var(--strong);font-weight:570;line-height:1.24}
+h1{font-size:25px;letter-spacing:-.038em;margin:5px 0}
+h2{font-size:16px;letter-spacing:-.026em;margin:10px 0}
+h3{font-size:14px;letter-spacing:-.018em}
+small,time,label{font:12px/1.45 var(--sans);letter-spacing:0;color:var(--quiet);text-transform:none}
+a{color:inherit;text-decoration:none}b,strong{font-weight:550}
+p{color:var(--quiet);margin:6px 0;font-size:13px}
+button,select,input{font:inherit;color:inherit;accent-color:#8c91ef;max-width:100%;min-width:0}
+button,select{font-size:13px;font-weight:500;line-height:18px;letter-spacing:-.008em;cursor:pointer;padding:6px 11px;border-radius:6px;border:1px solid #34353a;background:#1e1f23;transition:border-color .14s,background-color .14s}
+button:hover,select:hover{background:#27282d;border-color:#52545a}button:disabled{opacity:.5;cursor:default}
+button:active{background:#16171a}button.active,button.on,button.chosen,#load{background:#eeeef1;border-color:#eeeef1;color:#141416}
+button.active:hover,button.on:hover,button.chosen:hover,#load:hover{background:#d4d4db}
+:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+pre,.mono{font:12px/1.65 var(--mono);letter-spacing:0}
+pre{background:#0c0d0f;color:#d7d9e0;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;border:1px solid #26272b;border-radius:6px;padding:15px;margin:12px 0;tab-size:3;max-height:48vh}
+::selection{background:#464a82;color:white}
+[hidden]{display:none!important}
+.Astra{color:#94b9ff}.Gemini{color:#c0a5ff}.warn{color:var(--alert)}
+dialog{color:var(--strong);background:#18191c;border:1px solid #38393f;border-radius:12px;box-shadow:0 16px 80px #0008}
+dialog::backdrop{background:#03040699;backdrop-filter:blur(3px)}
+@media(max-width:700px){h1{font-size:23px}button,select{padding:6px 9px}pre{font-size:11.5px;padding:11px}}

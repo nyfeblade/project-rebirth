@@ -1,43 +1,43 @@
-:root{font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#123330;background:#f3f6f4;--mono:ui-monospace,Menlo,Consolas,monospace;--accent:#076755;--muted:#49645f}
+:root{font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#17171a;background:#fafafa;--mono:ui-monospace,Menlo,Consolas,monospace;--accent:#4c50a3;--muted:#63636d}
 *{box-sizing:border-box}
 body,h1,h2,h3,p,pre{margin:0}
 main,.mast,.hero{max-width:1180px;width:90%;margin:auto}
-header{background:#102f2d;color:white}
+header{background:#101113;color:white}
 .mast,.brand,.intro,.cta{display:flex;align-items:center;gap:12px}
 .mast,.intro{justify-content:space-between}
-.mast{padding:19px 0;border-bottom:1px solid #42615b;font-size:14px;color:#c4dbd4}
+.mast{padding:19px 0;border-bottom:1px solid #303238;font-size:14px;color:#bdbec6}
 .brand{font-size:21px;font-weight:680;letter-spacing:-.6px;color:white}
 .mark{display:grid;grid-template-columns:11px 11px;gap:3px}
 .mark i{height:11px;background:currentColor}
-.mark i:last-child{background:#f6ab69;border-radius:100%}
+.mark i:last-child{background:#a5a8ff;border-radius:100%}
 .hero,.start,.cards{display:grid;gap:18px}
 .hero,.start{grid-template-columns:1.2fr 1fr;align-items:center;column-gap:6%}
 .hero{padding:48px 0 52px}
 .tag,small,.labels{font-weight:660;font-size:11px;letter-spacing:1.35px;text-transform:uppercase;color:var(--accent)}
-.hero .tag{color:#9dd6c0}
+.hero .tag{color:#b8bcfd}
 h1,h2,h3{line-height:1.15;font-weight:650}
 h1{font-size:clamp(40px,4.4vw,60px);letter-spacing:-2.6px;margin:14px 0 17px;max-width:530px}
 h2{font-size:clamp(25px,2.4vw,33px);letter-spacing:-1px;margin:8px 0}
 h3{font-size:21px;letter-spacing:-.65px}
-.lead>p:not(.tag){font-size:18px;color:#d0e1dc;max-width:560px}
+.lead>p:not(.tag){font-size:18px;color:#c9c9d2;max-width:560px}
 strong{font-weight:680}
 .lead strong{color:white}
 a{color:inherit;text-decoration:none}
-.cta{justify-content:center;background:#ffc184;color:#142e2d;padding:12px 18px;max-width:fit-content;gap:25px;border-radius:8px;font-weight:640;font-size:15px;margin-top:24px}
-.cta:hover{background:#ffd7b0}
+.cta{justify-content:center;background:#ffffff;color:#161618;padding:12px 18px;max-width:fit-content;gap:25px;border-radius:8px;font-weight:640;font-size:15px;margin-top:24px}
+.cta:hover{background:#dcdde4}
 a:focus-visible{outline:3px solid #dd7823;outline-offset:4px}
-.reading{padding:24px 28px;background:#1a403c;border-radius:16px;border:1px solid #42615b}
+.reading{padding:24px 28px;background:#1a1c20;border-radius:9px;border:1px solid #303238}
 .reading h2{font-size:20px;letter-spacing:-.5px;margin:0 0 18px}
-.row{display:grid;grid-template-columns:1fr 21% 24%;font-size:15px;align-items:center;gap:6px;padding:11px 0;border-bottom:1px solid #42615b}
+.row{display:grid;grid-template-columns:1fr 21% 24%;font-size:15px;align-items:center;gap:6px;padding:11px 0;border-bottom:1px solid #303238}
 .row>:not(:first-child){text-align:right}
 .row:not(.labels)>:not(span){font:600 18px var(--mono)}
 .row strong{color:#b1eed6}
 .row.labels{font-size:10px;color:#b5d3cd;letter-spacing:1px;padding:5px 0 8px}
-.reading p{font-size:14px;color:#c4dbd4;margin-top:14px}
+.reading p{font-size:14px;color:#bdbec6;margin-top:14px}
 .intro{margin:40px 0 20px;align-items:end}
 .intro>p{font-size:14px;color:var(--muted);max-width:440px}
 .cards{grid-template-columns:repeat(3,minmax(0,1fr))}
-.card{padding:24px;background:white;border-radius:14px;border:1px solid #d5e0dc;display:flex;flex-direction:column;gap:13px}
+.card{padding:24px;background:white;border-radius:9px;border:1px solid #d5e0dc;display:flex;flex-direction:column;gap:13px}
 .card p,.start p:not(.tag){color:var(--muted);font-size:15px}
 .card b{font-size:14px;color:var(--accent);margin-top:auto;padding-top:6px}
 .card b:after{content:" ↗";margin-left:5px}
@@ -56,3 +56,7 @@ footer{padding:20px 0 40px;border-top:1px solid #c6d6cf;color:var(--muted);font-
 .adapters{margin-top:14px}
 .archive{background:#faf0df;border-color:#e7d9c1}
 .archive small{color:#814710}
+
+body{font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;letter-spacing:-.01em}
+.brand,.logo{font-size:16px;font-weight:580;letter-spacing:-.03em}.brand svg,.logo svg{width:21px;height:21px}.brand span,.logo span{font-size:13px}
+button,select{transition:background-color .12s,border-color .12s}h1{letter-spacing:-.04em}h2{letter-spacing:-.022em}

@@ -18,7 +18,7 @@ class Throttle(Exception):
     pass
 
 
-def complete(task, *, raw_c=False):
+def complete(task, *, raw_c=False, timeout=280):
     exe = shutil.which("codex")
     require(exe, "Codex is unavailable")
     with tempfile.TemporaryDirectory() as cwd:
@@ -46,7 +46,7 @@ def complete(task, *, raw_c=False):
             env=env,
         ) as p:
             try:
-                return respond(p, task, cwd, raw_c=raw_c)
+                return respond(p, task, cwd, raw_c=raw_c, timeout=timeout)
             finally:
                 p.stdin.close()
                 try:
@@ -55,8 +55,8 @@ def complete(task, *, raw_c=False):
                     p.kill()
 
 
-def respond(p, task, cwd, *, raw_c=False):
-    deadline = time.monotonic() + 280
+def respond(p, task, cwd, *, raw_c=False, timeout=280):
+    deadline = time.monotonic() + timeout
 
     def send(method, params, i=None):
         msg = {"method": method, "params": params}

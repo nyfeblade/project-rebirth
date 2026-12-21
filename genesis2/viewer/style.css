@@ -1,9 +1,9 @@
 :root {
-  --ink: #172f2f;
-  --soft: #536867;
-  --edge: #d9e2df;
-  --paper: #f3f6f4;
-  --green: #006b5d;
+  --ink: #17171a;
+  --soft: #65656e;
+  --edge: #e2e2e6;
+  --paper: #fafafa;
+  --green: #4c50a3;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   color: var(--ink);
@@ -11,15 +11,15 @@
 }
 * { box-sizing: border-box }
 body, p, h1, h2, h3, dl, dd, pre { margin: 0 }
-button, select, input { font: inherit; color: inherit; background: white; border: 1px solid #cddad6; border-radius: 7px; padding: 5px 10px }
+button, select, input { font: inherit; color: inherit; background: white; border: 1px solid #d7d7db; border-radius: 7px; padding: 5px 10px }
 button, select, summary { cursor: pointer }
 button:hover:not(:disabled), select:hover { background: #edf4f1 }
 button:disabled { opacity: .36; cursor: default }
 :focus-visible { outline: 3px solid #ed9a41; outline-offset: 1px }
 .mast, .brand, .intro, .pair, .side-top, .nav, .nav>div, .address, .legend, .options, #totals, #metrics { display: flex; align-items: center; justify-content: space-between; gap: 12px }
-.mast { background: #122e2d; color: white; padding: 14px max(calc((100% - 1440px) / 2), 4vw) }
+.mast { background: #101113; color: white; padding: 14px max(calc((100% - 1440px) / 2), 4vw) }
 .brand { font-size: 20px; letter-spacing: -.65px; font-weight: 650 }
-.brand span { color: #a8c4bb; border-left: 1px solid #496661; padding-left: 16px; margin-left: 4px; font-size: 14px; font-weight: 450; letter-spacing: 0 }
+.brand span { color: #bdbec6; border-left: 1px solid #3b3c43; padding-left: 16px; margin-left: 4px; font-size: 14px; font-weight: 450; letter-spacing: 0 }
 #more { font-size: 13px; background: transparent; border-color: #546f6b; padding: 6px 13px }
 #more span { margin-left: 8px }
 #more:hover { background: #234544 }
@@ -35,7 +35,7 @@ h2 { font-size: 17px; letter-spacing: -.35px; font-weight: 620 }
 #totals>div:last-child { padding-right: 0 }
 #totals dd { font-size: 25px; font-weight: 520; letter-spacing: -.7px; margin-top: 3px; font-variant-numeric: tabular-nums }
 .work { display: grid; grid-template-columns: 258px 1fr; align-items: start; gap: 18px }
-aside, article, dialog { min-width: 0; border-radius: 14px; background: white; border: 1px solid var(--edge); box-shadow: 0 3px 8px #142b2705; overflow: hidden }
+aside, article, dialog { min-width: 0; border-radius:9px; background: white; border: 1px solid var(--edge); box-shadow: 0 3px 8px #142b2705; overflow: hidden }
 .side-top, .nav { padding: 15px 18px; min-height: 65px; border-bottom: 1px solid var(--edge) }
 select { font-size: 12px; padding: 6px 5px }
 #list { max-height: 59vh; overflow-y: auto }
@@ -119,3 +119,7 @@ th:first-child, td:first-child { text-align: left }
 #position:not(:empty), #transient:not(:empty) { margin-top: 5px; font-size: 12px; color: var(--soft) }
 #transient:not(:empty) { margin: -13px 0 15px; color: #963c1a }
 #outcome strong { color: #963c1a; font-weight: 600; font-size: 13px }
+
+body{font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;letter-spacing:-.01em}
+.brand,.logo{font-size:16px;font-weight:580;letter-spacing:-.03em}.brand svg,.logo svg{width:21px;height:21px}.brand span,.logo span{font-size:13px}
+button,select{transition:background-color .12s,border-color .12s}h1{letter-spacing:-.04em}h2{letter-spacing:-.022em}

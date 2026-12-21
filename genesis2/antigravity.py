@@ -91,7 +91,7 @@ def parse(stream):
     }
 
 
-def complete(task, *, raw_c):
+def complete(task, *, raw_c, timeout=280):
     require(raw_c, "Antigravity requires the C interface")
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / ".agents/agents/genesis-raw.md"
@@ -113,7 +113,7 @@ def complete(task, *, raw_c):
                 "--output-format",
                 "stream-json",
                 "--print-timeout",
-                "250s",
+                f"{timeout - 30}s",
                 "-p",
                 task,
             ],
@@ -122,7 +122,7 @@ def complete(task, *, raw_c):
             stdin=subprocess.DEVNULL,
             capture_output=True,
             check=False,
-            timeout=280,
+            timeout=timeout,
         )
         if p.returncode:
             if any(

@@ -11,19 +11,14 @@ from pathlib import Path
 from .lab import preview
 from .portfolio import contract
 from .quarry_run import atomic
+from .surface import template
 from .team import ASSIGNMENTS
 from .watch import Watch
 
 
 def page(data=None):
     payload = json.dumps(data, ensure_ascii=True).replace("<", r"\u003c")
-    return (
-        Path(__file__)
-        .with_name("team.html")
-        .read_text()
-        .replace("/*DATA*/null", payload)
-        .encode()
-    )
+    return template("team").replace("/*DATA*/null", payload).encode()
 
 
 def observe(root):

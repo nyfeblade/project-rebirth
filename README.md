@@ -2,6 +2,8 @@
 
 **What would computers look like if machines were their primary users?** Project Rebirth lets agents design how they work and tests which choices improve results. Read the [research charter and next experiment](docs/research-charter.md).
 
+[Live workspace and Tideglass](docs/tideglass.md) · [Reset study](docs/rebirth-study.md) · [Successor study](docs/successor-study.md) · [Physical design proposal](docs/physical-design.md)
+
 [Team chat and shared workspace](docs/team.md) · [Continuum](docs/continuum.md) · [Raw C](docs/raw-c.md) · [Antigravity](docs/antigravity.md) · [Quarry](docs/quarry.md)
 
 The original Genesis directory names and `genesis2` module paths remain in place so saved experiments, commands and archives keep working.

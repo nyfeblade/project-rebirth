@@ -12,6 +12,7 @@ from pathlib import Path
 from .continuum import LEGACY, atomic
 from .lab import preview
 from .portfolio import contract
+from .surface import template
 from .watch import Watch
 
 
@@ -22,9 +23,7 @@ def page(data=None, raw=False):
         )
 
     return (
-        Path(__file__)
-        .with_name("continuum.html")
-        .read_text()
+        template("continuum")
         .replace("/*RAW*/false", "true" if raw else "false")
         .replace("/*JOBS*/[]", js([contract(j) for j in range(200)]))
         .replace("/*DATA*/null", js(data))

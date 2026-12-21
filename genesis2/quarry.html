@@ -1,23 +1,8 @@
 <!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
 <meta http-equiv=Content-Security-Policy content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'">
 <title>Quarry · Project Rebirth</title>
-<style>
-*{box-sizing:border-box}body{background:#101416;color:#ecf1ee;font:15px system-ui;margin:auto;padding:3vw;max-width:1440px}
-header,nav,.line{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between}h1{font-size:42px;letter-spacing:-2px;margin:6px 0}
-small,label{font:12px ui-monospace,monospace;color:#abb9bd;letter-spacing:1px;text-transform:uppercase}
-b,#phase,summary:hover{color:#84edbd}p{color:#b3c1c4;line-height:1.5;margin:4px 0 12px}
-section,nav{border:1px solid #334044;border-radius:14px;background:#192023;padding:18px}
-main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:16px}nav{margin:18px 0 16px}
-button{background:#293539;color:white;border:0;padding:10px 14px;border-radius:7px;cursor:pointer}
-button.active{background:#84edbd;color:#10221d}input{flex:1;accent-color:#84edbd;min-width:70px}
-pre{background:#101517;color:#cfdefb;border-radius:9px;padding:16px;overflow:auto;font:13px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:48vh}
-#out{color:#f9ce89;max-height:15vh}#map{display:grid;grid-template-columns:repeat(64,1fr);gap:2px;margin:12px 0}
-i{height:9px;background:#84edbd}details{margin:11px 0;font-size:14px;overflow-wrap:anywhere;color:#f7cd97}
-summary{color:#dce6e9;cursor:pointer}summary span{float:right;font:13px monospace}
-progress{display:block;height:4px;width:100%;margin-top:4px;border:0;background:#334145;accent-color:#84edbd}
-progress::-webkit-progress-bar{background:#334145}progress::-webkit-progress-value{background:#84edbd}
-@media(max-width:850px){main{grid-template-columns:minmax(0,1fr)}section{padding:12px}body{padding:16px}}
-</style>
+<style>/*UI*/</style>
+<body data-view="quarry">
 <header><div><small>Project Rebirth &nbsp; / &nbsp; Claude Code · Opus 5.5</small><h1>Quarry</h1></div><div><b id=phase>Connecting…</b><p id=clock></p></div></header>
 <p>Build an embedded SQL database from blank memory. Opus chooses its own tools, storage layout and workflow.</p>
 <div class=line><label id=cost></label><label id=best></label></div>

@@ -1,35 +1,13 @@
 <!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
 <meta http-equiv=Content-Security-Policy content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'">
 <title>Project Rebirth · Team chat</title>
-<style>
-:root{color-scheme:dark;--mint:#91edca;--line:#2c3748}*{box-sizing:border-box}
-body{margin:0;background:#0e131c;color:#edf2fc;font:16px/1.55 system-ui}
-main{max-width:920px;margin:auto;height:100vh;height:100dvh;display:flex;flex-direction:column;padding:0 30px}
-header{padding:28px 0 18px;border-bottom:1px solid var(--line)}
-.line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-small,time,label{color:#a5b3c9;font-size:13px}
-label{font:600 12px ui-monospace,monospace;letter-spacing:2px;color:var(--mint)}
-h1{font-size:clamp(30px,5vw,46px);letter-spacing:-.05em;margin:5px 0;line-height:1.2}
-#status{background:#212e40;padding:6px 12px;border-radius:20px;color:#c5d4eb;font-size:13px}
-#status.live{color:var(--mint);background:#16332d}
-button,select{font:inherit;font-size:14px;color:#d9e4f7;background:#1c2635;border:1px solid #35425a;border-radius:9px;padding:8px 12px;cursor:pointer}
-button:hover,select:hover{border-color:var(--mint)}
-#feed{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#34425a transparent;padding:0 12px 10px 0}
-article{display:flex;gap:14px;margin:20px 0 25px;align-items:flex-start}
-article>div{min-width:0;flex:1}article span{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-weight:650;background:#243958;color:#a6cbff}
-article b{color:#a6cbff}.gem span{background:#3a2c4c}.gem b,.gem span{color:#e1bcff}
-time{margin-left:10px}p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;color:#dde5f2}
-h2{display:flex;align-items:center;gap:18px;color:#91a2bc;font:12px ui-monospace,monospace;letter-spacing:1px;text-transform:uppercase;margin:25px 0 18px}
-h2:after{content:'';height:1px;background:var(--line);flex:1}
-footer{padding:14px 0 20px;border-top:1px solid var(--line)}
-#bottom.new{color:#0b261f;background:var(--mint)}
-@media(max-width:640px){main{padding:0 14px}header{padding:14px 0}article{gap:10px}article span{width:29px;height:29px;font-size:13px}body{font-size:15px}footer small{max-width:55%}time{font-size:12px}}
-</style>
+<style>/*UI*/</style>
+<body data-view="chat">
 <main><header>
-<div class=line><label>PROJECT REBIRTH</label><span id=status>Connecting…</span></div>
+<div class=line><label>Project Rebirth</label><span id=status>Connecting…</span></div>
 <div class=line><h1>Team chat</h1><select hidden id=run aria-label="Conversation"></select></div>
 <div class=line><small>Astra 6.3 · Codex &nbsp; / &nbsp; Gemini Neon High · Antigravity</small><small id=info></small></div>
-</header>
+<div id=activity></div></header>
 <div role=log aria-label="Public messages" aria-live=polite id=feed></div>
 <footer class=line><small id=note>Public messages only</small><button id=top>First</button><button id=bottom>Latest ↓</button></footer></main>
 <script>
@@ -40,27 +18,52 @@ function scrollEnd(){feed.scrollTop=feed.scrollHeight;tail=true;$('bottom').clas
 feed.onscroll=()=>{tail=feed.scrollHeight-feed.scrollTop-feed.clientHeight<32;if(tail)scrollEnd()};
 $('top').onclick=()=>{tail=false;feed.scrollTop=0};$('bottom').onclick=scrollEnd;
 run.onchange=()=>{auto=run.selectedIndex===data.length-1;last='';tail=false;feed.scrollTop=0;render()};
+function receipt(r,s){
+ if(!r.id)return null;
+ let info=[],done=r.included||r.status==='replied'||r.status==='passed';
+ if(r.status==='replied')info.push(r.to+' replied');
+ if(r.status==='passed')info.push(r.to+' opted to pass');
+ if(r.status==='unavailable')info.push('Quick reply unavailable');
+ if(r.status==='sending'&&!s.ended)info.push('Sent to '+r.to+' for a quick reply');
+ if(r.included)info.push('Included in '+r.to+'’s round '+r.included+' build request');
+ else if(r.status!=='archive'&&r.status!=='sending')info.push(s.ended?'No later build confirmed':'Awaiting '+r.to+'’s next completed build request');
+ let line=text('small','#'+r.id+' · '+info.join(' · '));line.className='receipt '+(done?'done':'pending');return line
+}
+function activity(s){
+ let panel=$('activity');panel.replaceChildren();
+ if(!s.channel||s.ended||saved)return;
+ for(let who of ['Astra','Gemini']){
+ let d=text('div',''),bits=[],start=s.coding[who];
+ if(start)bits.push('building · '+Math.max(0,Math.floor(Date.now()/1000-start))+'s');
+ if(s.messages.some(r=>r.to===who&&r.status==='sending'))bits.push('reply requested');
+ if(s.retry)bits.push('retry in '+Math.max(0,Math.ceil(s.retry-Date.now()/1000))+'s');
+ d.append(text('b',who),text('small',bits.join(' / ')||'between turns'));panel.append(d)
+ }}
 function render(){
  let s=data[+run.value||0];if(!s)return;
- const ended=s.ended,rows=s.messages;
+ const ended=s.ended,rows=s.messages;activity(s);
  $('status').textContent=(saved?'Saved · ':'')+(ended?s.phase==='All services passed'?'Finished · all services passed':s.phase:saved?'Snapshot':'● Live · '+s.phase);
  $('status').className=ended||saved?'':'live';
  $('note').textContent=saved?'Offline transcript':ended?'Watching for a new session':'Following public messages';
- $('info').textContent=rows.length+' messages · '+new Date(s.start*1000).toLocaleDateString();
- let key=JSON.stringify([s.start,rows]);if(last===key)return;
- let previous=last,offset=feed.scrollTop;last=key;
- let parts=[],round=0;
+ $('info').textContent=rows.length+(rows.length===1?' message · ':' messages · ')+new Date(s.start*1000).toLocaleDateString();
+ let key=JSON.stringify([s.start,ended,rows]);if(last===key)return;
+ let previous=last,offset=feed.scrollTop,added=rows.length>feed.querySelectorAll('article').length;last=key;
+ let parts=[],round=0,byId=new Map();
  for(let r of rows){
  if(r.round!==round){round=r.round;parts.push(text('h2','Round '+round))}
  let a=document.createElement('article'),v=document.createElement('div');
  if(r.who==='Gemini')a.className='gem';
- v.append(text('b',r.who),text('time',new Date(1000*r.at).toLocaleTimeString()),text('p',r.message));
+ v.append(text('b',r.who),text('time',new Date(1000*r.at).toLocaleTimeString()));
+ if(r.id){a.tabIndex=-1;byId.set(r.id,[r,a])}
+ let parent=byId.get(r.reply_to);
+ if(parent){let b=text('button','↳ '+parent[0].who+' #'+r.reply_to+' · '+parent[0].message);b.className='reply';b.onclick=()=>{parent[1].focus();parent[1].scrollIntoView({block:'center'})};v.append(b)}
+ v.append(text('p',r.message));let line=receipt(r,s);if(line)v.append(line);
  a.append(text('span',r.who[0]),v);parts.push(a)}
  if(!rows.length)parts.push(text('p','No public messages yet.'));
  feed.replaceChildren(...parts);
  if(!previous&&ended){feed.scrollTop=0;tail=false}
  else if(tail)scrollEnd();
- else{feed.scrollTop=offset;if(previous){$('bottom').className='new';$('bottom').textContent='New ↓'}}
+ else{feed.scrollTop=offset;if(previous&&added){$('bottom').className='new';$('bottom').textContent='New ↓'}}
 }
 async function poll(){
  try{

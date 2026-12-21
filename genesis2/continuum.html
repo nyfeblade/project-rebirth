@@ -1,26 +1,15 @@
 <!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
 <meta http-equiv=Content-Security-Policy content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'">
 <title>Continuum · Project Rebirth</title>
-<style>
-*{box-sizing:border-box}body{margin:auto;max-width:1460px;padding:3vw;background:#101517;color:#e8f1ed;font:15px system-ui}
-header,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,.row{justify-content:space-between}
-h1{font-size:clamp(32px,4vw,56px);letter-spacing:-.05em;margin:6px 0}h2{margin:7px 0}
-small,label{font:12px ui-monospace,monospace;color:#afc1c6;text-transform:uppercase;letter-spacing:1px}
-b{color:#86edbb}p{color:#bccace;line-height:1.55;margin:6px 0 14px}section,nav{background:#1a2225;border:1px solid #334246;border-radius:15px;padding:18px}
-nav{margin:15px 0}main{display:grid;grid-template-columns: minmax(0,1.5fr) minmax(0,1fr);gap:16px}button,select{background:#304045;color:white;border:0;padding:10px;border-radius:7px;cursor:pointer;max-width:100%;font:inherit}
-button:hover{outline:1px solid #a4f1d0}.on{background:#86edbb;color:#122620}input{flex:1;min-width:80px;accent-color:#86edbb}
-pre{background:#101517;color:#d2ddff;padding:15px;overflow:auto;max-height:46vh;font:13px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:8px}#result{color:#ffcd85;max-height:20vh}
-#grid{display:grid;grid-template-columns:repeat(20,1fr);gap:4px;margin:15px 0}#grid button{padding:0;border-radius:3px;aspect-ratio:1;min-height:10px}.pass{background:#86edbb}.tried{background:#ffcd85}#grid .current{outline:2px solid #f9f9ff}#grid .picked{box-shadow:inset 0 0 0 2px #7d87fd}
-#stats{margin:12px 0}#notes{font-size:13px}#reads{overflow-wrap:anywhere}
-@media(max-width:850px){main{grid-template-columns:minmax(0,1fr)}section{padding:12px}body{padding:16px}#grid button{max-height:22px}nav{gap:7px}}
-</style>
+<style>/*UI*/</style>
+<body data-view="continuum">
 <header><div><small>Project Rebirth / Codex · GPT-6.3-Astra</small><h1>Continuum</h1></div><div><b id=phase>Connecting…</b><p id=now></p></div></header>
 <div class=row id=stats><b id=done>0 / 200 passed</b><label id=archive>104 inherited snapshots</label><label id=time></label></div>
 <nav><button id=prev aria-label="Previous turn">←</button><b id=turn>Waiting</b><button id=next aria-label="Next turn">→</button><input id=range aria-label="Turn" type=range min=1 max=1><button class=on id=live>Follow live</button></nav>
 <main><section><div class=row><label id=action>Submitted Loom source</label><b id=checks></b></div>
 <h2 id=title></h2><pre id=source>Waiting for the first action…</pre><label>Machine output and test feedback</label><pre id=result>—</pre><p id=bytes></p><p id=reads></p></section>
 <section><div class=row><label>200 projects</label><select aria-label="Project" id=pick></select></div><div id=grid></div>
-<small>Mint passed · Amber attempted · White outline active</small><h2 id=name></h2><p id=spec></p><div id=visits></div><p id=notes>Select a square to inspect the brief and jump to a submitted turn. The left panel follows the last completed action. Each row is one product type across 20 simulations.</p></section></main>
+<small>Green passed · Amber attempted · White outline active</small><h2 id=name></h2><p id=spec></p><div id=visits></div><p id=notes>Select a square to inspect the brief and jump to a submitted turn. The left panel follows the last completed action. Each row is one product type across 20 simulations.</p></section></main>
 <p>Read-only observer · 64 KiB shared working memory · Earlier programs and images remain readable. Archive reads show access, not proof of reuse.</p>
 <script>
 const raw=/*RAW*/false;
@@ -31,7 +20,6 @@ if(raw){
  document.querySelector('body > p').textContent='Read-only observer · 64 KiB persistent memory · Source, linked images and memory snapshots retained · No guest network or host mounts';
  document.querySelector('#action').textContent='Freestanding C17';
  document.querySelector('#archive').textContent='Empty archive';
- document.querySelector('style').textContent+='h1{color:#a6c4ff}body{background:#10141e}section,nav{background:#19202e}';
 }
 const jobs=/*JOBS*/[],saved=/*DATA*/null,$=id=>document.getElementById(id),put=(id,x)=>$(id).textContent=x,rows=[],cells=[];
 let s,cursor=0,pos=-1,following=true,chosen=0,online=true;
@@ -65,7 +53,6 @@ function status(){
  document.title='Antigravity · Raw C';
  document.querySelector('h1').textContent='Antigravity';
  document.querySelector('header small').textContent='Project Rebirth / Gemini Neon High · Raw C · ARM64 VM';
- document.querySelector('h1').style.color='#ffca98';
  }
  put('phase',!online?'Feed disconnected · retrying':(saved?'Saved replay':s.phase)+(s.retry&&!saved?' until '+new Date(s.retry*1000).toLocaleTimeString():''));
  put('now',s.job==null?'Queue complete':'#'+(s.job+1)+' · '+jobs[s.job][0]+' · Attempt '+s.attempt);

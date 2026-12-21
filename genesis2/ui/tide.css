@@ -1,0 +1,23 @@
+main{max-width:1520px;margin:auto;padding:25px 2.5vw}
+header,.bar,.row,nav{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+header,.bar{justify-content:space-between}header{margin-bottom:18px}
+#brand svg{vertical-align:middle;margin-right:6px;width:17px}#status{font-weight:500}#meta{text-align:right}
+.layout{display:grid;grid-template-columns:minmax(0,1.95fr) minmax(300px,1fr);gap:16px}
+section,aside{background:var(--panel);border:1px solid var(--edge);border-radius:9px;padding:16px;min-width:0}
+#view{position:relative;margin:14px 0;overflow:hidden;border:1px solid #36373c;border-radius:6px;background:#090a0b;aspect-ratio:8/5}
+canvas{width:100%;height:100%;image-rendering:pixelated;display:block;touch-action:none;cursor:crosshair}
+#empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none;padding:20px;background:#121317}
+#empty strong{font-size:17px}#brush{margin:9px 0 14px;display:flex;flex-wrap:wrap;gap:6px}
+#brush button{padding:5px 9px}i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:8px;box-shadow:0 0 0 1px #7775}
+#scene{margin-left:auto}input{width:90px}#hint{font-size:12px}
+aside{display:flex;flex-direction:column;height:100%;max-height:min(81vh,880px)}
+#channel{overflow:auto;flex:1;scrollbar-width:thin;min-height:200px;padding:0 7px 0 0}
+article{border-top:1px solid var(--edge);padding:15px 0;overflow-wrap:anywhere}
+article p{color:#d3d4db;white-space:pre-wrap;font-size:13px;line-height:1.6;margin-bottom:10px}
+article button,#jump{font-size:12px;padding:3px 7px}article button{margin-top:7px}
+#milestones{display:flex;gap:4px;margin:12px 0 8px}#milestones span{height:4px;flex:1;background:#303136;border-radius:1px}
+#milestones span.good{background:var(--ok)}#milestones span.working{background:#999df9}
+dialog{width:min(860px,94vw);max-height:88vh}pre{max-height:60vh}
+footer{font-size:12px;color:var(--muted);margin-top:12px}
+@media(max-width:1120px){.layout{grid-template-columns:1fr}aside{height:64vh}}
+@media(max-width:720px){main{padding:14px}.layout{gap:12px}section,aside{padding:12px}#meta{text-align:left}header{margin-bottom:12px}nav{gap:6px}#scene{margin-left:0}#build{max-width:132px}}

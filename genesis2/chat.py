@@ -10,6 +10,8 @@ from pathlib import Path
 
 from .lab import preview
 from .quarry_run import atomic
+from .surface import template
+from .team_mail import public
 from .watch import Watch
 
 
@@ -21,11 +23,7 @@ def snapshot(root):
             continue
         try:
             data = json.loads(path.read_bytes())
-            msgs = [
-                {k: r[k] for k in ("round", "who", "message", "at")}
-                for r in data["rows"]
-                if r["message"]
-            ]
+            msgs = public(data)
             ended = data["ended"]
             phase = data["phase"]
             if not ended:
@@ -42,6 +40,15 @@ def snapshot(root):
                     "phase": phase,
                     "updated": data["updated"],
                     "messages": msgs,
+                    "round": data.get("round"),
+                    "coding": {
+                        who: data.get("coding", {}).get(who)
+                        for who in ("Astra", "Gemini")
+                    },
+                    "channel": data.get("channel"),
+                    "retry": data.get("retry")
+                    if phase in ("Client retry", "Account limit")
+                    else None,
                 }
             )
         except (ValueError, KeyError, TypeError, FileNotFoundError):
@@ -51,13 +58,7 @@ def snapshot(root):
 
 def page(data=None):
     payload = json.dumps(data, ensure_ascii=True).replace("<", r"\u003c")
-    return (
-        Path(__file__)
-        .with_name("chat.html")
-        .read_text()
-        .replace("/*SNAPSHOT*/null", payload)
-        .encode()
-    )
+    return template("chat").replace("/*SNAPSHOT*/null", payload).encode()
 
 
 def observe(root):

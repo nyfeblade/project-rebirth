@@ -1,0 +1,100 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Project Rebirth · What survives a reset?</title>
+<style>
+:root{--cream:#fafafa;--ink:#151518;--light:#595961;--line:#dedee2;--green:#4f50a8;--accent:#aeaef7}
+*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font:16px/1.6 system-ui,sans-serif}main{max-width:1160px;margin:auto;padding:0 5% 48px}
+header,footer,.line,.seg{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{border-bottom:1px solid var(--ink);padding:20px 0 16px}
+header strong{display:flex;align-items:center;gap:9px;letter-spacing:-.5px}header svg{width:31px}
+label,.eyebrow,small,.mono{font:600 12px/1.5 ui-monospace,SFMono-Regular,monospace;color:var(--light);text-transform:uppercase;letter-spacing:.08em}
+.hero{display:grid;grid-template-columns:1.08fr 1fr;align-items:center;gap:38px;padding:40px 0}
+h1,h2,h3{font-weight:550;letter-spacing:-.05em;line-height:1.08;margin:0}h1,h2{font-family:inherit;font-weight:570}
+h1{font-size:clamp(44px,5.4vw,70px);margin:13px 0 24px;line-height:.99}h2{font-size:clamp(28px,3.5vw,40px);margin:12px 0}h3{font-size:21px;margin:8px 0}
+p{margin:8px 0 14px}p:last-child{margin-bottom:0}.eyebrow{color:var(--green)}
+.lead{font-size:17px;line-height:1.6;max-width:48ch}
+.panel{background:#151619;border-radius:6px;color:#f2f8ee;padding:29px}
+.panel .mono{color:var(--accent)}.panel p{font-size:15px;color:#c5c6d0;line-height:1.5}
+.total{font:550 clamp(54px,5.3vw,78px)/1.1 system-ui;letter-spacing:-.05em;margin:9px 0}.total span{color:#a2a2aa;font-size:.56em;margin-left:10px}
+.track{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;margin:7px 0 15px}.track b{height:6px;background:var(--accent);border-radius:1px}
+.caption,.sub{font-size:14px;color:var(--light)}.panel .line{font-size:14px}
+#facts{display:grid;grid-template-columns:repeat(3,1fr);gap:3%;border-block:1px solid var(--line);padding:24px 0}
+#facts p{font-size:15px;color:#484951}#facts b{font:550 31px system-ui;letter-spacing:-.04em}
+section{margin:48px 0}.tool{margin:22px 0 10px}.seg{gap:4px;justify-content:flex-start}
+select,button{border:1px solid #d5d5da;padding:8px 13px;background:transparent;color:var(--ink);border-radius:5px;cursor:pointer;font:500 14px/1.4 system-ui}button[aria-pressed=true]{color:white;background:var(--green);border-color:var(--green)}
+button:hover,select:hover{border-color:var(--green)}button:focus-visible,select:focus-visible{outline:3px solid #c86625;outline-offset:3px}
+.explorer{display:grid;grid-template-columns:1fr 1.13fr;gap:22px;border-top:1px solid var(--line);padding-top:24px}
+.explorer>div,.hero>*{min-width:0}.grid{display:grid;grid-template-columns:repeat(20,1fr);gap:3px;margin:15px 0}
+.grid button{padding:0;aspect-ratio:1;border:1px solid transparent;border-radius:2px;background:var(--shade)}
+.grid button:hover,.grid button[aria-pressed=true]{outline:2px solid #1b342a;outline-offset:1px;border-color:white}
+select{width:100%;background:#fff;margin:6px 0}.scale{display:flex;align-items:center;gap:6px;color:var(--light);font-size:13px}
+.scale i{display:inline-block;width:96px;height:9px;background:linear-gradient(to right,#e5e6fa,#4f50a8)}
+#inspect{padding:18px;background:#fff;border:1px solid var(--line);border-radius:6px}#inspect p{font-size:14px}
+pre{white-space:pre-wrap;overflow:auto;overflow-wrap:anywhere;max-height:310px;font:13px/1.5 ui-monospace,monospace;background:#101113;color:#e2e3ea;padding:16px;border-radius:4px;margin-bottom:0}
+#earlier{padding:9px 0;color:#994800;background:transparent;text-align:left;border:none;text-decoration:underline}#failure{color:#994800;overflow-wrap:anywhere}
+.closing{border-top:1px solid var(--line);padding-top:36px;max-width:76ch}
+ol{padding-left:21px}li{padding-left:7px;margin:9px 0}a{color:var(--green);text-underline-offset:4px}
+footer{border-top:1px solid var(--ink);padding-top:18px;font-size:14px}
+@media(max-width:850px){.hero,.explorer,#facts{grid-template-columns:1fr;gap:24px}.hero{padding:32px 0}.panel{padding:22px}
+#facts{gap:12px}#facts b{font-size:28px}#facts p{margin:2px 0}section{margin:34px 0}.grid{gap:2px}}
+</style>
+<main>
+<header><strong><svg viewBox="0 0 30 21" fill="none" stroke="#161616" stroke-width="2.6"><path d="M1 6L8 2L15 6L22 2L29 6M1 12L8 8L15 12L22 8L29 12M1 18L8 14L15 18L22 14L29 18"/></svg>Project Rebirth</strong><small>Research note &nbsp; 01 / Runtime memory</small></header>
+<div class="hero"><div><div class="eyebrow">Two runs &nbsp; / &nbsp; 200 paired tasks</div>
+<h1>What survives<br>a reset?</h1>
+<p class="lead">We gave a coding agent memory that lasted across projects. Then we took its finished submissions, erased everything that came before each one and ran them again.</p>
+<p class="sub">The model saw earlier work when writing code. Replay holds that code fixed. It tests what the program needs to run.</p></div>
+<div class="panel"><div class="mono">Accepted submissions passing from blank state</div>
+<div class="total">400<span>/ 400</span></div>
+<div id="tracks"></div>
+<p>Every accepted submission still passed. Each mark represents one solution. Both environments used the same tasks.</p></div></div>
+<div id="facts"><div><b>201 / 201</b><p>Loom actions changed persistent memory, including one rejected attempt. The interpreter observed zero archive reads.</p></div><div><b>0 / 200</b><p>C submissions changed persistent memory. The native replay removed all previous records before testing.</p></div><div><b>6,464</b><p>Extra cases passed after reset. These exploratory checks covered every permitted sequence length and repeated boundary events.</p></div></div>
+<section><div class="eyebrow">01 &nbsp; / &nbsp; Evidence</div><h2>Inspect the work</h2><p>Each cell is one accepted program. Choose a task to see the exact code the agent wrote. Darker cells indicate more tokens used to produce the submission.</p>
+<div class="line tool"><div class="seg"><button id="loom" aria-pressed="true">Loom</button><button id="c" aria-pressed="false">Raw C</button></div><button id="earlier">Inspect the one failed attempt ↗</button></div>
+<div class="explorer"><div><label for="job">Task</label><select id="job"></select>
+<div class="grid" id="grid" aria-label="Task selector"></div>
+<div class="line"><div class="scale" id="scale"></div><small>Tokens</small></div>
+<p class="caption">Columns are the 20 domains. Rows are the 10 requested behaviors. Both runs used Astra 6.3. Differences in the prompts and execution environments limit cost comparisons.</p><p class="caption" id="spec"></p><p class="caption" id="exposure"></p></div>
+<div id="inspect" aria-live="polite"><small id="meta"></small><h3 id="title"></h3><p id="score"></p><p id="failure"></p><pre id="code" tabindex="0"></pre></div></div>
+</section>
+<section class="closing"><div class="eyebrow">02 &nbsp; / &nbsp; Interpretation</div><h2>The missing comparison</h2>
+<p>A program can run on a blank machine even if its author relied on earlier work to write it. We reconstructed the 399 requests that followed an earlier action in the same run. <strong>378 included the entire previous submission</strong> &mdash; 179 of 200 in Loom and 199 of 199 in C. We cannot tell how well the model would have done without that context.</p>
+<p>Take the Ferry task. The first program only recorded the queue size when a boat left. Swapping an arrival and a departure looked harmless because it missed the first change. The retry prompt included the complete earlier code and the failing example. Moving one line out of a conditional made the program record every event. The new program runs perfectly from zero.</p>
+<p>These tasks were small enough to solve independently. A better test of agent-built tools needs work that lasts longer than the team that started it.</p></section>
+<section class="closing"><div class="eyebrow">03 &nbsp; / &nbsp; Proposed experiment</div><h2>Replace the entire team.</h2>
+<p>Would the next team do better because of what the first one left behind?</p>
+<ol><li>Ask independent teams to maintain a reservation service through changing requirements, conflicting updates and interrupted migrations.</li><li>Freeze each service. Give fresh teams identical products and customer records. Independently vary access to the previous team’s workspace and conversation.</li><li>Measure correct changes under a fixed budget. Remove a candidate tool, restore it and check whether the advantage follows it across models.</li></ol>
+<p class="caption">This experiment is a proposal. The replay above provides a baseline. The two runs share a reference grader and their tasks are related. They do not constitute 400 independent trials.</p></section>
+<footer><strong>Project Rebirth</strong><a href="README.md">Methods &amp; replay</a><a href="protocol.md">Successor study</a><a href="records.json">Records &amp; inputs</a></footer></main>
+<script>
+const data=/*DATA*/null, $=id=>document.getElementById(id), el=(t,v='')=>{const n=document.createElement(t);n.textContent=v;return n};
+let kind='loom',id=0;
+const accepted=k=>data.runs[k].rows.filter(r=>r.passed).sort((a,b)=>a.job-b.job);
+for(const k of ['loom','c']){
+ const line=el('div'),cells=el('div');line.className='line';cells.className='track';cells.setAttribute('aria-hidden','true');
+ line.append(el('strong',k==='loom'?'Loom':'Raw C'),el('span',data.runs[k].summary.accepted_on_blank+' / 200'));
+ for(const r of accepted(k))cells.append(el('b'));
+ $('tracks').append(line,cells);$(k).onclick=()=>show(k,id)
+}
+for(const r of accepted('loom'))$('job').add(new Option((r.job+1)+' · '+r.contract,r.job));
+$('job').onchange=()=>show(kind,+$('job').value);
+$('earlier').onclick=()=>show('loom',120,true);
+function show(k,i,failed=false){
+ const rows=accepted(k),r=failed?data.runs.loom.rows.find(r=>!r.passed):rows[i];
+ $('job').value=i;id=i;
+ if(k!==kind||!$('grid').children.length){
+ kind=k;for(const key of ['loom','c'])$(key).setAttribute('aria-pressed',key===k);
+ const tokens=rows.map(x=>x.tokens),lo=Math.min(...tokens),hi=Math.max(...tokens);
+ $('scale').replaceChildren(el('span',lo.toLocaleString()),el('i'),el('span',hi.toLocaleString()));
+ $('grid').replaceChildren(...rows.map(x=>{let b=el('button');b.title=x.contract+' · '+x.tokens+' tokens';b.setAttribute('aria-label',b.title);
+ b.style.setProperty('--shade','hsl(239 43% '+(87-62*(x.tokens-lo)/(hi-lo))+'%)');b.onclick=()=>show(k,x.job);return b}))
+ }
+ for(let n=0;n<200;n++)$('grid').children[n].setAttribute('aria-pressed',n===i);
+ $('meta').textContent=(k==='loom'?'Loom':'C')+' · Action '+r.action+' · '+r.tokens.toLocaleString()+' tokens';
+ $('title').textContent=r.contract;$('spec').textContent=r.brief;
+ $('score').textContent=(r.passed?'Passed all 24 original checks and '+r.extra.length+' extra checks after reset.':'Rejected with and without history.')+' '+r.changed_bytes+' persistent bytes changed.';
+ $('exposure').textContent=r.previous_source_in_prompt===null?'First action of this run.':r.previous_source_in_prompt?'The reconstructed prompt included the entire preceding submission.':'The reconstructed prompt contained only a portion of the preceding submission.';
+ $('failure').textContent=r.failure||'';$('code').textContent=r.source;$('code').scrollTop=0
+}
+show('loom',0)
+</script></html>

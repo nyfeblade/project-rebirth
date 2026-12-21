@@ -35,7 +35,7 @@ def render(page, *, score=False, challenge=False):
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="{policy}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Genesis · {title}</title>
+<title>Project Rebirth · {title}</title>
 <style>{css}</style>
 </head>
 <body>
