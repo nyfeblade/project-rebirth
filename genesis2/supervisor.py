@@ -23,7 +23,10 @@ from .transport import Channel, Docker, encode
 
 
 def driver_source():
-    return Path(__file__).with_name("guest.py").read_text(encoding="utf-8")
+    return "\n".join(
+        Path(__file__).with_name(name).read_text(encoding="utf-8")
+        for name in ("profiles.py", "bridge.py", "guest.py")
+    )
 
 
 def expected():

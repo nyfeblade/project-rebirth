@@ -12,6 +12,9 @@ import signal
 import socket
 import sys
 
+if __package__:
+    from .bridge import invoke
+
 
 def enforce(ok):
     if not ok:
@@ -92,8 +95,10 @@ def get_frame():
 
 
 def client_main(request):
-    enforce(request == {"op": "probe"})
-    send_frame({"kind": "probed"})
+    if request == {"op": "probe"}:
+        send_frame({"kind": "probed"})
+    else:
+        invoke(request, send_frame, get_frame)
 
 
 if __name__ == "__main__":
