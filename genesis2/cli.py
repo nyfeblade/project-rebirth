@@ -23,8 +23,32 @@ LIVE_TASK = """Return JSON containing a nonempty S-expression string in program.
 Objective: Emit the first input value unchanged. The output must depend on the input."""
 
 
+class Parser(argparse.ArgumentParser):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, allow_abbrev=False, **kwargs)
+
+    def error(self, message):
+        raise Refused(message)
+
+
+def json_errors(argv):
+    """Inspect only the global option prefix, never task or file names."""
+    mode = False
+    it = iter(argv)
+    for arg in it:
+        if arg == "--json":
+            mode = True
+        elif arg == "--socket":
+            next(it, None)
+        elif arg.startswith("--socket="):
+            continue
+        else:
+            return mode and arg != "mcp"
+    return mode
+
+
 def parser():
-    root = argparse.ArgumentParser(prog="genesis2", description=__doc__)
+    root = Parser(prog="genesis2", description=__doc__)
     root.add_argument("--json", action="store_true", help="print a JSON result")
     root.add_argument("--socket", help="local Docker Unix socket only")
     subs = root.add_subparsers(dest="command", required=True)
@@ -332,7 +356,7 @@ def entry():
         KeyboardInterrupt,
     ) as exc:
         message = str(exc) or type(exc).__name__
-        if "--json" in sys.argv and "mcp" not in sys.argv:
+        if json_errors(sys.argv[1:]):
             print(json.dumps(dict(ok=False, error=message[:500])))
         else:
             print("Stopped ·", ascii(message[:500]), file=sys.stderr)

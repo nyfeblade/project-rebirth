@@ -120,3 +120,24 @@ class CliV2(unittest.TestCase):
                     )
             mock.return_value.ask.return_value = {"raw": '{"program":"(out (in 0))"}'}
             self.assertTrue(cli.live(None, None, "qwen3:4b")["objective_passed"])
+
+    def test_parser_json_and_untrusted_errors(self):
+        for args in [
+            ("inspect", "missing", "--world", "wrong"),
+            ("inspect", "mcp"),
+            ("verify", "missing", "--unrecognized"),
+            ("invalid",),
+        ]:
+            out = self.run_cli("--json", *args, fail=True)
+            self.assertFalse(json.loads(out)["ok"])
+        for value in ["\x1b[2J", "\u202e", "\x07"]:
+            out = self.run_cli("catalog", "--unknown" + value, fail=True)
+            self.assertNotIn(value, out)
+
+    def test_mcp_errors_never_use_stdout(self):
+        r = subprocess.run(
+            [sys.executable, "-m", "genesis2", "--json", "mcp", "--steps", "bad"],
+            capture_output=True,
+        )
+        self.assertEqual(r.returncode, 2)
+        self.assertFalse(r.stdout)

@@ -122,7 +122,9 @@ def summarize(path, parent=None, *, observe=None, on_commit=None, finish=None):
         mission=meta["mission"]["name"] if "mission" in meta else "tools",
         design=design(meta),
         ancestry=ancestry,
-        parent={k: origin[k] for k in ("digest", "at", "world")} if origin else None,
+        parent=dict(digest=origin["digest"], at=origin["at"], world=origin["world"] + 1)
+        if origin
+        else None,
         calls=sum(s["attempts"] for s in arms.values()),
         elapsed=actual,
         arms=arms,

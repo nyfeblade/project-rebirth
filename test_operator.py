@@ -64,6 +64,7 @@ class Operator(Cases):
         )
         self.assertEqual(r2["ancestry"], "verified")
         self.assertEqual(r2["parent"]["digest"], r["digest"])
+        self.assertEqual(r2["parent"]["world"], 1)
         self.assertEqual(experiments.checkpoint(child)["snapshot"]["cells"][0], 2)
         with self.assertRaises(FileExistsError):
             self.invoke("run", self.lock, self.log, "--goal", "Refuse.")
