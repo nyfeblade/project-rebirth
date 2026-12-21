@@ -1,0 +1,147 @@
+"""Compute bounded, verified summaries. Keep evaluation arms and costs separate."""
+
+from .experiments import replay_world
+from .evidence import digest
+from .transport import encode
+from .isolation import require
+
+
+def counters(graded):
+    return dict(
+        tasks=0,
+        passed=0 if graded else None,
+        attempts=0,
+        commits=0,
+        tokens=0,
+        input_tokens=0,
+        output_tokens=0,
+        model_seconds=0.0,
+        elapsed=None,
+        fuel=0,
+        public_fuel=0,
+        writes=0,
+        probes=0,
+        probes_passed=0,
+        prior_calls=0,
+        private_prior_calls=0,
+        reuse_transactions=0,
+    )
+
+
+def add(stats, answer, receipt, final):
+    stats["attempts"] += 1
+    stats["tasks"] += int(final)
+    if stats["passed"] is not None:
+        stats["passed"] += int(receipt["passed"])
+    stats["commits"] += int(receipt["committed"])
+    if receipt["committed"]:
+        stats["writes"] += len(receipt["touched"])
+    for name in ("input", "output"):
+        stats[name + "_tokens"] += answer[name]
+        stats["tokens"] += answer[name]
+    stats["model_seconds"] += answer["seconds"]
+    if "elapsed" in answer:
+        stats["elapsed"] = (stats["elapsed"] or 0.0) + answer["elapsed"]
+    for name in ("fuel", "public_fuel", "probes"):
+        stats[name] += receipt[name]
+    stats["probes_passed"] += sum(p["passed"] for p in receipt["checks"])
+    stats["prior_calls"] += sum(r["count"] for r in receipt["reused"])
+    stats["private_prior_calls"] += sum(r["count"] for r in receipt["private_reused"])
+    stats["reuse_transactions"] += int(
+        bool(receipt["reused"] or receipt["private_reused"])
+    )
+
+
+def design(meta):
+    fields = (
+        "format",
+        "config",
+        "mission",
+        "prompt_version",
+        "driver",
+        "model",
+        "digest",
+        "parent",
+    )
+    return digest(encode({key: meta.get(key) for key in fields}))
+
+
+def summarize(path, parent=None, *, observe=None, on_commit=None):
+    arms = {}
+    pairs = {}
+
+    def count(row):
+        arm = row.get("arm", "open")
+        receipt = row["receipt"]
+        final = row.get("final", True)
+        if arm not in arms:
+            arms[arm] = counters(arm != "open")
+        add(arms[arm], row["answer"], receipt, final)
+        if final and arm in ("inherit", "empty", "equipped"):
+            key = (row["generation"], row["world"], row["step"])
+            pairs.setdefault(key, {})[arm] = receipt["passed"]
+        if observe is not None:
+            observe(row)
+
+    checked = replay_world(path, count, parent_path=parent, on_commit=on_commit)
+    meta = checked.header
+    identity = meta["identity"]
+    world_stats = [
+        dict(world=i, occupied=sum(v != 0 for v in w.cells), digest=w.identity())
+        for i, w in enumerate(checked.worlds, 1)
+    ]
+    paired = {}
+    training = None
+    if pairs:
+        for other in ("empty", "equipped"):
+            diff = [int(p["inherit"]) - int(p[other]) for p in pairs.values()]
+            paired[other] = dict(
+                wins=diff.count(1), ties=diff.count(0), losses=diff.count(-1)
+            )
+        training = arms["inherit"]["tokens"] + arms.get("train", {}).get("tokens", 0)
+    actual = checked.session_elapsed
+    if actual is None:
+        actual = sum(s["elapsed"] for s in arms.values())
+    origin = meta.get("parent")
+    ancestry = (
+        "verified" if checked.parent_verified else "unconfirmed" if origin else "root"
+    )
+    return dict(
+        ok=True,
+        status="Verified",
+        format=meta["format"],
+        digest=checked.digest,
+        driver=meta["driver"],
+        client=identity["profile"]["name"],
+        image=identity["image"],
+        model=meta["model"],
+        model_digest=meta["digest"],
+        config=meta["config"],
+        mission=meta["mission"]["name"] if "mission" in meta else "tools",
+        design=design(meta),
+        ancestry=ancestry,
+        parent={k: origin[k] for k in ("digest", "at", "world")} if origin else None,
+        calls=sum(s["attempts"] for s in arms.values()),
+        elapsed=actual,
+        arms=arms,
+        paired=paired,
+        worlds=world_stats,
+        token_cost_with_training=training,
+    )
+
+
+def compare(paths):
+    require(1 <= len(paths) <= 16, "compare 1 through 16 completed studies")
+    runs = []
+    seen = set()
+    for path in paths:
+        item = summarize(path)
+        require(item["paired"], "comparison requires scored evaluation tasks")
+        require(item["digest"] not in seen, "duplicate journal")
+        require(
+            not runs or runs[0]["design"] == item["design"],
+            "different model, task, schedule, parent or driver",
+        )
+        seen.add(item["digest"])
+        runs.append(item)
+    return dict(ok=True, status="Compared", runs=runs)

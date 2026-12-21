@@ -226,4 +226,4 @@ def replay(path, observe=None, *, on_commit=None):
         end = reader.take()
         wanted = footer(meta, world, end.get("proof"), end.get("elapsed"), seconds)
         require(encode(end) == encode(wanted), "tool session end mismatch")
-        return Result(meta, reader.finish(), (world,), False)
+        return Result(meta, reader.finish(), (world,), False, end["elapsed"])

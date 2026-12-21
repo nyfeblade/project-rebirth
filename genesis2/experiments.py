@@ -106,6 +106,7 @@ class Result:
     digest: str
     worlds: tuple[World, ...]
     parent_verified: bool
+    session_elapsed: float | None = None
 
 
 def replay(path, observe=None, *, parent_path=None, on_commit=None):
@@ -161,6 +162,23 @@ def replay(path, observe=None, *, parent_path=None, on_commit=None):
         return Result(meta, reader.finish(), tuple(worlds), parent_path is not None)
 
 
+def journal_type(path):
+    with opened(path) as source:
+        return Reader(source).take().get("format")
+
+
+def replay_world(path, observe=None, *, parent_path=None, on_commit=None):
+    """Each selected parser independently checks version and full contents."""
+    from . import interactive
+
+    kind = journal_type(path)
+    if kind == interactive.FORMAT:
+        require(parent_path is None, "tool session has no parent")
+        return interactive.replay(path, observe, on_commit=on_commit)
+    require(kind == FORMAT, "expected a world or tool session journal")
+    return replay(path, observe, parent_path=parent_path, on_commit=on_commit)
+
+
 def checkpoint(path, world=0, at=None):
     """Return a copy only after complete replay, including the suffix after at."""
     selected = None
@@ -170,12 +188,10 @@ def checkpoint(path, world=0, at=None):
         if w == world and serial == at:
             selected = state
 
-    result = replay(path, on_commit=capture)
+    result = replay_world(path, on_commit=capture)
     require(type(world) is int and 0 <= world < len(result.worlds), "no such world")
     if at is None:
         selected = result.worlds[world]
     if selected is None or (at is not None and type(at) is not int):
-        raise Refused(
-            "select a committed training or open transaction for that world"
-        )
+        raise Refused("select a committed training or open transaction for that world")
     return dict(world=world, at=at, digest=result.digest, snapshot=selected.snapshot())
