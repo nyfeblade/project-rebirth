@@ -143,6 +143,15 @@ class ToolExchange:
             self.done = True
             return render(self.protocol, ACK, True, 0, 0)
         index = count + 1
+        reply = self.approve(index)
+        return self.issue(index, reply)
+
+    def approve(self, index):
+        ensure(
+            self.program is None
+            and len(self.history) + 1 == index
+            and index <= self.steps
+        )
         self.send(
             dict(
                 kind="infer",
@@ -157,7 +166,7 @@ class ToolExchange:
             and type(reply.get("program")) is str
         )
         self.program = reply["program"]
-        return self.issue(index, reply)
+        return reply
 
     def issue(self, index, reply):
         return render(

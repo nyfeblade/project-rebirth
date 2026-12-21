@@ -32,3 +32,41 @@ For protocol stdio, use a single absolute executable and a newline-delimited exc
 ```
 
 The client must flush each request. Extra requests, altered answers and nonzero exits fail qualification. See qa/portable.py for a test adapter and rejection matrix. A portable adapter is operator-supplied code running inside the same isolation policy. It cannot grant the model additional actions.
+
+## Portable multi-step sessions
+
+A version 1 profile is text only. A version 2 profile uses identical executable, image, protocol and output restrictions and adds the required field tool_loop. Specify mcp for HTTP protocols or step for stdio. Versions never upgrade implicitly. The built-in names remain reserved. All profiles run in the same supervision policy. The custom image is an operator trust decision. Keep its executable, settings and dependencies inside the approved image. A closed or remotely authenticated application that cannot send the controlled request or return the receipt cannot qualify.
+
+A complete reference client and profile are in [the stdio example](../../examples/adapters/stdio/client.py). The [Messages example](../../examples/adapters/messages/client.py) packages a separate wrapper around the pinned Claude Code binary. No additions to the host broker are required. The examples require the pinned base already present locally. The Messages build also requires the verified npm archive in a cache directory, as used for offline setup.
+
+```sh
+python3 -m qa.adapters stdio local-demo.lock
+python3 -m qa.adapters messages wrapped.lock --cache DIRECTORY
+python3 -m qa.tools wrapped.lock
+python3 -m genesis2 tools wrapped.lock example.jsonl --steps 2 --goal "Emit the first input unchanged." --input '[9]'
+```
+
+The first two commands create local images and lock files, perform a real text round trip and check ten scripted transactions. The third repeats the scripted test on an existing image. Only the final command performs live inference. For your own image, supply its immutable ID to `python3 -m genesis2 register PROFILE IMAGE LOCK`, then exercise the same qa.tools test. A successful register checks text only. Inspect the dispatch field in the verified report for the actual transport. Every failure is terminal for that session. Qualification does not grant new host permissions.
+
+### Portable stdio
+
+Plain text actions use the original handshake. For multi-step mode the driver and client exchange one UTF-8 JSON object per line, beginning with the driver. Below is a single-step example. The client must flush after each output. Genesis supplies the actual result fields, not the wrapper. The client must echo the whole observation exactly before the next action can run.
+
+```jsonl
+{"type":"session","steps":1,"text":"Assigned task"}
+{"type":"infer","text":"Assigned task"}
+{"type":"action","index":1,"program":"(out 7)"}
+{"type":"step","index":1,"program":"(out 7)"}
+{"type":"result","index":1,"value":{"ok":true,"output":[7],"value":7,"error":"","fuel":2,"memory":"All cells zero."}}
+{"type":"observed","index":1,"value":{"ok":true,"output":[7],"value":7,"error":"","fuel":2,"memory":"All cells zero."}}
+{"type":"completion","text":"{\"complete\":true}"}
+{"text":"{\"complete\":true}"}
+```
+
+Repeat action through observed exactly steps times with consecutive indices. Each action is a model decision. The completion ends the session and carries a synthetic acknowledgment. The last line uses the JSON output convention. A text-profile client emits just the acknowledgment string, with at most one trailing newline. Each client record including its newline is limited to 65,536 bytes. A stdio adapter can run without an HTTP server or MCP library. It does not prove native MCP dispatch.
+
+### Portable HTTP and MCP
+
+For tool sessions only, the bridge adds GENESIS_MCP_COMMAND, a JSON array of argv strings for the isolated relay, and GENESIS_STEPS. Launch that exact array as a subprocess with its own stdio. Register this single server as genesis. Request streaming output at the assigned GENESIS_BASE_URL and GENESIS_MODEL. The provider paths and matching text contracts are the same as in text mode. Use the pinned Messages, Responses or Chat Completions history shapes in [the tool notes](tools.md) and the conformance tests in test_toolwire.py, test_codex_tools.py and test_open_tools.py. Wrappers translate the client's native format inside the guest. Return only the final text in the profile's text or JSON output format after successful completion.
+
+The model sees the canonical objective and permitted machine state. The guest verifies that the client sends the assigned task, the expected tool declaration, every approved program and each returned observation. Metadata such as the client system prompt never becomes inference context. The host checks each program and receipt independently. Portable adapters do not certify the internal UI, event stream or brand of an arbitrary client. Use the built-in integrations for tested native event validation. Adapters that need unrestricted tools, external services or extra inference calls fail this contract.

@@ -8,6 +8,7 @@ from subprocess import Popen, DEVNULL, PIPE
 import threading
 
 if __package__:
+    from .portable import adapter, command_for, stream_tools
     from .openwire import OpenTools, open_command
     from .codexwire import CodexTools, codex_command
     from .toolwire import ToolExchange, tool_command, write_relay
@@ -166,10 +167,13 @@ def invoke(body, send, receive):
             "codex": (codex_command, CodexTools),
             "opencode": (open_command, OpenTools),
         }
+        if profile["version"] == 2:
+            adapters[profile["name"]] = (command_for, adapter(profile["protocol"]))
         ensure(profile["name"] in adapters, "unsupported tool client")
         command, exchange_type = adapters[profile["name"]]
         command(profile, 1, body["steps"])
-        write_relay()
+        if profile["protocol"] != "stdio":
+            write_relay()
         exchange = exchange_type(task, body["steps"], send, receive)
     else:
         exchange = Exchange(profile["protocol"], task, send, receive)
@@ -202,7 +206,11 @@ def invoke(body, send, receive):
         ) as proc:
             try:
                 if server is None:
-                    result = stdio(proc, profile, exchange)
+                    result = (
+                        stream_tools(proc, profile, exchange)
+                        if tools
+                        else stdio(proc, profile, exchange)
+                    )
                 else:
                     assert proc.stdin is not None
                     proc.stdin.write(task.encode("utf-8"))

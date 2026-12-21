@@ -117,6 +117,9 @@ def summarize(path, parent=None, *, observe=None, on_commit=None, finish=None):
         policy="local-container-1",
         runtime=expected()["kernel"],
         format=meta["format"],
+        dispatch=meta.get("dispatch", "messages-mcp-1")
+        if "mission" not in meta
+        else "text",
         digest=checked.digest,
         driver=meta["driver"],
         client=identity["profile"]["name"],

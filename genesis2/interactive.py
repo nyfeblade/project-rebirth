@@ -29,8 +29,9 @@ FORMAT = "genesis-tools-v1"
 def header(identity, model, config, driver, version=PROMPT_VERSION):
     check_version(version)
     validate_lock(identity)
+    profile = identity["profile"]
     require(
-        identity["profile"]["name"] in ("claude", "codex", "opencode"),
+        profile["version"] == 2 or profile["name"] in ("claude", "codex", "opencode"),
         "native MCP loop requires a registered native tool client",
     )
     require(type(model) is str and model in DIGESTS, "unsupported model")
@@ -49,15 +50,14 @@ def header(identity, model, config, driver, version=PROMPT_VERSION):
         "use 1 through 10 native actions",
     )
     validate_seed(config["seed"] + config["steps"] - 1)
+    dialect = {"codex": "responses-mcp-1", "opencode": "chat-mcp-1"}.get(
+        profile["name"]
+    )
+    if profile["version"] == 2:
+        dialect = f"portable-{profile['protocol']}-{profile['tool_loop']}-1"
     return dict(
         format=FORMAT,
-        **(
-            {"dispatch": "responses-mcp-1"}
-            if identity["profile"]["name"] == "codex"
-            else {"dispatch": "chat-mcp-1"}
-            if identity["profile"]["name"] == "opencode"
-            else {}
-        ),
+        **({"dispatch": dialect} if dialect else {}),
         **({"prompt_version": version} if version != 1 else {}),
         identity=identity,
         model=model,

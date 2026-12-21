@@ -179,7 +179,13 @@ def display(data):
         "s",
     )
     print(
-        data["policy"], "· reference", data["prompt_version"], "· image", data["image"]
+        data["policy"],
+        "·",
+        data["dispatch"],
+        "· reference",
+        data["prompt_version"],
+        "· image",
+        data["image"],
     )
     print("Journal", data["digest"], "· parent", data["ancestry"])
     print(

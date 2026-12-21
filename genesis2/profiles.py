@@ -33,9 +33,18 @@ def builtin(name):
 def validate(obj):
     ensure(
         type(obj) is dict
-        and set(obj) == {"version", "name", "protocol", "argv", "output"}
+        and type(obj.get("version")) is int
+        and obj["version"] in (1, 2)
     )
-    ensure(type(obj["version"]) is int and obj["version"] == 1)
+    fields = {"version", "name", "protocol", "argv", "output"}
+    if obj["version"] == 2:
+        fields.add("tool_loop")
+        ensure(
+            obj.get("tool_loop")
+            == ("step" if obj.get("protocol") == "stdio" else "mcp"),
+            "tool protocol mismatch",
+        )
+    ensure(set(obj) == fields)
     name = obj["name"]
     ensure(type(name) is str and re.fullmatch("[a-z][a-z0-9_-]{0,39}", name))
     if name in NATIVE:
