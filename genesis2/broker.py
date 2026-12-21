@@ -11,7 +11,7 @@ from provider import DIGESTS, Provider
 from .isolation import image_id, require
 from .profiles import builtin, validate
 from .supervisor import driver_source, expected, session
-from .transport import encode
+from .transport import check_text, encode
 
 TEST_TASK = "Genesis protocol qualification. Return the requested identity transaction."
 TEST_REPLY = '{"program":"(out (in 0))"}'
@@ -60,6 +60,7 @@ def _usage(value):
         and 0 <= value["seconds"] < 1e6,
         "invalid model result",
     )
+    check_text(value["raw"])
 
 
 def validate_task(task):

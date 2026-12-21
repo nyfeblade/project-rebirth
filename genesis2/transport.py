@@ -17,6 +17,7 @@ import time
 from .isolation import Refused, require
 
 FRAME = 1 << 20
+SEND_BYTES = 4 * FRAME
 SAFE_PATH = "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin"
 
 
@@ -30,6 +31,13 @@ def _number(s):
     value = float(s)
     require(math.isfinite(value), "nonfinite number")
     return value
+
+
+def check_text(value: str):
+    try:
+        value.encode("utf-8")
+    except UnicodeError:
+        raise Refused("expected valid UTF-8 text") from None
 
 
 def decode(data: bytes) -> dict:
@@ -47,11 +55,15 @@ def decode(data: bytes) -> dict:
     def check_depth(obj, depth):
         require(depth <= 64, "wire frame nesting exceeds 64")
         if type(obj) is dict:
-            for v in obj.values():
+            for key, v in obj.items():
+                check_text(key)
                 check_depth(v, depth + 1)
         elif type(obj) is list:
             for v in obj:
                 check_depth(v, depth + 1)
+
+        elif type(obj) is str:
+            check_text(obj)
 
     check_depth(item, 0)
     return item
@@ -79,6 +91,19 @@ class Channel:
         limit: int = 4 * FRAME,
         frames: int = 32,
     ):
+        require(
+            type(timeout) in (int, float) and 0 < timeout <= 900,
+            "invalid local client deadline",
+        )
+        require(
+            type(limit) is int
+            and 0 < limit <= 4 * FRAME
+            and type(frames) is int
+            and 0 < frames <= 32,
+            "invalid local client limits",
+        )
+        self.send_bytes = SEND_BYTES
+        self.send_frames = frames
         self.deadline = time.monotonic() + timeout
         self.limit = limit
         self.frames = frames
@@ -189,6 +214,8 @@ class Channel:
         self.remaining()
         if not data:
             return
+        require(len(data) <= self.send_bytes, "client exceeded send limit")
+        self.send_bytes -= len(data)
         self.poller.register(stream, selectors.EVENT_WRITE, "in")
         try:
             pending = memoryview(data)
@@ -209,6 +236,9 @@ class Channel:
     def send(self, record: dict):
         data = encode(record)
         require(len(data) <= FRAME, "oversized outgoing frame")
+        require(self.send_frames > 0, "outgoing frame budget exceeded")
+        self.send_frames -= 1
+        decode(data)  # Apply the peer's text and nesting constraints before writing.
         self._write(data + b"\n")
 
     def read(self) -> dict:
