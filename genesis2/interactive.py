@@ -30,8 +30,8 @@ def header(identity, model, config, driver, version=PROMPT_VERSION):
     check_version(version)
     validate_lock(identity)
     require(
-        identity["profile"]["name"] in ("claude", "codex"),
-        "native MCP loop requires a Claude or Codex lock",
+        identity["profile"]["name"] in ("claude", "codex", "opencode"),
+        "native MCP loop requires a registered native tool client",
     )
     require(type(model) is str and model in DIGESTS, "unsupported model")
     require(
@@ -54,6 +54,8 @@ def header(identity, model, config, driver, version=PROMPT_VERSION):
         **(
             {"dispatch": "responses-mcp-1"}
             if identity["profile"]["name"] == "codex"
+            else {"dispatch": "chat-mcp-1"}
+            if identity["profile"]["name"] == "opencode"
             else {}
         ),
         **({"prompt_version": version} if version != 1 else {}),

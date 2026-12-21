@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 from genesis2 import interactive as t
-from genesis2.broker import driver_id, lock, text_id
+from genesis2.broker import driver_id, text_id
 from genesis2.evidence import Writer
 from genesis2.isolation import Refused
 from genesis2.supervisor import expected
@@ -111,7 +111,22 @@ class Interactive(unittest.TestCase):
             with self.assertRaises(Refused):
                 t.run(self.log, None, LOCK, MODEL, **(CONF | change))
         with self.assertRaises(Refused):
-            t.run(self.log, None, lock("opencode", IMAGE), MODEL, **CONF)
+            t.run(
+                self.log,
+                None,
+                LOCK
+                | dict(
+                    profile=dict(
+                        version=1,
+                        name="other",
+                        protocol="stdio",
+                        argv=["/opt/client"],
+                        output="text",
+                    )
+                ),
+                MODEL,
+                **CONF,
+            )
         self.assertFalse(self.log.exists())
         self.session.assert_not_called()
 

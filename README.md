@@ -28,7 +28,7 @@ python3 -m genesis2 tools claude.lock session.jsonl --steps 4 --goal "Keep a run
 python3 -m genesis2 inspect session.jsonl
 ```
 
-The tools command uses Claude Code's native MCP dispatch. The local model chooses a program and an adapter translates that decision to a tool call. Claude Code must call the single available tool and return the actual result. An executable program can still fail the objective. These sessions are ungraded.
+The tools command uses the selected client's native MCP dispatch. It supports the bundled Claude Code, Codex and OpenCode profiles. The local model chooses a program and an adapter translates that decision to a tool call. The client must call the single authorized tool and return the actual result. An executable program can still fail the objective. These sessions are ungraded.
 
 ## Run a controlled study
 

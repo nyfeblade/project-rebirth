@@ -36,6 +36,7 @@ def driver_source():
             "profiles.py",
             "toolwire.py",
             "codexwire.py",
+            "openwire.py",
             "bridge.py",
             "guest.py",
         )

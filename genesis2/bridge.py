@@ -8,6 +8,7 @@ from subprocess import Popen, DEVNULL, PIPE
 import threading
 
 if __package__:
+    from .openwire import OpenTools, open_command
     from .codexwire import CodexTools, codex_command
     from .toolwire import ToolExchange, tool_command, write_relay
     from .profiles import (
@@ -159,12 +160,14 @@ def invoke(body, send, receive):
     profile = validate(body["profile"])
     task = body["task"]
     ensure(type(task) is str and 0 < len(task.encode()) <= 32768 and "\0" not in task)
-    command, exchange_type = (
-        (codex_command, CodexTools)
-        if profile["name"] == "codex"
-        else (tool_command, ToolExchange)
-    )
     if tools:
+        adapters = {
+            "claude": (tool_command, ToolExchange),
+            "codex": (codex_command, CodexTools),
+            "opencode": (open_command, OpenTools),
+        }
+        ensure(profile["name"] in adapters, "unsupported tool client")
+        command, exchange_type = adapters[profile["name"]]
         command(profile, 1, body["steps"])
         write_relay()
         exchange = exchange_type(task, body["steps"], send, receive)

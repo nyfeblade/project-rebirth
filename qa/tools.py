@@ -1,4 +1,4 @@
-"""Use a real Claude CLI and scripted model to check the native dispatch loop."""
+"""Use a real native CLI and scripted model to check the native dispatch loop."""
 
 import argparse
 import json
