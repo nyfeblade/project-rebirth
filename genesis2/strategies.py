@@ -39,15 +39,18 @@ def select(raw):
     return "invalid"
 
 
-def advise(task, strategy):
+def cue(strategy):
     # Never forward an untrusted model string, even when it resembles a cue.
     require(strategy in ("once", "batch", "invalid"), "unrecognized strategy")
-    prefix = {
+    return {
         "once": "Answer this request directly with out. ",
         "batch": "Install a program in memory with store to serve the requests. ",
         "invalid": "",
     }[strategy]
-    return task | {"goal": prefix + task["goal"]}
+
+
+def advise(task, strategy):
+    return task | {"goal": cue(strategy) + task["goal"]}
 
 
 def facts(row):
@@ -58,6 +61,7 @@ def facts(row):
     reply = plan["answer"]
     return dict(
         seed=plan["seed"],
+        cue=cue(plan["choice"]).strip(),
         input=reply["input"],
         output=reply["output"],
         tokens=reply["input"] + reply["output"],

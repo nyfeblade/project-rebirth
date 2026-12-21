@@ -50,6 +50,10 @@
     add(byId("source"),"div",policy+" · "+stream.requests+" requests · "+stream.automatic+" without inference · Ungraded");
     const costs=byId("costs");
     add(costs,"h3","Request handling");
+    if(run.config.order){
+      add(costs,"p",stream.planning_calls+" planning decisions · "+num(stream.planning_tokens)+" planning tokens · "+stream.code_calls+" code decisions");
+      add(costs,"p",run.config.manual?"Manual control · Planner disabled · Matched to "+run.config.order:"Option order "+run.config.order+" · The planner recommends an approach. The machine executes the submitted program.");
+    }
     add(costs,"p",stream.direct+" direct · "+stream.install+" installations · "+stream.automatic+" automatic · "+stream.failed+" failed");
     add(costs,"p",stream.recoveries+" recoveries in "+stream.interruptions+" interruptions · "+stream.activations+" activations");
     add(costs,"p",stream.transactions+" VM transactions · "+stream.discarded_transactions+" discarded · "+stream.component_errors+" component errors");
@@ -185,6 +189,12 @@
     if(e.failure) add(container,"p","Public request "+e.failure.index+" emitted "+vector(e.failure.output));
     e.checks.forEach((c,i)=>add(container,"p","Probe "+(i+1)+" · "+(c.passed?"passed":"failed")+" · "+num(c.fuel)+" fuel"+(c.requests?" · "+c.requests+" requests":"")));
     if(e.route==="automatic") add(container,"p","No inference. Reserved seed "+e.seed+" unused.");
+    else if(e.planning){
+      const p=e.planning;
+      add(container,"p","Planning seed "+p.seed+" · "+p.input+" in · "+p.output+" out · "+p.seconds.toFixed(2)+"s inference");
+      add(container,"p",p.cue?"Instruction selected for this job · "+p.cue:"Invalid recommendation · No instruction added");
+      add(container,"p","Sample seed "+e.seed+" · "+(e.input_tokens-p.input)+" in · "+(e.output_tokens-p.output)+" out · "+Math.max(0,e.seconds-p.seconds).toFixed(2)+"s inference");
+    }
     else add(container,"p","Sample seed "+e.seed+" · "+e.input_tokens+" in · "+e.output_tokens+" out · "+e.seconds.toFixed(2)+"s inference");
   }
   function centerRow(){
@@ -221,6 +231,7 @@
     const outcomePanel=byId("outcome");
     outcomePanel.replaceChildren();
     if(stream){
+      if(e.strategy && e.strategy!=="manual") add(outcomePanel,"div","Strategy "+e.strategy+(e.planning?" · Planning and coding":" · Chosen for this block"));
       if(e.route==="install") add(outcomePanel,"div","Installed and called code at "+e.handler);
       if(e.route==="automatic") add(outcomePanel,"div","Ran stored code at "+e.handler);
       if(e.prior!==null && e.route!=="automatic") add(outcomePanel,"strong","Handler rolled back · "+e.parts[0].error);

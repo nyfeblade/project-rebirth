@@ -41,6 +41,9 @@
     field(box,"Tokens",count(t.tokens));
     field(box,"VM fuel",count(t.fuel));
     field($("evidence"),labels[run.mode]+" journal",run.digest);
+    if(run.order){
+      field($("evidence"),labels[run.mode]+" strategy",(run.mode==="manual"?"Planner disabled · Matched to ":"Planner option order ")+run.order+" · "+t.planning_calls+" planning decisions · "+count(t.planning_tokens)+" planning tokens · "+t.code_calls+" code decisions");
+    }
     field($("evidence"),labels[run.mode]+" costs",t.transactions+" transactions · "+t.prior_calls+" prior calls · "+t.elapsed.toFixed(2)+"s guest time");
   }
   if(score.comparison){
@@ -64,9 +67,13 @@
     const head=add(panel,"div","","apart");
     add(head,"h3",labels[run.mode],run.mode);
     add(head,"span",status(r),"badge "+state(r));
-    add(panel,"div",routes[r.route]+(r.handler===null?"":" · Cell "+r.handler)+(r.inference?" · Model decision":" · No model call"),"small");
+    add(panel,"div",routes[r.route]+(r.handler===null?"":" · Cell "+r.handler)+(r.planning?" · 2 model decisions":r.inference?" · Model decision":" · No model call"),"small");
     const out=add(panel,"pre",r.delivered?vector(r.actual):"No delivery","out");
     out.tabIndex=0;
+    if(r.strategy && r.strategy!=="manual"){
+      add(panel,"p","Strategy "+r.strategy+(r.planning?" · Planning seed "+r.planning.seed+" · "+count(r.planning.tokens)+" planning tokens":" · Chosen for this block"),"small");
+      if(r.planning) add(panel,"p",r.planning.cue?"Selected instruction · "+r.planning.cue:"Invalid recommendation · No instruction added","small");
+    }
     if(r.interrupted) add(panel,"p",(r.recovered?"Recovered":"Recovery failed")+" after handler "+r.prior+" stopped.","error");
     for(const error of r.trace.errors) add(panel,"p",error,"error");
     let caption=r.inference?"Submitted program":"Stored program · first byte from request "+r.trace.writer;

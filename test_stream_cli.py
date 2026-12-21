@@ -215,3 +215,47 @@ class StreamCli(TestCase):
         self.assertEqual(auto["route"], "automatic")
         self.assertIsNone(final["prior"])
         self.assertEqual(payload["summary"]["stream"]["recoveries"], 1)
+
+    def test_planned_dry_run(self):
+        plan = self.launch("--dry-run", "--plan-first", "batch-first")
+        self.assertEqual(plan["order"], "batch-first")
+        self.assertEqual(plan["max_calls"], 6)
+        self.assertEqual(plan["max_planning_calls"], 2)
+        self.assertEqual(plan["max_generated_tokens"], 3072)
+        self.assertEqual(plan["max_transactions"], 10)
+        self.assertEqual(plan["prompt_version"], 2)
+        text = self.launch("--dry-run", "--plan-first", "once-first", human=True)
+        self.assertIn("once-first", text)
+        self.assertIn("2 planning", text)
+        self.assertIn("6 model", text)
+        manual = self.launch("--dry-run", "--plan-first", "once-first", "--manual")
+        self.assertEqual(manual["max_calls"], 4)
+        self.assertEqual(manual["max_planning_calls"], 0)
+        self.assertEqual(manual["order"], "once-first")
+        self.assertEqual(manual["max_generated_tokens"], 2048)
+        self.assertFalse(self.log.exists())
+        with self.assertRaises(Refused):
+            self.launch("--plan-first", "once-first", "--seed", str(2**31 - 5))
+        with self.assertRaises(Refused):
+            self.launch("--plan-first", "unsupported")
+        self.docker.assert_not_called()
+        self.make.assert_not_called()
+
+    def test_planned_launch(self):
+        from test_planned_stream import Planner, BATCH
+
+        planner = Planner([BATCH, '{"strategy":"secret"}'])
+        self.make.side_effect = lambda *args, **kw: (
+            planner if kw.get("mode") == "strategy" else self.client
+        )
+        out = self.launch("--plan-first", "once-first", human=True)
+        self.assertIn("Strategy order once-first", out)
+        self.assertIn("2 planning decisions", out)
+        self.assertIn("2 code decisions", out)
+        self.assertIn("strategy batch", out)
+        self.assertIn("strategy invalid", out)
+        self.assertNotIn("secret", out)
+        result = self.command("verify", self.log)
+        self.assertEqual(result["stream"]["plans_invalid"], 1)
+        self.assertEqual(result["calls"], 4)
+        self.assertEqual(result["stream"]["planning_tokens"], 96)

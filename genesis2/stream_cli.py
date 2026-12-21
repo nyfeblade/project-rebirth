@@ -3,7 +3,7 @@
 import os
 from pathlib import Path
 
-from . import reports, stream, stream_core
+from . import reports, strategies, stream, stream_core
 from .evidence import read_object
 from .isolation import require
 
@@ -17,6 +17,12 @@ def commands(subs, model_arg):
     sub.add_argument("log", type=Path, help="new private journal")
     sub.add_argument(
         "--manual", action="store_true", help="require one model decision per request"
+    )
+    sub.add_argument(
+        "--plan-first",
+        choices=strategies.ORDERS,
+        dest="order",
+        help="ask the agent for a strategy before each block, in this option order (with --manual, label a matching control without planning)",
     )
     sub.add_argument("--seed", type=int, default=7)
     sub.add_argument(
@@ -33,9 +39,12 @@ def dispatch(a, docker):
         raise FileExistsError("choose a fresh journal path")
     identity = read_object(a.lock)
     plan = read_object(a.plan)
-    meta = stream.header(identity, a.model, plan, manual=a.manual, seed=a.seed)
+    meta = stream.header(
+        identity, a.model, plan, manual=a.manual, seed=a.seed, order=a.order
+    )
     n = len(list(stream_core.requests(plan)))
     blocks = len(plan["blocks"])
+    planning = stream.planning_calls(meta)
     reservation = dict(
         status="Planned",
         format=stream.FORMAT,
@@ -53,8 +62,11 @@ def dispatch(a, docker):
         mission=plan["name"],
         blocks=blocks,
         requests=n,
-        max_calls=n,
-        max_generated_tokens=512 * n,
+        prompt_version=meta["prompt_version"],
+        order=a.order,
+        max_planning_calls=planning,
+        max_calls=n + planning,
+        max_generated_tokens=512 * (n + planning),
         max_transactions=n if a.manual else 3 * n - blocks,
     )
     if a.dry_run:
@@ -62,6 +74,11 @@ def dispatch(a, docker):
 
     def progress(row):
         receipt = row["receipt"]
+        if row.get("planning") is not None:
+            print(
+                f"Block {row['block']} · strategy {row['strategy']} · planning seed {row['planning']['seed']}",
+                flush=True,
+            )
         print(
             f"{row['serial']:>3}/{n} · block {row['block']} · {row['route']} · {len(row['parts'])} VM transactions · {receipt['fuel']} fuel",
             flush=True,
@@ -78,6 +95,12 @@ def dispatch(a, docker):
 
 def display(data):
     mode = "manual" if data["manual"] else "agent choice"
+    if data["order"]:
+        print(
+            f"Strategy order {data['order']} · {data['max_planning_calls']} planning decisions included"
+            if not data["manual"]
+            else f"Manual control for {data['order']} · no planner"
+        )
     print(
         f"Planned · supervised · {data['client']} · {data['model']} · {mode} · ungraded"
     )

@@ -78,3 +78,28 @@ python3 -m genesis2 score-stream choice.jsonl examples/streams/service-answers.j
 Open the file in a browser with JavaScript enabled. The totals describe whole runs. Each column in the history is a request. Use the block selector to see block scores or filter the columns to examine misses, unattended jobs or interruptions. Focus a column and use the arrow, Home and End keys to move. Select **Evidence** for the verification digests and definitions.
 
 For a model decision, the excerpt comes from its submitted expression. For an automatic answer, the excerpt comes from the called address **before** the request. The program can replace itself. The named writer is the last request to touch the first byte. Multiple requests may have written the full program. At most 700 printable source bytes are displayed. Invalid envelopes and expressions rejected by the parser have no preview. Programs that parse and then fault during execution remain visible. Use `inspect` to audit the complete recorded decision and the timeline to inspect memory.
+
+## Let the model choose a strategy before coding
+
+Use `--plan-first once-first` or `--plan-first batch-first` to give each block a planning decision. The parameter changes the order of the two options the model sees. **It does not select the strategy.** The model chooses whether to answer each request (`once`) or build a program that can serve subsequent requests (`batch`). To measure sensitivity to wording, repeat the trial with the other option order and fresh log paths.
+
+```sh
+python3 -m genesis2 stream claude.lock examples/streams/service.json planned.jsonl --seed 125 --plan-first once-first --dry-run
+python3 -m genesis2 stream claude.lock examples/streams/service.json planned.jsonl --seed 125 --plan-first once-first
+python3 -m genesis2 stream claude.lock examples/streams/service.json control.jsonl --seed 125 --plan-first once-first --manual
+python3 -m genesis2 score-stream planned.jsonl examples/streams/service-answers.json --against control.jsonl --html planned.html
+```
+
+The planner is a separate supervised call using the same client and model. It receives the current job, the first input, the number of requests and the cost of the two approaches. It sees no future inputs, answer sheet, previous memory, program examples or grading feedback. For each coding decision in the block, the broker adds exactly one of two prewritten instructions to the public goal, based on the selected label.
+
+| Selection | Instruction |
+| --- | --- |
+| once | Answer this request directly with out. |
+| batch | Install a program in memory with store to serve the requests. |
+| Invalid response | No instruction added |
+
+The program still decides what happens. A `once` recommendation can lead to installation. A `batch` recommendation can lead to a direct answer or a fault. The supervisor never writes the implementation for the agent. Invalid planning output costs a decision. Only the validated label selects a cue. Raw response text never passes to the next agent.
+
+The default stream has no extra decisions. With planning, the maximum is the number of requests plus the number of blocks, up to 288 calls. A one-request job incurs an extra decision even when the strategy fails. Programming seeds stay aligned by request. The additional planner seeds begin just above the last reserved request seed, in block order. The `--manual` control uses the same prompt version and order label for matching, suppresses the planner and requires a separate code decision on every request. Its cost includes no unused planner calls. The scorer rejects mismatched order and prompt versions.
+
+The journal stores the verified client response to each planning task as a separate frame before any code call. The chain is unsigned and checks internal consistency. The prompt version is 2 for these runs. A version 1 stream still replays under its original rules. Verification includes planner decisions in all token, time and model decision totals. On the first request in each block, open **Execution trace** to see the two seeds and separate costs. **Evidence** in a score report breaks down planning and coding costs. The total on each request combines both stages. Automatic deliveries use no model.
