@@ -160,7 +160,8 @@
   function trace(e){
     const container=byId("trace");
     container.replaceChildren();
-    add(container,"p",e.touched.length+" distinct cells touched · "+Object.keys(e.changed).length+" value changes during execution");
+    if(stream) add(container,"p",e.touched.length+" retained cells touched · "+Object.keys(e.changed).length+" net changes");
+    else add(container,"p",e.touched.length+" distinct cells touched · "+Object.keys(e.changed).length+" value changes during execution");
     const edits=Object.entries(e.changed);
     if(edits.length){
       const excerpt=edits.slice(0,48).map(([k,v])=>k+" → "+v).join(", ");
@@ -173,7 +174,7 @@
       add(container,"p","Call origins are relative to each VM transaction. Prior program credit uses the start of the request.");
       for(const part of e.parts){
         const label={automatic:"Handler",model:"Model program",activate:"First invocation"}[part.kind];
-        add(container,"p",label+" · "+(part.retained?"kept":"discarded")+" · "+num(part.fuel)+" fuel · "+part.writes+" cells touched"+(part.error?" · "+part.error:""));
+        add(container,"p",label+" · "+(part.retained?"kept":"discarded")+" · "+num(part.fuel)+" fuel · "+part.writes+(part.writes===1?" cell touched":" cells touched")+(part.error?" · "+part.error:""));
         calls(part.calls);
       }
     } else calls(e.calls);
@@ -208,7 +209,7 @@
     set("position",run.session?"Goal "+e.step+" · Action "+e.turn+" · "+progress:toolRun?"":position.join(" · "));
     if(stream){
       const interruption=e.prior!==null && e.route!=="automatic";
-      set("position","Block "+e.block+" · Request "+e.position+(interruption?" · Recovery after handler "+e.prior+" stopped":""));
+      set("position","Block "+e.block+" · Request "+e.position+(interruption?(e.committed?" · Recovery after handler ":" · Recovery attempt failed after handler ")+e.prior+" stopped":""));
       set("submission",e.route==="automatic"?"Machine call":"Model program");
     }
     set("objective",e.task.objective);
