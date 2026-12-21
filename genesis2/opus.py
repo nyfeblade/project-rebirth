@@ -30,6 +30,22 @@ def _request(task):
     )
 
 
+def _read_body(reply):
+    # HTTPResponse.read(n) can return a valid JSON prefix on premature EOF.
+    # getheader joins repeated fields with commas, which both checks reject.
+    length = reply.getheader("Content-Length")
+    transfer = reply.getheader("Transfer-Encoding")
+    if transfer is not None:
+        require(length is None and transfer.lower() == "chunked" and reply.chunked, ERROR)
+    if length is not None:
+        require(re.fullmatch(r"[0-9]{1,10}", length), ERROR)
+        require(0 < int(length) <= LIMIT, ERROR)
+    raw = reply.read(LIMIT + 1)
+    require(len(raw) <= LIMIT, ERROR)
+    require(length is None or len(raw) == int(length), ERROR)
+    return raw
+
+
 def _post(path, body, key, seconds):
     # Bound caller wait even if DNS stalls or a peer trickles response bytes.
     deadline = monotonic() + seconds
@@ -53,9 +69,7 @@ def _post(path, body, key, seconds):
                 require(reply.status == 200, ERROR)
                 mime = reply.getheader("Content-Type", "").split(";")[0].strip()
                 require(mime.lower() == "application/json", ERROR)
-                raw = reply.read(LIMIT + 1)
-                require(len(raw) <= LIMIT, ERROR)
-                result = decode(raw)
+                result = decode(_read_body(reply))
             finally:
                 conn.close()
         except Exception:

@@ -1,5 +1,7 @@
 """Hermetic tests for the optional host-only Messages adapter."""
 
+from http.client import HTTPResponse
+from io import BytesIO
 import json
 import os
 import unittest
@@ -26,9 +28,37 @@ def answer(program="(out 2)"):
 
 def response(value, status=200):
     result = Mock(status=status)
-    result.getheader.return_value = "application/json; charset=utf-8"
     result.read.return_value = value if isinstance(value, bytes) else json.dumps(value).encode()
+    result.getheader.side_effect = {
+        "Content-Type": "application/json; charset=utf-8",
+        "Content-Length": str(len(result.read.return_value)),
+    }.get
     return result
+
+
+def framed(value, kind):
+    body = json.dumps(value).encode()
+    length = f"Content-Length: {len(body)}\r\n"
+    chunked = "Transfer-Encoding: chunked\r\n"
+    headers = {
+        "truncated": f"Content-Length: {len(body) + 1}\r\n",
+        "duplicate": length * 2,
+        "mixed": chunked + length,
+        "unsupported": "Transfer-Encoding: custom\r\n",
+        "chunked": chunked,
+        "unfinished": chunked,
+        "exact": length,
+    }[kind]
+    if chunked in headers:
+        body = f"{len(body):x}\r\n".encode() + body + b"\r\n"
+        if kind != "unfinished":
+            body += b"0\r\n\r\n"
+    wire = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n" + headers + "\r\n"
+    sock = Mock()
+    sock.makefile.return_value = BytesIO(wire.encode() + body)
+    reply = HTTPResponse(sock)
+    reply.begin()
+    return reply
 
 
 class Messages(unittest.TestCase):
@@ -161,3 +191,21 @@ class Messages(unittest.TestCase):
         self.conn.getresponse.return_value = response(b'{"input_tokens":1}' + b' ' * 1048576)
         self.fail_closed(opus.Opus(1,1))
         self.assertEqual(self.conn.request.call_count, 1)
+
+    def test_http_framing(self):
+        count = {"input_tokens": 100}
+        for kind in ("truncated", "duplicate", "mixed", "unsupported", "unfinished"):
+            for paid in (False, True):
+                with self.subTest(kind=kind, paid=paid):
+                    client = opus.Opus(1, 1)
+                    self.conn.request.reset_mock()
+                    self.conn.getresponse.side_effect = [
+                        framed(count, "exact" if paid else kind),
+                        framed(answer(), kind if paid else "exact"),
+                    ]
+                    self.fail_closed(client)
+                    self.assertEqual(self.conn.request.call_count, 2 if paid else 1)
+                    self.assertEqual(client.remaining_usd, .913484 if paid else 1)
+        for kind in ("exact", "chunked"):
+            self.conn.getresponse.side_effect = [framed(count, kind), framed(answer(), kind)]
+            self.assertEqual(opus.Opus(1, 1).complete(TASK)["usd"], .0044)
