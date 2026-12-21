@@ -45,7 +45,7 @@ def _files():
         for child in files:
             path = Path(folder) / child
             require(stat.S_ISREG(path.lstat().st_mode), "unexpected file type")
-            if path.suffix not in (".jsonl", ".aborted"):
+            if not child.endswith((".jsonl", ".aborted")):
                 continue
             name = path.relative_to(ROOT).as_posix()
             require(
@@ -54,6 +54,7 @@ def _files():
             )
             require(len(manifest) < FILES, "too many journals")
             with evidence.opened(path) as src:
+                require(os.fstat(src.fileno()).st_nlink == 1, "hard-linked journal")
                 raw = src.read(SIZE + 1)
             total += len(raw)
             require(
@@ -64,7 +65,7 @@ def _files():
             require(fingerprint not in seen, "duplicate journal")
             seen.add(fingerprint)
             manifest[name] = fingerprint
-            if name not in LEGACY and path.suffix == ".jsonl":
+            if name not in LEGACY and child.endswith(".jsonl"):
                 end = evidence.digest(raw[raw.rfind(b"\n", 0, -1) + 1 :])
                 require(end not in endings, "duplicate terminal digest")
                 endings[end] = name
@@ -74,7 +75,7 @@ def _files():
 
 def _checked(name, sha, endings):
     path = ROOT / name
-    if path.suffix == ".aborted":
+    if name.endswith(".aborted"):
         require(ABORTS.get(name) == sha, "unknown failure fixture")
         try:
             interactive.replay(path)
@@ -213,7 +214,7 @@ def main(argv=None):
         )
     print("Excludes legacy studies, indexes and aborted sessions from client totals.")
     print(
-        "Unsigned records. Replay checks recorded behavior, not authorship or task success."
+        "Replay checks consistency. Unsigned records cannot prove authorship or task success."
     )
 
 

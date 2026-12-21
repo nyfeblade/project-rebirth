@@ -104,3 +104,15 @@ class Inventory(TestCase):
         with redirect_stdout(out):
             inventory.main(["--expect", data["root"]])
         self.assertIn(data["root"], out.getvalue())
+
+    def test_hidden_names_and_aliases(self):
+        log = self.add(BASE)
+        for name in (".jsonl", ".aborted"):
+            odd = self.folder / name
+            odd.write_bytes(b"incomplete")
+            with self.subTest(name=name), self.assertRaises(Refused):
+                inventory.audit()
+            odd.unlink()
+        (self.folder / "other.txt").hardlink_to(log)
+        with self.assertRaises(Refused):
+            inventory.audit()
