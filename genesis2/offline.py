@@ -79,6 +79,10 @@ def describe(row):
         **{
             k: r[k]
             for k in (
+                "source_bytes",
+                "wire_bytes",
+                "limit",
+                "over_limit",
                 "entry",
                 "entry_reused",
                 "retained",

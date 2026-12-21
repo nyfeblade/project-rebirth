@@ -142,7 +142,9 @@ def _reused(state, calls):
     return list(found.values())
 
 
-def submit(state: World, step: dict, raw: str, writer: str):
+def submit(
+    state: World, step: dict, raw: str, writer: str, *, refused="", publish=False
+):
     """First public success locks the proposal. Hidden effects stay disposable."""
     mode = step["role"]
     require(mode in ("train", "test", "open"), "unsupported step")
@@ -152,8 +154,8 @@ def submit(state: World, step: dict, raw: str, writer: str):
     except Refused as exc:
         invalid = str(exc)
         program = ""
-    public = execute(program, step["input"], state.cells)
-    error = invalid or public["error"]
+    public = execute("" if refused else program, step["input"], state.cells)
+    error = refused or invalid or public["error"]
     if public["ok"] and mode != "open" and public["output"] != step["expected"]:
         error = (
             "expected an emitted vector; use out"
@@ -193,7 +195,7 @@ def submit(state: World, step: dict, raw: str, writer: str):
             )
             if not passed:
                 error = "held-out failure"
-    committed = locked and mode != "test"
+    committed = locked and (mode != "test" or publish)
     updated = state.apply(public, writer) if committed else state
     return updated, dict(
         before=state.identity(),

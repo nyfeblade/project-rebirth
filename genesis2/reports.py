@@ -1,6 +1,7 @@
 """Compute bounded, verified summaries. Keep evaluation arms and costs separate."""
 
-from .experiments import replay_world
+from .experiments import replay_world, WORKFLOW
+from .machine import execute
 from .evidence import digest
 from .transport import encode
 from .supervisor import expected
@@ -30,7 +31,13 @@ def counters(graded):
 
 
 def add(stats, answer, receipt, final):
-    if "retained" in receipt:
+    if "source_bytes" in receipt:
+        for field in ("source_bytes", "wire_bytes", "over_limit", "retained"):
+            stats[field] = stats.get(field, 0) + int(receipt[field] or 0)
+        stats["unmeasured"] = stats.get("unmeasured", 0) + int(
+            receipt["source_bytes"] is None
+        )
+    if "entry" in receipt:
         for key, amount in (
             ("retained", int(receipt["retained"])),
             ("private_entry_calls", sum(u["count"] for u in receipt["entry_reused"])),
@@ -75,6 +82,35 @@ def design(meta):
     return digest(encode({key: meta.get(key) for key in fields}))
 
 
+def workflow_cost(meta, arms):
+    """One setup per journal for the operator kit, per preparation for agents."""
+    source = meta["mission"]["kit"]
+    compiled = execute(source) if source else None
+    kit = dict(
+        source_bytes=len(source),
+        public_fuel=compiled["fuel"] if compiled else 0,
+        writes=len(compiled["touched"]) if compiled else 0,
+    )
+    costs = dict(kit=kit, prior_investment_unknown=meta["parent"] is not None)
+    for arm, initial in (
+        ("inherit", arms.get("prepare", {})),
+        ("empty", {}),
+        ("equipped", kit),
+    ):
+        costs[arm] = {
+            key: arms[arm][key] + initial.get(key, 0)
+            for key in (
+                "source_bytes",
+                "unmeasured",
+                "wire_bytes",
+                "public_fuel",
+                "tokens",
+                "attempts",
+            )
+        }
+    return costs
+
+
 def summarize(
     path, parent=None, *, observe=None, on_commit=None, on_trace=None, finish=None
 ):
@@ -86,7 +122,7 @@ def summarize(
         receipt = row["receipt"]
         final = row.get("final", True)
         if arm not in arms:
-            arms[arm] = counters(arm != "open")
+            arms[arm] = counters(arm not in ("open", "prepare"))
         add(arms[arm], row["answer"], receipt, final)
         if final and arm in ("inherit", "empty", "equipped"):
             key = (row["generation"], row["world"], row["step"])
@@ -117,6 +153,7 @@ def summarize(
             arms["inherit"]["tokens"]
             + arms.get("train", {}).get("tokens", 0)
             + arms.get("build", {}).get("tokens", 0)
+            + arms.get("prepare", {}).get("tokens", 0)
         )
     actual = checked.session_elapsed
     if actual is None:
@@ -155,6 +192,11 @@ def summarize(
         paired=paired,
         worlds=world_stats,
         token_cost_with_training=training,
+        **(
+            dict(workflow_cost=workflow_cost(meta, arms))
+            if meta["format"] == WORKFLOW
+            else {}
+        ),
     )
 
 

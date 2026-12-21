@@ -18,7 +18,7 @@ def _task(meta, event):
             task["public"] = stage["public"]
         else:
             task["input"] = stage["input"]
-            if stage["role"] == "test":
+            if stage["role"] in ("test", "work"):
                 task["expected"] = stage["expected"]
         return task
     config = meta["config"]

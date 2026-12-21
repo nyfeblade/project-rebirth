@@ -4,7 +4,15 @@ import json
 import os
 from pathlib import Path
 
-from . import catalog, experiments, interactive, objectives, reports, schedule
+from . import (
+    catalog,
+    experiments,
+    interactive,
+    objectives,
+    reports,
+    schedule,
+    workflows,
+)
 from .broker import driver_id, validate_lock
 from .evidence import read_object
 from .isolation import require
@@ -64,6 +72,16 @@ def commands(subs, model_arg):
             choices=catalog.PROJECTS,
             help="deliver a persistent executable",
         )
+        group.add_argument(
+            "--workflow",
+            choices=workflows.CATALOG,
+            help="prepare freely for recurring production jobs",
+        )
+        sub.add_argument(
+            "--limit-bytes",
+            type=int,
+            help="production source cap with --workflow, default 4096",
+        )
         group.add_argument("--custom", type=Path, help="graded JSON mission")
         group.add_argument("--goal", help="ungraded objective")
         for key, value in dict(
@@ -78,14 +96,18 @@ def commands(subs, model_arg):
 
 
 def mission(a):
+    limit = getattr(a, "limit_bytes", None)
+    require(limit is None or a.workflow, "--limit-bytes requires --workflow")
     if a.goal is not None:
         return schedule.open_goal(
             a.goal, json.loads(a.input if a.input is not None else "[]")
         )
     require(a.input is None, "--input requires --goal")
+    if a.workflow:
+        return workflows.build(a.workflow, a.seed, 4096 if limit is None else limit)
     if a.custom:
         obj = read_object(a.custom, limit=1 << 20)
-        if obj.get("version") == 2:
+        if obj.get("version") in (2, 3):
             return experiments.validate_mission(obj)
         return objectives.validate(obj)
     if a.project:
@@ -118,7 +140,14 @@ def progress(row):
         if r["passed"]
         else ascii(r["error"])
     )
-    if "retained" in r:
+    if "source_bytes" in r:
+        outcome = (
+            "retained" if r["retained"] else "temporary" if r["locked"] else "rejected"
+        )
+        if r["passed"] or r["error"]:
+            outcome += " · " + ("passed" if r["passed"] else ascii(r["error"]))
+        outcome += f" · {r['source_bytes'] if r['source_bytes'] is not None else '?'}/{r['limit']} bytes"
+    elif "retained" in r:
         action = (
             "retained"
             if r["retained"]
@@ -140,6 +169,7 @@ def dispatch(a, docker):
             status="Available",
             missions=list(objectives.CATALOG),
             projects=list(catalog.PROJECTS),
+            workflows=list(workflows.CATALOG),
         )
     require(a.log.parent.is_dir(), "journal parent directory is missing")
     if os.path.lexists(a.log):
@@ -171,7 +201,7 @@ def dispatch(a, docker):
         config = {key: getattr(a, key) for key in schedule.LIMITS}
         maximum = schedule.reserve(config, study)
         label = study["name"]
-        kind = experiments.DELIVERY if study["version"] == 2 else experiments.FORMAT
+        kind = experiments.mission_format(study)
     plan = dict(
         ok=True,
         status="Planned",
@@ -187,6 +217,10 @@ def dispatch(a, docker):
         isolation="supervised",
         engine_checked=False,
     )
+    if study and kind == experiments.WORKFLOW:
+        plan["production_limits"] = sorted(
+            {s["limit"] for s in study["steps"] if s["role"] == "work"}
+        )
     if a.dry_run:
         return plan
     if not a.json:
@@ -225,6 +259,7 @@ def display(data):
     if data["status"] == "Available":
         print("Available studies ·", ", ".join(data["missions"]))
         print("Persistent software · --project", ", ".join(data["projects"]))
+        print("Recurring work · --workflow", ", ".join(data["workflows"]))
         print("Use --goal for open work or --custom for a graded JSON mission")
     else:
         print(

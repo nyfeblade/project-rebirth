@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import re
 
 from provider import DIGESTS
-from . import projects
+from . import projects, workflows
 from .broker import Broker, driver_id, validate_answer, validate_lock
 from .evidence import Reader, Writer, opened
 from .isolation import Refused, require
@@ -19,8 +19,19 @@ FORMAT = "genesis-world-v1"
 DELIVERY = "genesis-delivery-v1"
 
 
+WORKFLOW = "genesis-workflow-v1"
+
+
+def mission_format(mission):
+    return {1: FORMAT, projects.VERSION: DELIVERY, workflows.VERSION: WORKFLOW}[
+        mission["version"]
+    ]
+
+
 def validate_mission(obj):
     require(type(obj) is dict, "expected a mission object")
+    if obj.get("version") == workflows.VERSION:
+        return workflows.validate(obj)
     if obj.get("version") == projects.VERSION:
         return projects.validate(obj)
     steps = obj.get("steps")
@@ -68,7 +79,7 @@ def header(identity, model, config, mission, parent, driver, version=PROMPT_VERS
     reserve(config, mission)
     require(type(model) is str and model in DIGESTS, "unsupported model")
     return dict(
-        format=DELIVERY if mission["version"] == projects.VERSION else FORMAT,
+        format=mission_format(mission),
         prompt_version=check_version(version),
         identity=identity,
         model=model,
@@ -209,7 +220,9 @@ def replay_world(
             on_trace=on_trace,
             parent_path=parent_path,
         )
-    require(kind in (FORMAT, DELIVERY), "expected a world or tool session journal")
+    require(
+        kind in (FORMAT, DELIVERY, WORKFLOW), "expected a world or tool session journal"
+    )
     return replay(
         path, observe, parent_path=parent_path, on_commit=on_commit, on_trace=on_trace
     )

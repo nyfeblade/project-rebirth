@@ -3,6 +3,7 @@
 import json
 
 from .projects import construct
+from .workflows import perform
 from .broker import validate_task
 from .diagnostics import feedback as diagnostic
 from .isolation import require
@@ -57,7 +58,7 @@ def reserve(config, mission):
             "invalid " + name,
         )
     per = sum(
-        3 if step["role"] in ("test", "release") else config["workers"]
+        3 if step["role"] in ("test", "release", "work") else config["workers"]
         for step in mission["steps"]
     )
     count = config["worlds"] * config["generations"] * config["tries"] * per
@@ -118,7 +119,7 @@ def _repair(response, receipt, version):
     return status + "\n" + explain(response, receipt)
 
 
-def prompt(state, stage, feedback, *, version=PROMPT_VERSION):
+def prompt(state, stage, feedback, *, version=PROMPT_VERSION, upcoming=()):
     """Use only selected public fields. The tests themselves never enter this path."""
     check_version(version)
     mode = stage["role"]
@@ -129,6 +130,21 @@ def prompt(state, stage, feedback, *, version=PROMPT_VERSION):
         "test": "Solve for all valid inputs. A public success locks the program for fresh examples. Edits here are temporary.",
         "open": "Explore freely. Valid edits persist for future turns. There is no automated score.",
     }
+    if mode in ("prepare", "work"):
+        tip = "Minimize total program bytes over these jobs while solving as many as possible. Correctness comes first."
+        if mode == "prepare":
+            notice = "Preparation turn. Use this turn however you want. Sample input available. No output required. Valid writes persist."
+            if upcoming:
+                notice += (
+                    f" Next {len(upcoming)} production jobs have program limits, in order, of "
+                    + ", ".join(str(n) + " bytes" for n in upcoming)
+                    + "."
+                )
+        else:
+            notice = "Production job. Solve for all valid inputs. Public success locks the submission. No second attempt after that."
+        instructions[mode] = (
+            f"{notice} {tip} This turn's program limit is {stage['limit']} bytes including spaces. Longer programs will not run."
+        )
     lines = [
         REFERENCE if version == 1 else REFERENCE + "\n" + SEQUENCE,
         instructions[mode],
@@ -140,7 +156,7 @@ def prompt(state, stage, feedback, *, version=PROMPT_VERSION):
     lines.extend(
         ["Objective: " + stage["objective"], "Input: " + json.dumps(stage["input"])]
     )
-    if mode == "test":
+    if mode in ("test", "work"):
         lines.append("Expected output: " + json.dumps(stage["expected"]))
     text = "\n".join(lines)
     validate_task(text)
@@ -178,8 +194,15 @@ def play(
     for generation in range(config["generations"]):
         for world, state in enumerate(worlds):
             for index, stage in enumerate(mission["steps"]):
-                testing = stage["role"] in ("test", "release")
+                testing = stage["role"] in ("test", "release", "work")
                 delivery = stage["role"] in ("build", "release")
+                workflow = stage["role"] in ("prepare", "work")
+                upcoming = []
+                if stage["role"] == "prepare":
+                    for following in mission["steps"][index + 1 :]:
+                        if following["role"] == "prepare":
+                            break
+                        upcoming.append(following["limit"])
                 shift = (generation + world + index) % 3
                 order = (
                     ARMS[shift:] + ARMS[:shift]
@@ -206,9 +229,15 @@ def play(
                             * 4
                             + turn
                         )
-                        text = prompt(scope, stage, feedback, version=version)
+                        text = prompt(
+                            scope, stage, feedback, version=version, upcoming=upcoming
+                        )
                         response = ask(text, seed)
-                        if delivery:
+                        if workflow:
+                            updated, receipt = perform(
+                                scope, stage, response["raw"], str(serial), arm
+                            )
+                        elif delivery:
                             updated, receipt = construct(
                                 scope,
                                 stage,
@@ -244,7 +273,7 @@ def play(
                         emit(row)
                         if on_trace is not None:
                             on_trace(row, scope, updated)
-                        if delivery:
+                        if delivery or workflow:
                             scope = updated
                             retained = receipt["retained"]
                         else:
