@@ -75,6 +75,11 @@ def parser():
     )
     sub.add_argument("log", type=Path)
     sub.add_argument("--inspect", action="store_true")
+    sub = subs.add_parser(
+        "mcp", help="serve a temporary world on stdio (external client, unsupervised)"
+    )
+    sub.add_argument("--input", default="[]", help="JSON array of signed integers")
+    sub.add_argument("--steps", type=int, default=32)
     return root
 
 
@@ -262,6 +267,13 @@ def display(data):
 
 def main(argv=None):
     a = parser().parse_args(argv)
+    if a.command == "mcp":
+        from .endpoint import run
+
+        if a.json or a.socket:
+            raise ValueError("mcp uses plain stdio only")
+        run(json.loads(a.input), a.steps)
+        return
     result = dispatch(a)
     if a.json:
         print(json.dumps(result, allow_nan=False))
@@ -283,7 +295,7 @@ def entry():
         KeyboardInterrupt,
     ) as exc:
         message = str(exc) or type(exc).__name__
-        if "--json" in sys.argv:
+        if "--json" in sys.argv and "mcp" not in sys.argv:
             print(json.dumps(dict(ok=False, error=message[:500])))
         else:
             print("Stopped ·", ascii(message[:500]), file=sys.stderr)
