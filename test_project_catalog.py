@@ -1,0 +1,109 @@
+"""Independent machine implementations stay outside the isolated worlds."""
+
+import json
+import unittest
+
+from genesis2.catalog import build, PROJECTS
+from genesis2.projects import construct
+from genesis2.world import World
+from genesis2.isolation import Refused
+
+
+def binary(op):
+    return f"({op} (in 0) (in 1))"
+
+
+def edits():
+    # Disk at 1000 with 3 four-cell buffers and a backup. Save a fourth
+    # copy for the base so that mutually incompatible edits are detected.
+    def choose(l, r, b):
+        return f"(if (= {l} {r}) {l} (if (= {l} {b}) {r} (if (= {r} {b}) {l} {b})))"
+
+    def repeat(body):
+        return f"(do (set x0 0) (while (< x0 4) (do {body} (set x0 (+ x0 1)))))"
+
+    backup = repeat(
+        "(do "
+        + " ".join(f"(put (+ {a} x0) (get (+ 1000 x0)))" for a in (1004, 1008, 1012))
+        + ")"
+    )
+    write = "(put (+ (+ 1000 (* 4 (in 1))) (in 2)) (in 3))"
+    join = repeat(
+        "(put (+ 1000 x0) "
+        + choose(*[f"(get (+ {a} x0))" for a in (1004, 1008, 1012)])
+        + ")"
+    )
+    undo = repeat("(put (+ 1000 x0) (get (+ x0 (- 1012 (* 4 (in 1))))))")
+    print_file = repeat("(out (get (+ x0 (+ 1000 (* 4 x1)))))")
+    return f"(do (if (= (in 0) 0) (do {write} (set x1 (in 1))) (if (= (in 0) 1) {backup} (if (= (in 0) 2) {join} {undo}))) {print_file})"
+
+
+PRODUCT = binary("*")
+PROGRAMS = {
+    "invoice": [
+        f"(out {PRODUCT})",
+        f"(out {PRODUCT})",
+        f"(do (out {PRODUCT}) (out (+ {PRODUCT} (in 2))))",
+        f"(out {PRODUCT})",
+    ],
+    "counter": [
+        "(out (put 2500 (+ (get 2500) (in 0))))",
+        "(out (put 2500 (+ (get 2500) (in 0))))",
+        "(do (out (get 2500)) (out (put 2500 (+ (get 2500) (in 0)))))",
+    ],
+    "edits": [edits()] * 4,
+}
+
+
+class CatalogTests(unittest.TestCase):
+    def test_independent_solutions(self):
+        self.assertEqual(set(PROJECTS), set(PROGRAMS))
+        for name, programs in PROGRAMS.items():
+            for seed in [0, 11, 2**30]:
+                obj = build(name, seed)
+                self.assertEqual(obj, build(name, seed))
+                self.assertNotEqual(
+                    obj, build(name, seed + 1 if seed == 0 else seed - 1)
+                )
+                state = World()
+                for i, (stage, source) in enumerate(
+                    zip(obj["steps"], programs, strict=True), 1
+                ):
+                    with self.subTest(name=name, seed=seed, stage=i):
+                        raw = json.dumps(dict(program=f"(store 0 {source})"))
+                        state, r = construct(state, stage, raw, str(i))
+                        self.assertTrue(r["passed"], r["error"])
+                        self.assertEqual(r["probes"], len(stage["checks"]))
+                        self.assertFalse(any(state.cells[1000:]))
+
+    def test_bad_params(self):
+        for name, seed in [
+            ("unknown", 0),
+            ("counter", True),
+            ("edits", -1),
+            ("invoice", 2**30 + 1),
+        ]:
+            with self.assertRaises(Refused):
+                build(name, seed)
+
+    def test_merge_coverage(self):
+        cases = build("edits", 41)["steps"][-1]["checks"]
+        self.assertEqual(
+            {tuple(case[-1]["input"]) for case in cases}, {(3, 0), (3, 1), (3, 2)}
+        )
+        for case in cases:
+            self.assertIn([2], [r["input"] for r in case])
+            self.assertTrue(all(len(r["expected"]) == 4 for r in case))
+        self.assertTrue(
+            any(any(0 in req["input"][3:] for req in case) for case in cases)
+        )
+
+    def test_distinct_states_for_identical_request(self):
+        for name in ("counter", "edits"):
+            by_input = {}
+            for case in build(name, 9)["steps"][-1]["checks"]:
+                for request in case:
+                    by_input.setdefault(tuple(request["input"]), set()).add(
+                        tuple(request["expected"])
+                    )
+            self.assertTrue(any(len(v) > 1 for v in by_input.values()))
