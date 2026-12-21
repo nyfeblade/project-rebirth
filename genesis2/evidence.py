@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext, suppress
 import hashlib
 import os
 from pathlib import Path
 import stat
 
-from .isolation import require
+from .isolation import Refused, require
 from .transport import encode, decode
 
 MAX_RECORD = 2 << 20
@@ -51,7 +52,9 @@ def write_object(path: Path, obj: dict):
 
 class Writer:
     def __init__(self, path: Path):
-        self.file = new_file(path)
+        self.path = Path(path).absolute()
+        self.file = new_file(self.path)
+        self.size = 0
         self.previous = ZERO
         self.index = 0
         self.done = False
@@ -60,24 +63,53 @@ class Writer:
         return self
 
     def __exit__(self, kind, exc, tb):
+        # Failure to write diagnostic evidence must not hide a primary
+        # failure, especially an unconfirmed guest cleanup.
+        with suppress(OSError, ValueError) if kind is not None else nullcontext():
+            try:
+                if not self.done:
+                    self.put(dict(aborted=kind.__name__ if kind else "missing commit"))
+            finally:
+                self.file.close()
+
+    def _check(self):
         try:
-            if not self.done:
-                self.put(dict(aborted=kind.__name__ if kind else "missing commit"))
-        finally:
-            self.file.close()
+            current = self.path.lstat()
+        except OSError:
+            raise Refused("journal changed or unavailable") from None
+        opened_file = os.fstat(self.file.fileno())
+        require(
+            stat.S_ISREG(current.st_mode)
+            and os.path.samestat(current, opened_file)
+            and opened_file.st_size == self.size,
+            "journal changed during run",
+        )
 
     def put(self, event: dict):
         require(not self.done and self.index < MAX_EVENTS, "journal closed or at limit")
-        data = encode(dict(seq=self.index, previous=self.previous, event=event)) + b"\n"
+        self._check()
+        record = dict(seq=self.index, previous=self.previous, event=event)
+        data = encode(record) + b"\n"
         require(len(data) <= MAX_RECORD, "oversized journal event")
+        require(
+            type(event) is dict and decode(data) == record,
+            "journal event must round-trip exactly",
+        )
         self.file.write(data)
         self.file.flush()
+        self.size += len(data)
         self.previous = digest(data)
         self.index += 1
+
+    def failure(self, **fields):
+        """Preserve a prior error even when writing failure details fails."""
+        with suppress(OSError, ValueError):
+            self.put(dict(failed=True, **fields))
 
     def commit(self):
         self.put(dict(complete=True))
         os.fsync(self.file.fileno())
+        self._check()
         self.done = True
         return self.previous
 

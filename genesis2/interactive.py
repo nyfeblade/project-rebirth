@@ -322,7 +322,7 @@ def run(
                 expect(wire, kind="done", steps=state.used)
             out.put(_finish(meta, state, client.proof(), monotonic() - start, seconds))
         except BaseException:
-            out.put(dict(failed=True, attempts=attempts, unconfirmed=last))
+            out.failure(attempts=attempts, unconfirmed=last)
             raise
         return out.commit()
 

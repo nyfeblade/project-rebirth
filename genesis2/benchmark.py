@@ -40,11 +40,7 @@ def run(path, docker, identity, model, config, observe):
         try:
             engine.Play(config, client.ask, record)
         except BaseException:
-            file.put(
-                dict(
-                    failed=True, attempts=client.requests, last_usage=client.last_usage
-                )
-            )
+            file.failure(attempts=client.requests, last_usage=client.last_usage)
             raise
         return file.commit()
 

@@ -123,11 +123,7 @@ def run(
                 config, mission, client.ask, append, initial=initial, version=version
             )
         except BaseException:
-            out.put(
-                dict(
-                    failed=True, attempts=client.requests, last_usage=client.last_usage
-                )
-            )
+            out.failure(attempts=client.requests, last_usage=client.last_usage)
             raise
         out.put(_footer(worlds))
         return out.commit()

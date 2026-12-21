@@ -300,8 +300,10 @@ def dispatch(a):
                     flush=True,
                 )
 
-        benchmark.run(a.log, d, identity, a.model, config, progress)
-        return verify(a.log)
+        fp = benchmark.run(a.log, d, identity, a.model, config, progress)
+        result = verify(a.log)
+        require(result["digest"] == fp, "journal changed after run")
+        return result
 
 
 def display(data):
