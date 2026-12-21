@@ -33,6 +33,11 @@ def commands(subs, model_arg):
         default=0,
         help="extra code decisions allowed per failed request after VM failure or missing output",
     )
+    sub.add_argument(
+        "--bare",
+        action="store_true",
+        help="only machine rules, work and state, no worked examples or planning menu",
+    )
     sub.add_argument("--seed", type=int, default=7)
     sub.add_argument(
         "--dry-run",
@@ -56,6 +61,7 @@ def dispatch(a, docker):
         seed=a.seed,
         order=a.order,
         repairs=a.repairs,
+        bare=a.bare,
     )
     n = len(list(stream_core.requests(plan)))
     blocks = len(plan["blocks"])
@@ -82,6 +88,7 @@ def dispatch(a, docker):
         order=a.order,
         max_planning_calls=planning,
         repairs=a.repairs,
+        bare=a.bare,
         max_calls=code + planning,
         max_generated_tokens=512 * (code + planning),
         max_transactions=code if a.manual else 2 * code + n - blocks,
@@ -116,6 +123,8 @@ def dispatch(a, docker):
 
 
 def display(data):
+    if data.get("bare"):
+        print("Bare reference · no worked examples or planning menu")
     mode = "manual" if data["manual"] else "agent choice"
     if data["repairs"]:
         print(

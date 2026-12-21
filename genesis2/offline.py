@@ -358,6 +358,8 @@ def display(data):
         "· image",
         data["image"],
     )
+    if data.get("config", {}).get("bare"):
+        print("Bare reference · no worked examples or planning menu")
     print("Journal", data["digest"], "· parent", data["ancestry"])
     print(
         "Arm         Solved   Calls   Tokens     Fuel   Commits   Prior   Private   Probes"

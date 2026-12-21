@@ -123,3 +123,16 @@ The journal records discarded attempts before asking for repairs. A retry can ne
 * `repair_calls` and `repair_tokens` count the additional code decisions, including the last. They exclude the original failed decision, which is counted in the overall cost.
 * `retried` counts requests that used at least one extra decision. `repaired` counts those that eventually delivered. `repaired_correct` counts exact matches after a retry and is available only after scoring.
 * A handler interruption and an eventual repair can occur on the same request. All attempted work counts, including discarded transactions. Only the committed world survives.
+
+## Start without a demonstration
+
+```sh
+python3 -m genesis2 stream claude.lock examples/streams/service.json bare.jsonl --bare --seed 125 --dry-run
+python3 -m genesis2 stream claude.lock examples/streams/service.json bare.jsonl --bare --seed 125
+python3 -m genesis2 stream claude.lock examples/streams/service.json control.jsonl --bare --manual --seed 125
+python3 -m genesis2 score-stream bare.jsonl examples/streams/service-answers.json --against control.jsonl --html bare.html
+```
+
+`--bare` selects [stream prompt version 4](../../genesis2/stream_bare.py). Genesis supplies a grammar with symbolic operands and the rules of the computer. It states what an empty output means, how a handler can run again, how many requests remain and the objective of answering correctly with fewer model decisions. There are no worked programs, proposed cell addresses or instructions to choose a named strategy. The agent sees the current assignment, input, occupied cells and any immediate public failure. In manual mode the rules instead require output from each model decision. Both runs have access to code left in memory.
+
+The flag works with optional repairs. The diagnostic gives the failure stage, fault and, for a well-formed submission, bounded source and any parser location. It supplies no worked correction. The planning menu is incompatible with this mode. An operator can still put instructions in a job, so inspect the plan before interpreting the experiment. The flag only changes public text and recorded reference version. It neither strips pretrained knowledge nor alters container isolation. Claude Code's own startup flag with the same name is independent. Cross-reference comparisons require separate analyses because the machine descriptions differ as well as the presence of demonstrations.

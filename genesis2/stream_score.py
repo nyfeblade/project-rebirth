@@ -118,6 +118,7 @@ def _score(path, sheet, explain):
     )
     return encode(design), dict(
         mode=mode,
+        bare=header["config"].get("bare", False),
         order=header["config"].get("order"),
         repairs=header["config"].get("repairs", 0),
         model=header["model"],
@@ -195,6 +196,8 @@ def _vector(values):
 
 def display(data):
     print("Offline stream assessment · journal unchanged")
+    if data["runs"][0].get("bare"):
+        print("Bare reference · no worked examples or planning menu")
     for run in data["runs"]:
         print(
             run["mode"],

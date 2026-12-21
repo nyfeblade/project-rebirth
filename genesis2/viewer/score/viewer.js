@@ -29,7 +29,7 @@
   const names={claude:"Claude Code",codex:"Codex",pi:"Pi",opencode:"OpenCode"};
   const client=first.identity.profile.name;
   put($("title"),plan.name[0].toUpperCase()+plan.name.slice(1).replaceAll("_"," "));
-  put($("source"),first.requests.length+" requests · "+plan.blocks.length+(plan.blocks.length===1?" block":" blocks")+" · Offline score");
+  put($("source"),first.requests.length+" requests · "+plan.blocks.length+(plan.blocks.length===1?" block":" blocks")+" · Offline score"+(first.bare?" · Bare reference":""));
   put($("identity"),[Object.hasOwn(names,client)?names[client]:client,first.model,"Seed "+first.seed].join("  ·  "));
   for(const run of runs){
     const box=add($("totals"),"div","","run");

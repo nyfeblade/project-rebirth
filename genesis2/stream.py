@@ -4,7 +4,7 @@ from copy import deepcopy
 import json
 import re
 
-from . import strategies, stream_core as core, stream_repairs
+from . import strategies, stream_core as core, stream_repairs, stream_bare
 from .broker import (
     Broker,
     driver_id,
@@ -66,7 +66,18 @@ def prompt(task, state, reason, manual):
     return task_text
 
 
-def header(identity, model, plan, *, manual, seed, driver=None, order=None, repairs=0):
+def header(
+    identity,
+    model,
+    plan,
+    *,
+    manual,
+    seed,
+    driver=None,
+    order=None,
+    repairs=0,
+    bare=False,
+):
     validate_lock(identity)
     selection = resolve(model)
     count = len(list(core.requests(plan)))
@@ -74,6 +85,10 @@ def header(identity, model, plan, *, manual, seed, driver=None, order=None, repa
     validate_seed(seed)
     config = dict(manual=manual, seed=seed)
     require(type(repairs) is int and 0 <= repairs <= 2, "repairs must be 0, 1 or 2")
+    require(type(bare) is bool, "invalid bare flag")
+    if bare:
+        require(order is None, "bare streams cannot use a planning menu")
+        config["bare"] = True
     if repairs:
         config["repairs"] = repairs
         count *= 1 + repairs
@@ -95,7 +110,7 @@ def header(identity, model, plan, *, manual, seed, driver=None, order=None, repa
         model=model,
         digest=selection.digest,
         driver=driver,
-        prompt_version=3 if repairs else 2 if order is not None else 1,
+        prompt_version=4 if bare else 3 if repairs else 2 if order is not None else 1,
         config=config,
         plan=plan,
     )
@@ -118,6 +133,7 @@ def _validate(obj):
         driver=obj["driver"],
         order=config.get("order"),
         repairs=config.get("repairs", 0),
+        bare=config.get("bare", False),
     )
     require(encode(obj) == encode(meta), "invalid stream metadata")
     return meta
@@ -165,6 +181,8 @@ def _request(meta, state, task, strategy, count, *, reader=None, ask=None, save=
     config = meta["config"]
     limit = config.get("repairs", 0)
     events = []
+    public_prompt = stream_bare.prompt if config.get("bare") else prompt
+    diagnostic = stream_bare.note if config.get("bare") else stream_repairs.note
     original = state
     reason = ""
     public_task = strategies.advise(task, strategy) if strategy else task
@@ -176,9 +194,9 @@ def _request(meta, state, task, strategy, count, *, reader=None, ask=None, save=
             nonlocal reason
             if fault:
                 reason = fault
-            public = prompt(public_task, original, reason, config["manual"])
+            public = public_prompt(public_task, original, reason, config["manual"])
             if events:
-                public += "\n" + stream_repairs.note(events[-1])
+                public += "\n" + diagnostic(events[-1])
                 validate_task(public)
             if row is None:
                 assert ask is not None
