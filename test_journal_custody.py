@@ -110,3 +110,40 @@ class Custody(unittest.TestCase):
                 experiments.run(
                     self.path, None, LOCK, MODEL, CONFIG, open_goal("Keep count.", [])
                 )
+
+    def test_in_place_change_stops_further_writes(self):
+        import os
+
+        with (
+            self.assertRaisesRegex(Refused, "journal changed"),
+            e.Writer(self.path) as writer,
+        ):
+            writer.put(dict(a=1))
+            original = self.path.read_bytes()
+            before = self.path.stat()
+            with self.path.open("r+b") as f:
+                f.write(original.replace(b'"a":1', b'"a":2'))
+            os.utime(
+                self.path, ns=(before.st_atime_ns, before.st_mtime_ns - 2_000_000_000)
+            )
+            writer.put(dict(b=2))
+        self.assertEqual(len(self.path.read_bytes()), len(original))
+
+    def test_read_during_run(self):
+        with e.Writer(self.path) as writer:
+            writer.put(dict(a=1))
+            self.path.read_bytes()
+            writer.put(dict(b=2))
+            writer.commit()
+        self.assertEqual(len(self.path.read_bytes().splitlines()), 3)
+
+    def test_open_error_releases_file(self):
+        f = e.new_file(self.path)
+        self.addCleanup(f.close)
+        with (
+            patch.object(e, "new_file", return_value=f),
+            patch.object(e.os, "fstat", side_effect=OSError("initial stat")),
+        ):
+            with self.assertRaisesRegex(OSError, "initial stat"):
+                e.Writer(self.path)
+        self.assertTrue(f.closed)

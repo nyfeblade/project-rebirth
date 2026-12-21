@@ -54,6 +54,11 @@ class Writer:
     def __init__(self, path: Path):
         self.path = Path(path).absolute()
         self.file = new_file(self.path)
+        try:
+            self.stamp = self._stamp()
+        except BaseException:
+            self.file.close()
+            raise
         self.size = 0
         self.previous = ZERO
         self.index = 0
@@ -72,6 +77,10 @@ class Writer:
             finally:
                 self.file.close()
 
+    def _stamp(self):
+        info = os.fstat(self.file.fileno())
+        return info.st_mtime_ns, info.st_ctime_ns
+
     def _check(self):
         try:
             current = self.path.lstat()
@@ -81,7 +90,8 @@ class Writer:
         require(
             stat.S_ISREG(current.st_mode)
             and os.path.samestat(current, opened_file)
-            and opened_file.st_size == self.size,
+            and opened_file.st_size == self.size
+            and self.stamp == (opened_file.st_mtime_ns, opened_file.st_ctime_ns),
             "journal changed during run",
         )
 
@@ -97,6 +107,7 @@ class Writer:
         )
         self.file.write(data)
         self.file.flush()
+        self.stamp = self._stamp()
         self.size += len(data)
         self.previous = digest(data)
         self.index += 1
