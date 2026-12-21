@@ -129,3 +129,63 @@ class PiSetup(unittest.TestCase):
                     self.assertEqual(
                         path.stat().st_mode & 0o777, 0o755 if path.is_dir() else 0o644
                     )
+
+    def test_temporary_session_preserves_full_turn_history(self):
+        import runpy
+
+        main = runpy.run_path(str(p.PI_FILES / "client.py"))["main"]
+        for tools in (True, False):
+            with self.subTest(tools=tools):
+                env = dict(
+                    HOME="/home/guest",
+                    PATH="/usr/local/bin",
+                    TERM="dumb",
+                    LANG="C",
+                    GENESIS_MODEL="synthetic",
+                    GENESIS_BASE_URL="http://127.0.0.1:12345",
+                    UNRELATED="private",
+                )
+                if tools:
+                    env["GENESIS_MCP_COMMAND"] = json.dumps(
+                        [
+                            "/usr/local/bin/python3",
+                            "-I",
+                            "/tmp/genesis.py",
+                            "12345",
+                            "10",
+                        ]
+                    )
+                runtime = MagicMock()
+                runtime.environ = env
+                folder = self.root / f"private-{tools}"
+
+                def private(name):
+                    self.assertEqual(name, "/tmp/pi-agent")
+                    return folder
+
+                with patch.dict(main.__globals__, {"os": runtime, "Path": private}):
+                    main()
+                self.assertEqual(
+                    json.loads((folder / "settings.json").read_text()),
+                    {"compaction": {"enabled": False}},
+                )
+                self.assertEqual(folder.stat().st_mode & 0o077, 0)
+                runtime.execve.assert_called_once()
+                _, command, child = runtime.execve.call_args.args
+                self.assertNotIn("UNRELATED", child)
+                self.assertIn("--no-session", command)
+                self.assertIn("--offline", command)
+                self.assertEqual(command[command.index("--agent-dir") + 1], str(folder))
+                self.assertEqual((folder / "mcp.json").exists(), tools)
+                if tools:
+                    self.assertEqual(
+                        command[command.index("--tools") + 1], "mcp__genesis__step"
+                    )
+                else:
+                    self.assertIn("--no-tools", command)
+                model = json.loads((folder / "models.json").read_text())["providers"][
+                    "genesis"
+                ]["models"][0]
+                self.assertEqual(
+                    (model["contextWindow"], model["maxTokens"]), (8192, 512)
+                )

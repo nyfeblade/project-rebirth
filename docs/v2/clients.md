@@ -26,6 +26,8 @@ python3 -m genesis2 verify continuation.jsonl --parent examples/native/creation-
 
 The approved image includes Node 24.14.0 and only the Pi distribution bundle and package metadata it needs. For cached setup supply both `node-linux-arm64-24.14.0.tgz` and `pi-coding-agent-1.10.0.tgz` alongside an already available pinned base image. Only setup downloads packages. The guest gets a temporary agent directory and a synthetic model configuration. Text runs disable all tools. For supervised tool sessions the launcher enables just the built-in MCP extension and declares only the direct Genesis tool. A useful diagnostic from the prototype was that a final text reply could arrive even when the extension failed to load. The contract also requires the correct calls and returned observations.
 
+In the disposable agent directory, the launcher disables [Pi automatic compaction](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/compaction.md). The checked conversation needs every action and receipt. The broker accepts no separate summarization requests. Earlier local Pi images could close before a large tenth turn. Rebuild with `setup pi` to a fresh lock if your image predates this change. A new lock selects a new image and leaves existing evidence unchanged.
+
 See upstream [CLI options](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/cli.md), [custom model settings](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/models.md) and [MCP exposure](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/mcp.md). These references track upstream changes. The commands above were tested with the exact pinned package. The dispatch label remains portable-messages-contract-1. Only the checked conversation and image identity are verified by the portable contract.
 
 ## Adapting another harness
@@ -96,3 +98,15 @@ The model sees the canonical objective and permitted machine state. The guest ve
 ### What a portable qualification proves
 
 The portable-*-contract-1 dispatch label certifies the checked HTTP conversation. The example wrapper starts a local MCP process. An operator-provided wrapper could instead post the same approved program directly to the guest bridge and return the same receipt. This gives it no additional model actions. The protocol cannot independently prove that a particular process or MCP server performed those steps. The qa.tools fixture measures transport and rollback with scripted decisions. It cannot identify the software behind a custom profile. Audit the immutable image and wrapper before attributing results to a third-party product. A portable JSON tool wrapper must end with exactly one final record. Trailing blank lines fail that gate.
+
+## Long-session acceptance test
+
+After qualification, check a tool-capable image with the following command. It starts four disposable clients with scripted decisions and needs no model.
+
+```sh
+python3 -m qa.pressure pi.lock
+```
+
+Two text requests each carry 7,168 bytes, including one with repeated characters that require JSON escaping. The two tool sessions each run ten 4,096-character programs, checking both high-volume output and intermittent faults. Successful fill programs emit 256 signed integers and touch 270 cells. A final replay verifies the session before temporary files are discarded. These tests use synthetic usage figures to exercise accounting fields. They make no claim about how many characters a live model can generate under the 512-token ceiling.
+
+A failure at a later turn can reflect a client rewriting, dropping or summarizing its history. Keep the adapter in a private disposable configuration. Do not relax the tool and receipt checks. Text qualification alone says nothing about this test. Keep the image ID in your records.

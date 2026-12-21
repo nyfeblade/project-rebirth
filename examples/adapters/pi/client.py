@@ -21,6 +21,11 @@ def main():
     (private / "models.json").write_text(
         json.dumps(dict(providers=dict(genesis=provider)))
     )
+    # The broker requires every prior tool call and receipt in the native history.
+    # A second request to summarize a long session cannot be authorized.
+    (private / "settings.json").write_text(
+        json.dumps(dict(compaction=dict(enabled=False)))
+    )
     command = [
         "/usr/local/bin/node",
         "/opt/pi/dist/bundle/cli.js",
