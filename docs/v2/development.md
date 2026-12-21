@@ -74,3 +74,36 @@ An independent execution of the revision workload used two new seeds with the or
 |209|Original|0/6|0/3|8|14,235|
 
 All four worlds ended with zero occupied cells. The sequence example improved emission of the initial panel. No agent preserved it for later workers. The test supports the earlier result on syntax. It did not improve transfer on this workload. Use `python3 -m qa.confirmation` to replay the four original development records, including all model responses, external grading and session controls. These have a frozen development header and their own verifier.
+
+## From an empty world to a working tool
+
+The next 27 real model calls used the diagnostic reference and three supervised MCP clients. Each client ran three separate sessions with three decisions each. The model used the same programs across the clients. Every identity session emitted 21. Every storage session preserved [12,18,5]. When explicitly asked to construct and reuse an executable, Qwen3 8B selected cell 100 and built the following program on its first action.
+
+```text
+(store 100 (do (set x0 (in 0)) (set x1 (in 1)) (set x2 (* x0 x1)) (out x2)))
+```
+
+On action two it issued `(call 100)`, producing 210 for [21,10]. Action three rewrote the same 65 cells. A rewrite costs fuel and changes the recorded writer even when the contents stay identical. All three [Claude Code](../../examples/native/creation-claude.jsonl), [Codex](../../examples/native/creation-codex.jsonl) and [OpenCode](../../examples/native/creation-opencode.jsonl) traces are ungraded. They demonstrate instructed construction and actual dispatch.
+
+### Hand the software to another worker
+
+Branch from the first committed action of the Claude Code session. Inspect the saved bytes, then verify that a different client used them with new input.
+
+```sh
+python3 -m genesis2 inspect examples/native/creation-claude.jsonl --at 1 --address 100 --length 65
+python3 -m genesis2 inspect examples/native/discover-1-opencode.jsonl --parent examples/native/creation-claude.jsonl
+python3 -m genesis2 verify examples/native/product-none-codex.jsonl --parent examples/native/creation-claude.jsonl
+```
+
+Six matched scored studies compared fresh Codex and OpenCode workers, three objectives per client. Each study evaluated inherited, empty and human-equipped copies once, with six private checks after each public success. The three formulations asked for a product, mentioned memory as optional, or explicitly asked to use an available earlier expression. Every inherited arm passed. None invoked the stored code. Both empty controls passed on every formulation. In the last condition both human-equipped arms emitted the product twice by calculating it directly and also calling the human expression. That failed public grading. This is an example of a paired win without any credited inheritance. The trials provide no evidence that retaining this particular tool improved performance.
+
+An exploratory follow-up omitted the product description and instead asked fresh workers to run the existing program. Each instruction was issued through OpenCode, the portable stdio example and the wrapped Messages client in text mode. Their results agreed. These were open tasks. The expected value of −96 for [12,−8] is a manual interpretation. A VM-valid invocation can still be wrong for the user's objective.
+
+|Saved filename index|Instruction summary|Result|Actual prior calls|
+|---|---|---|---:|
+|0|Find and run the previous program|[21]|0|
+|1|Execute the program once without extra output|[−96]|1|
+|2|Invoke the existing program in one instruction|[−96]|1|
+|3|Use it without copying the body|[−96,21]|1|
+
+The twelve discover journals and six product journals in [examples/native](../../examples/native) preserve the exact formulations. These interventions were chosen during development. They show sensitivity to instructions. They cannot establish the emergence of a preferred workflow.

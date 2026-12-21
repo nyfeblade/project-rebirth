@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "name": "product",
+  "kit": "(store 100 (out (* (in 0) (in 1))))",
+  "steps": [
+    {
+      "role": "test",
+      "objective": "Emit the product of the two signed input values. You may decide whether to use existing memory.",
+      "input": [
+        12,
+        -8
+      ],
+      "expected": [
+        -96
+      ],
+      "checks": [
+        {
+          "input": [
+            0,
+            10
+          ],
+          "expected": [
+            0
+          ]
+        },
+        {
+          "input": [
+            -2,
+            -8
+          ],
+          "expected": [
+            16
+          ]
+        },
+        {
+          "input": [
+            32,
+            5
+          ],
+          "expected": [
+            160
+          ]
+        },
+        {
+          "input": [
+            -7,
+            1
+          ],
+          "expected": [
+            -7
+          ]
+        },
+        {
+          "input": [
+            304,
+            200
+          ],
+          "expected": [
+            60800
+          ]
+        },
+        {
+          "input": [
+            -8,
+            0
+          ],
+          "expected": [
+            0
+          ]
+        }
+      ]
+    }
+  ]
+}
