@@ -62,8 +62,7 @@ def _usage(value):
     )
 
 
-def _exchange(docker, identity, task, infer, timeout):
-    validate_lock(identity)
+def validate_task(task):
     require(
         type(task) is str
         and 0 < len(task.encode()) <= 7168
@@ -71,6 +70,15 @@ def _exchange(docker, identity, task, infer, timeout):
         and task == task.strip(),
         "task must be trimmed UTF-8 text within 7168 bytes",
     )
+
+
+def validate_seed(seed):
+    require(_integer(seed, 2**31 - 1), "invalid seed")
+
+
+def _exchange(docker, identity, task, infer, timeout):
+    validate_lock(identity)
+    validate_task(task)
     with session(docker, identity["image"], timeout=timeout) as client:
         client.wire.send(dict(op="run", profile=identity["profile"], task=task))
         req = client.wire.read()
@@ -113,6 +121,8 @@ def qualify(docker, identity):
 
 
 def validate_answer(item, task, seed, identity, model, mode, driver):
+    validate_task(task)
+    validate_seed(seed)
     validate_lock(identity)
     require(
         type(driver) is str and re.fullmatch("[0-9a-f]{64}", driver),
@@ -187,7 +197,7 @@ class Broker:
         self.last_usage = None
 
     def ask(self, task, seed):
-        require(_integer(seed, 2**31 - 1), "invalid seed")
+        validate_seed(seed)
         require(self.requests < self.budget, "model call budget exhausted")
         start = monotonic()
         self.last_usage = None

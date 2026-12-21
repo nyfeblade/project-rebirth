@@ -15,6 +15,7 @@ from .broker import Broker, lock, qualify, validate_lock
 from .evidence import read_object, write_object
 from .isolation import Refused, require
 from .machine import execute
+from .actions import parse_program
 from .provision import setup, PACKAGES
 from .supervisor import Docker, probe
 
@@ -157,11 +158,8 @@ def verify(path, inspect=False):
 def live(d, identity, model):
     answer = Broker(d, identity, model, budget=1).ask(LIVE_TASK, 7)
     try:
-        obj = json.loads(answer["raw"])
-        program = (
-            obj["program"] if type(obj) is dict and set(obj) == {"program"} else ""
-        )
-    except (ValueError, RecursionError):
+        program = parse_program(answer["raw"])
+    except Refused:
         program = ""
     passed = all(execute(program, [i])["output"] == [i] for i in (0, 17, -31))
     return dict(task=LIVE_TASK, answer=answer, objective_passed=passed)

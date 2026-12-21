@@ -155,3 +155,19 @@ class Broker(unittest.TestCase):
             self.assertEqual(payload["messages"], [{"role": "user", "content": TASK}])
             self.assertNotIn("tools", payload)
             self.assertEqual(payload["model"], MODEL)
+
+    def test_replay_enforces_admission(self):
+        answer = self.make().ask(TASK, 4)
+        for text, seed in [
+            ("a" * 7169, 4),
+            ("é" * 3585, 4),
+            ("task ", 4),
+            ("a\0b", 4),
+            ("x", -1),
+            ("x", 2**31),
+        ]:
+            forged = answer | dict(task_sha256=b.text_id(text), seed=seed)
+            with self.subTest(length=len(text), seed=seed), self.assertRaises(Refused):
+                b.validate_answer(
+                    forged, text, seed, LOCK, MODEL, "machine", b.driver_id()
+                )

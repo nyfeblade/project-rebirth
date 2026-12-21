@@ -98,3 +98,25 @@ class CliV2(unittest.TestCase):
         result = self.run_cli("--json", "qualify", self.lock, fail=True)
         self.assertNotIn("sensitive-canary", result)
         self.assertFalse(json.loads(result)["ok"])
+
+    def test_qualification_rejects_bad_actions(self):
+        from genesis2 import cli
+
+        with patch.object(cli, "Broker") as mock:
+            for raw in [
+                '{"program":"bad","program":"(out (in 0))"}',
+                '{"program":null}',
+                '{"program":2}',
+                "[]",
+                "{}",
+                "invalid",
+                '{"program":"(out (in 0))","other":1}',
+                '{"program":"(out 0)"}',
+            ]:
+                mock.return_value.ask.return_value = {"raw": raw}
+                with self.subTest(raw=raw):
+                    self.assertFalse(
+                        cli.live(None, None, "qwen3:4b")["objective_passed"]
+                    )
+            mock.return_value.ask.return_value = {"raw": '{"program":"(out (in 0))"}'}
+            self.assertTrue(cli.live(None, None, "qwen3:4b")["objective_passed"])
