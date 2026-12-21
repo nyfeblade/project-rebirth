@@ -28,7 +28,7 @@ def note(event):
             if error in NOTES:
                 lines.append(NOTES[error])
             lines.append("Failed submission (up to 500 characters): " + program[:500])
-    return "\n".join(lines)[:1000]
+    return "\n".join(lines)[:1000].rstrip()
 
 
 def seed(meta, task, count, attempt):

@@ -211,3 +211,15 @@ class Repairs(TestCase):
             self.assertLessEqual(len(note), 1000)
             self.assertNotIn("CANARY", note)
             broker.validate_task(public + "\n" + note)
+
+    def test_diagnostic_trimming(self):
+        for number, source in enumerate(
+            ("(put 7 9) ", "(if 1 2)".ljust(4096), "(if 1 2)".ljust(500) + "0")
+        ):
+            self.path = self.root / f"trailing-{number}"
+            self.code = Client(
+                [raw(source), raw("(out 2)"), raw("(out 7)"), raw("(out 8)")]
+            )
+            rows, _ = self.launch(manual=True, repairs=1)
+            self.assertEqual(rows[0]["drafts"][0]["answer"]["raw"], raw(source))
+            self.assertEqual(rows[0]["receipt"]["output"], [2])
