@@ -1,0 +1,37 @@
+<header><div class="wrap row">
+<div class="brand"><svg width="29" height="32" viewBox="0 0 30 32" aria-hidden="true"><path fill="currentColor" d="M1 8 15 0l14 8-14 8zm0 5 14 8 14-8v5l-14 8-14-8zm0 10 14 8 14-8v3l-14 8-14-8z"/></svg>Genesis</div>
+<div class="flags"><span id="mode"></span><strong id="status" role="status">Loading</strong></div>
+</div></header>
+<main class="wrap">
+<div class="row intro"><div><h1>Experiment monitor</h1><div id="identity">Waiting for a session</div></div><div id="seed"></div></div>
+<p id="notice" hidden></p>
+<section aria-label="Conditions through selected action" id="cards"></section>
+<section class="panel transport">
+<div class="row"><div class="group"><h2>Timeline</h2><small>Short bars show attempts · Red marks missed jobs</small></div><span id="position"></span></div>
+<canvas id="track" title="Select an action" height="36" aria-hidden="true"></canvas>
+<input id="timeline" type="range" min="1" max="1" value="1" aria-label="Selected action">
+<div class="row controls"><div class="group">
+<button id="prev" aria-label="Previous action">‹</button><button id="play">▶ Play</button><button id="next" aria-label="Next action">›</button>
+<select id="speed" aria-label="Playback speed"><option value="2000">0.5×</option><option value="1000" selected>1×</option><option value="500">2×</option><option value="200">5×</option></select>
+</div><button id="latest">Latest ↗</button></div>
+</section>
+<div class="detail">
+<section class="panel" id="inspector">
+<div class="row"><h2 id="title">Action detail</h2><strong id="result"></strong></div>
+<div id="meta"></div>
+<p id="goal" dir="auto">Actions will appear here.</p>
+<div class="io"><div><label for="inputs">Input</label><code id="inputs"></code></div><div><label for="output">Output</label><code id="output"></code></div></div>
+<label for="program">Submitted program</label>
+<pre id="program" tabindex="0"></pre>
+<pre id="error" hidden></pre>
+<div id="usage"></div>
+</section>
+<section class="panel"><div class="row"><h2>Memory</h2><span id="percent"></span></div>
+<div id="occupied"></div>
+<canvas id="memory" width="640" height="640" role="img" aria-label="Nonzero bytes per block"></canvas>
+<div class="row legend"><small>Empty</small><div></div><small>256 bytes</small></div>
+<div id="hover">256 blocks · 256 bytes each</div>
+</section>
+</div>
+<footer id="total"></footer>
+</main>
