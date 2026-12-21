@@ -48,3 +48,7 @@ Replace REVIEWED_HEX with the reviewed 64 lowercase hex digits. The final comman
 * File permissions on the original do not need to be executable. Genesis uses fixed 0755 permissions in the image. Final symlinks, pipes, empty executables and oversized sources are rejected. Keep input files stable. Profile JSON is canonicalized. Changing either executable, the validated settings or recipe invalidates the pin.
 * Use `--json` before `pack` for automation. Never approve an unknown package by feeding an unreviewed dry run directly to the build. Select trusted local files and inspect the actual bytes.
 * A failed text check means the harness could not reproduce the expected single answer. A failure on the directed test can mean a wrapper expects a fixed turn count. Check early completion and observation handling. Retain the isolation settings.
+
+## More client examples
+
+The [Responses and Chat Completions launchers](../../examples/adapters/http/README.md) run Codex and OpenCode through the portable profile contract. The example covers CLI flags, tool registration, checking event sequences, early completion and approved package pins. Each uses one separately supplied Linux binary. They provide additional ways to exercise the same clients.
