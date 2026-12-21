@@ -18,7 +18,7 @@
    <div class="section nav"><div><h2 id="number"></h2><span id="status"></span></div><div class="pager"><button id="prev" aria-label="Previous action">←</button><button id="next" aria-label="Next action">→</button></div></div>
    <div class="split">
     <section class="section focus">
-     <h3>Assignment</h3><p id="objective"></p><pre id="inputs"></pre>
+     <h3>Assignment</h3><div id="position"></div><p id="objective"></p><pre id="inputs"></pre>
      <div class="pair"><h3>Submission</h3><span id="tokens"></span></div>
      <pre id="code" tabindex="0"></pre>
      <div id="outcome" aria-live="polite"></div>
@@ -28,10 +28,10 @@
     <section class="section memory">
      <div class="pair"><h2>Memory</h2><div class="options" role="group" aria-label="Memory at selected action"><button id="before">Before</button><button id="after">After</button></div></div>
      <p id="scope"></p>
-     <div id="mapbox"><canvas tabindex="0" id="map" role="grid" aria-label="4096 cells, 128 per row. Use arrow keys to move or type an address below."></canvas></div>
+     <div id="mapbox"><canvas tabindex="0" id="map" role="img" aria-label="4096 cells, 128 per row. Use arrow keys to move or type an address below."></canvas></div>
      <div class="legend"><span>Empty</span><span>Occupied</span><span>Touched</span><span>Called</span></div>
      <div class="address"><label>Cell <input id="cell" type="number" min="0" max="4095" step="1" value="0"></label><span id="value"></span></div>
-     <p id="writer"></p>
+     <p id="writer"></p><p id="transient"></p>
      <div class="pair"><h3>ASCII preview</h3><span id="range"></span></div>
      <pre id="ascii"></pre>
     </section>

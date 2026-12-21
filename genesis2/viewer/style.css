@@ -116,3 +116,6 @@ th:first-child, td:first-child { text-align: left }
   .nav>div { flex-wrap: wrap; gap: 6px }
   .nav .pager { flex-wrap: nowrap }
 }
+#position:not(:empty), #transient:not(:empty) { margin-top: 5px; font-size: 12px; color: var(--soft) }
+#transient:not(:empty) { margin: -13px 0 15px; color: #963c1a }
+#outcome strong { color: #963c1a; font-weight: 600; font-size: 13px }

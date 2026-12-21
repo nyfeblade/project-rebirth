@@ -29,8 +29,9 @@
   }
   const total = field => Object.values(run.arms).reduce((n,r)=>n+r[field],0);
   set("context","World "+data.world+" of "+run.worlds.length+"   /   "+run.format);
-  set("heading",run.mission==="tools"?"Tool session":name(run.mission));
-  set("source",client+"  ·  "+run.model+"  ·  "+run.dispatch+"  ·  "+run.ancestry+" ancestry");
+  const toolRun=run.format.startsWith("genesis-tools-");
+  set("heading",toolRun?"Tool session":name(run.mission));
+  set("source",client+"  ·  "+run.model+"  ·  "+run.dispatch+"  ·  "+(run.ancestry==="root"?"Original world":"Parent "+run.ancestry));
   metrics("totals",[["Run calls",num(run.calls)],["Tokens",num(total("tokens"))],["Fuel",num(total("fuel"))],["Elapsed",num(Math.round(run.elapsed))+"s"]]);
   const modal=byId("details");
   byId("more").onclick=()=>modal.showModal();
@@ -75,6 +76,9 @@
     set("value","Value "+value+(value>=32&&value<=126?"   ‘"+String.fromCharCode(value)+"’":""));
     const author=writer===null?"No writer":writer==="kit"?"Human kit":writer.includes(":")?"Earlier journal "+writer:"Action #"+writer;
     set("writer",author+(touched.has(address)?" · Touched during this action":""));
+    const change=current().changed;
+    set("transient",Object.hasOwn(change,address)&&!current().committed?
+      "Unsaved change to "+change[address]+" during public execution.":"");
     const end=Math.min(address+128,4096);
     set("range",address+" – "+(end-1));
     set("ascii",mem.cells.slice(address,end).map(v=>v>=32&&v<=126?String.fromCharCode(v):"·").join(""));
@@ -108,7 +112,12 @@
   function trace(e){
     const container=byId("trace");
     container.replaceChildren();
-    add(container,"p",e.touched.length+" attempted writes to distinct cells · "+Object.keys(e.changed).length+" value changes during execution");
+    add(container,"p",e.touched.length+" distinct cells touched · "+Object.keys(e.changed).length+" value changes during execution");
+    const edits=Object.entries(e.changed);
+    if(edits.length){
+      const excerpt=edits.slice(0,48).map(([k,v])=>k+" → "+v).join(", ");
+      add(container,"p",(e.committed?"Writes · ":"Unsaved changes · ")+excerpt+(edits.length>48?" … Select a cell to inspect more.":""));
+    }
     for(const c of e.calls) add(container,"p","Call "+c.address+" · "+c.origin+" · "+(c.ok?c.bytes+" bytes":c.error));
     for(const [field,label] of [["reused","Prior program"],["entry_reused","Prior private entry"],["private_reused","Prior private call"]]){
       for(const u of e[field]||[]) add(container,"p",label+" at "+u.address+" × "+u.count+" · "+u.author_count+" source writer(s) · first "+u.authors.join(", "));
@@ -118,33 +127,49 @@
     e.checks.forEach((c,i)=>add(container,"p","Probe "+(i+1)+" · "+(c.passed?"passed":"failed")+" · "+num(c.fuel)+" fuel"+(c.requests?" · "+c.requests+" requests":"")));
     add(container,"p","Sample seed "+e.seed+" · "+e.input_tokens+" in · "+e.output_tokens+" out · "+e.seconds.toFixed(2)+"s inference");
   }
+  function centerRow(){
+    const active=list.children[index];
+    if(list.scrollHeight>list.clientHeight) list.scrollTop=active.offsetTop-list.children[0].offsetTop-(list.clientHeight-active.clientHeight)/2;
+    if(list.scrollWidth>list.clientWidth) list.scrollLeft=active.offsetLeft-list.children[0].offsetLeft;
+  }
   function select(i){
     index=i;
     const e=current();
     Array.from(list.children).forEach((b,j)=>b.setAttribute("aria-current",String(j===i)));
-    const active=list.children[i];
-    if(list.scrollHeight>list.clientHeight) list.scrollTop=active.offsetTop-list.children[0].offsetTop-(list.clientHeight-active.clientHeight)/2;
-    if(list.scrollWidth>list.clientWidth) list.scrollLeft=active.offsetLeft-list.children[0].offsetLeft;
+    centerRow();
     byId("prev").disabled=i===0;
     byId("next").disabled=i===rows.length-1;
     set("number","Action "+e.serial+" · "+name(e.arm));
     set("status",e.passed===null?(e.committed?"Ungraded":"Fault"):e.passed?"Passed":"Failed");
     byId("status").className=kind(e);
+    const position=["Generation "+e.generation, "Step "+e.step];
+    if(e.worker!==null) position.push("Worker "+e.worker);
+    position.push("Attempt "+e.turn);
+    set("position",toolRun?"":position.join(" · "));
     set("objective",e.task.objective);
     byId("inputs").textContent=e.task.public?e.task.public.map(t=>vector(t.input)+" → "+vector(t.expected)).join("\n"):
       "Input "+vector(e.task.input)+(e.task.expected?" → "+vector(e.task.expected):"");
     set("tokens",num(e.tokens)+" tokens");
     set("code",e.program===null?e.raw:e.program);
     byId("code").scrollTop=0;
-    set("outcome",e.error||((e.entry!=null?"Entry "+e.entry+" · ":"")+"Output "+vector(e.output)));
-    metrics("metrics",[["Fuel",num(e.fuel)],["Touched",e.touched.length],["Calls",e.calls.length],["Probes",e.probes]]);
+    const outcomePanel=byId("outcome");
+    outcomePanel.replaceChildren();
+    if(e.error) add(outcomePanel,"strong",e.error);
+    if(e.task.public){
+      const label=e.entry==null?"Unpublished":"Entry "+e.entry;
+      add(outcomePanel,"div",label+" · Construction output "+vector(e.output));
+      if(e.failure) add(outcomePanel,"div","Caller request "+e.failure.index+" emitted "+vector(e.failure.output));
+      else if(e.example) add(outcomePanel,"div","Public requests passed "+e.example.requests+"/"+e.task.public.length);
+    } else add(outcomePanel,"div","Output "+vector(e.output));
+    outcomePanel.scrollTop=0;
+    metrics("metrics",[["Fuel",num(e.fuel)],["Touched",e.touched.length],["VM calls",e.calls.length],["Probes",e.probes]]);
     trace(e);
     touched=new Set(e.touched);
     called=new Set();
     for(const call of e.calls){
       for(let j=0;j<call.bytes;j++) called.add(call.address+j);
     }
-    memory("after",e.entry??e.calls.find(c=>c.ok)?.address??e.touched[0]??state().cells.findIndex(Boolean));
+    memory("after",e.entry??e.calls.find(c=>c.ok)?.address??e.touched[0]??data.states[e.after].cells.findIndex(Boolean));
   }
   byId("before").onclick=()=>memory("before",address);
   byId("after").onclick=()=>memory("after",address);
@@ -162,4 +187,5 @@
   };
   populate();
   new ResizeObserver(draw).observe(map);
+  new ResizeObserver(centerRow).observe(list);
 })();
