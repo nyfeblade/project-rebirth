@@ -1,0 +1,181 @@
+"""Live objective runs and deterministic replay without a model or Docker daemon."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import re
+
+from provider import DIGESTS
+from .broker import Broker, driver_id, validate_answer, validate_lock
+from .evidence import Reader, Writer, opened
+from .isolation import Refused, require
+from .objectives import validate
+from .schedule import PROMPT_VERSION, open_goal, play, reserve
+from .transport import encode
+from .world import World
+
+FORMAT = "genesis-world-v1"
+
+
+def validate_mission(obj):
+    require(type(obj) is dict, "expected a mission object")
+    steps = obj.get("steps")
+    if (
+        type(steps) is list
+        and len(steps) == 1
+        and type(steps[0]) is dict
+        and steps[0].get("role") == "open"
+    ):
+        stage = steps[0]
+        canonical = open_goal(stage.get("objective"), stage.get("input"))
+        require(encode(obj) == encode(canonical), "invalid ungraded mission")
+        return canonical
+    return validate(obj)
+
+
+def _initial(parent):
+    if parent is None:
+        return World()
+    require(
+        type(parent) is dict
+        and set(parent) == {"digest", "world", "at", "snapshot"}
+        and type(parent["world"]) is int
+        and 0 <= parent["world"] < 100
+        and (
+            parent["at"] is None
+            or type(parent["at"]) is int
+            and 1 <= parent["at"] <= 14000
+        )
+        and type(parent["digest"]) is str
+        and re.fullmatch("[0-9a-f]{64}", parent["digest"]),
+        "invalid checkpoint source",
+    )
+    return World.restore(parent["snapshot"]).rebase(parent["digest"])
+
+
+def header(identity, model, config, mission, parent, driver):
+    validate_lock(identity)
+    validate_mission(mission)
+    reserve(config, mission)
+    require(type(model) is str and model in DIGESTS, "unsupported model")
+    return dict(
+        format=FORMAT,
+        prompt_version=PROMPT_VERSION,
+        identity=identity,
+        model=model,
+        digest=DIGESTS[model],
+        config=config,
+        mission=mission,
+        parent=parent,
+        driver=driver,
+    )
+
+
+def _footer(worlds):
+    return dict(kind="end", worlds=[world.identity() for world in worlds])
+
+
+def run(path, docker, identity, model, config, mission, observe=None, *, parent=None):
+    meta = header(identity, model, config, mission, parent, driver_id())
+    initial = _initial(parent)
+    with Writer(path) as out:
+        out.put(meta)
+        client = Broker(docker, identity, model, budget=config["budget"])
+
+        def append(event):
+            out.put(event)
+            if observe is not None:
+                observe(event)
+
+        try:
+            worlds = play(config, mission, client.ask, append, initial=initial)
+        except BaseException:
+            out.put(
+                dict(
+                    failed=True, attempts=client.requests, last_usage=client.last_usage
+                )
+            )
+            raise
+        out.put(_footer(worlds))
+        return out.commit()
+
+
+@dataclass(frozen=True)
+class Result:
+    header: dict
+    digest: str
+    worlds: tuple[World, ...]
+    parent_verified: bool
+
+
+def replay(path, observe=None, *, parent_path=None, on_commit=None):
+    with opened(path) as source:
+        reader = Reader(source)
+        meta = reader.take()
+        require(
+            set(meta)
+            == {
+                "format",
+                "prompt_version",
+                "identity",
+                "model",
+                "digest",
+                "config",
+                "mission",
+                "parent",
+                "driver",
+            },
+            "invalid world header",
+        )
+        keys = ("identity", "model", "config", "mission", "parent", "driver")
+        identity, model, config, mission, parent, driver = (meta[k] for k in keys)
+        canonical = header(identity, model, config, mission, parent, driver)
+        require(
+            encode(meta) == encode(canonical), "unsupported world version or metadata"
+        )
+        initial = _initial(parent)
+        if parent_path is not None:
+            require(parent is not None, "world has no parent")
+            verified = checkpoint(parent_path, parent["world"], parent["at"])
+            require(encode(parent) == encode(verified), "parent checkpoint mismatch")
+        pending = []
+
+        def answer(prompt, seed):
+            event = reader.take()
+            pending.append(event)
+            result = event.get("answer")
+            validate_answer(result, prompt, seed, identity, model, "machine", driver)
+            return result
+
+        def compare(event):
+            require(encode(event) == encode(pending.pop()), "world replay mismatch")
+            if observe is not None:
+                observe(event)
+
+        worlds = play(
+            config, mission, answer, compare, initial=initial, on_commit=on_commit
+        )
+        require(
+            encode(reader.take()) == encode(_footer(worlds)), "final world mismatch"
+        )
+        return Result(meta, reader.finish(), tuple(worlds), parent_path is not None)
+
+
+def checkpoint(path, world=0, at=None):
+    """Return a copy only after complete replay, including the suffix after at."""
+    selected = None
+
+    def capture(w, serial, state):
+        nonlocal selected
+        if w == world and serial == at:
+            selected = state
+
+    result = replay(path, on_commit=capture)
+    require(type(world) is int and 0 <= world < len(result.worlds), "no such world")
+    if at is None:
+        selected = result.worlds[world]
+    if selected is None or (at is not None and type(at) is not int):
+        raise Refused(
+            "select a committed training or open transaction for that world"
+        )
+    return dict(world=world, at=at, digest=result.digest, snapshot=selected.snapshot())

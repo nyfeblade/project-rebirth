@@ -98,7 +98,7 @@ def correction(response, receipt):
     )
 
 
-def play(config, mission, ask, emit, *, initial=None):
+def play(config, mission, ask, emit, *, initial=None, on_commit=None):
     reserve(config, mission)
     start = initial if initial is not None else World()
     worlds = [start] * config["worlds"]
@@ -158,6 +158,8 @@ def play(config, mission, ask, emit, *, initial=None):
                             if not testing:
                                 state = updated
                                 worlds[world] = state
+                                if on_commit is not None and receipt["committed"]:
+                                    on_commit(world, serial, state)
                             break
                         feedback = correction(response, receipt)
     return worlds
