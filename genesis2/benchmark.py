@@ -32,7 +32,12 @@ def run(path, docker, identity, model, config, observe):
     with Writer(path) as file:
         file.put(meta)
         client = Broker(
-            docker, identity, model, budget=config["budget"], mode="benchmark"
+            docker,
+            identity,
+            model,
+            budget=config["budget"],
+            mode="benchmark",
+            custody=file.check_custody,
         )
 
         def record(row):

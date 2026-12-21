@@ -252,13 +252,17 @@ def run(folder, docker, meta, *, observe=None, announce=None):
     custody = _Custody(folder)
     parent = None
     with Writer(folder / INDEX) as index:
+
+        def check():
+            custody.check()
+            index.check_custody()
+
         index.put(meta)
         for n, slot in enumerate(slots(meta), 1):
             if announce:
                 announce(n, slot["identity"]["profile"]["name"])
             path = location(folder, n)
-            custody.check()
-            index.check_custody()
+            check()
             actual = interactive.run(
                 path,
                 docker,
@@ -268,6 +272,7 @@ def run(folder, docker, meta, *, observe=None, announce=None):
                 parent=parent,
                 version=meta["prompt_version"],
                 observe=observe,
+                series_custody=check,
             )
             custody.check()
             custody.remember(path)

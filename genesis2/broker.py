@@ -180,7 +180,9 @@ def validate_answer(item, task, seed, identity, model, mode, driver):
 
 
 class Broker:
-    def __init__(self, docker, identity, model, *, budget: int, mode="machine"):
+    def __init__(
+        self, docker, identity, model, *, budget: int, mode="machine", custody=None
+    ):
         require(type(budget) is int and 1 <= budget <= 14000, "invalid call budget")
         resolve(model)
         require(
@@ -192,6 +194,7 @@ class Broker:
         self.model = model
         self.mode = mode
         self.budget = budget
+        self.custody = custody
         self.driver = driver_id()
         self.provider = Provider(model)
         self.requests = 0
@@ -199,12 +202,17 @@ class Broker:
 
     def ask(self, task, seed):
         validate_seed(seed)
+        if self.custody is not None:
+            self.custody()
         require(self.requests < self.budget, "model call budget exhausted")
         start = monotonic()
         self.last_usage = None
 
         def infer():
             require(self.requests < self.budget, "model call budget exhausted")
+            # Client startup can take time. Check again after its request.
+            if self.custody is not None:
+                self.custody()
             self.requests += 1
             reply = self.provider.ask(task, seed, mode=self.mode)
             _usage(reply)

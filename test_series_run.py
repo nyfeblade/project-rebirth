@@ -43,8 +43,19 @@ class Launch(unittest.TestCase):
         self.after = None
 
     def session(
-        self, path, docker, identity, model, *, parent, version, observe, **config
+        self,
+        path,
+        docker,
+        identity,
+        model,
+        *,
+        parent,
+        version,
+        observe,
+        series_custody,
+        **config,
     ):
+        series_custody()
         n = self.run_client.call_count
         self.assertEqual(Path(path), self.folder / f"{n:03}.jsonl")
         self.assertEqual(model, MODEL)

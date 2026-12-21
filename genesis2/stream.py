@@ -245,6 +245,7 @@ def run(path, docker, meta, *, observe=None):
             docker,
             meta["identity"],
             meta["model"],
+            custody=out.check_custody,
             budget=len(tasks) * (1 + meta["config"].get("repairs", 0)),
         )
         overhead = planning_calls(meta)
@@ -253,6 +254,7 @@ def run(path, docker, meta, *, observe=None):
                 docker,
                 meta["identity"],
                 meta["model"],
+                custody=out.check_custody,
                 budget=overhead,
                 mode="strategy",
             )

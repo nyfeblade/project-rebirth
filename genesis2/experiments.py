@@ -111,7 +111,9 @@ def run(
     initial = initial_world(parent)
     with Writer(path) as out:
         out.put(meta)
-        client = Broker(docker, identity, model, budget=config["budget"])
+        client = Broker(
+            docker, identity, model, budget=config["budget"], custody=out.check_custody
+        )
 
         def append(event):
             out.put(event)

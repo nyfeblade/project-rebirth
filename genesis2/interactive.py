@@ -265,7 +265,19 @@ class _Exchange:
         self.seconds = 0.0
         self.last: dict | None = None
 
-    def serve(self, docker, meta, state, first, provider, record, start, observe=None):
+    def serve(
+        self,
+        docker,
+        meta,
+        state,
+        first,
+        provider,
+        record,
+        start,
+        observe=None,
+        *,
+        custody=None,
+    ):
         identity = meta["identity"]
         steps = meta["config"]["steps"]
         seed = meta["config"]["seed"]
@@ -285,6 +297,8 @@ class _Exchange:
                 expect(wire, kind="infer", index=i, task=text_id(first))
                 task = state.task()
                 current = seed + i - 1
+                if custody is not None:
+                    custody()
                 self.attempts += 1
                 self.last = None
                 if isinstance(state, agenda.Session):
@@ -346,6 +360,7 @@ def run(
     seed,
     observe=None,
     version=PROMPT_VERSION,
+    series_custody=None,
 ):
     require(type(self_direction) is bool, "expected boolean self_direction")
     require(
@@ -376,10 +391,24 @@ def run(
     with Writer(path) as out:
         out.put(meta)
         provider = Provider(model)
+
+        def check():
+            if series_custody is not None:
+                series_custody()
+            out.check_custody()
+
         exchange = _Exchange()
         try:
             end = exchange.serve(
-                docker, meta, state, first, provider, out.put, start, observe
+                docker,
+                meta,
+                state,
+                first,
+                provider,
+                out.put,
+                start,
+                observe,
+                custody=check,
             )
             out.put(end)
         except BaseException:

@@ -138,3 +138,7 @@ The controller requires the expected session outcome and fixture count, and inde
 ## Command options
 
 Supply each single-valued option once, including the client package pin, socket, model and limits. A second value is refused even if it matches the first. Repeat `--tool` to compare multiple entries with `challenge`. Boolean switches are idempotent. The verifier checks each requested identity at most once.
+
+## Journal checks during inference
+
+Journaled studies check for a missing, replaced or changed journal before calling the model. A series also checks its index and the file metadata of earlier members. Keep the output directory private and stable. The file checks and model execution are separate operations. A change during an in-flight model call can still waste that call and prevent writing the result. Replay the completed record before relying on it.

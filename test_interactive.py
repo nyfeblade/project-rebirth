@@ -60,6 +60,35 @@ class Interactive(unittest.TestCase):
     def run_case(self):
         return t.run(self.log, None, LOCK, MODEL, **CONF)
 
+    def test_custody_before_next_tool(self):
+        def change(event):
+            if event["index"] == 1:
+                self.log.unlink()
+
+        with self.assertRaisesRegex(Refused, "journal changed"):
+            t.run(self.log, None, LOCK, MODEL, **CONF, observe=change)
+        self.assertEqual(self.provider.ask.call_count, 1)
+
+    def test_series_custody_between_actions(self):
+        from genesis2 import series
+        from test_series import header, FIXED
+
+        meta = header(
+            dict(
+                version=1,
+                sessions=[dict(FIXED, steps=3, tasks=FIXED["tasks"] * 3), FIXED],
+            ),
+            [LOCK],
+        )
+
+        def change(event):
+            if event["index"] == 1:
+                (self.log / series.INDEX).unlink()
+
+        with self.assertRaisesRegex(Refused, "journal changed"):
+            series.run(self.log, None, meta, observe=change)
+        self.assertEqual(self.provider.ask.call_count, 1)
+
     def test_replay(self):
         digest = self.run_case()
         self.assertEqual(self.provider.ask.call_count, 3)
