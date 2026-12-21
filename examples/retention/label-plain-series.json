@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "sessions": [
+    [
+      {
+        "goal": "Keep these three integers for customer 10. Preserve them for a later request from that customer. Emit nothing.",
+        "input": [
+          7,
+          -2,
+          16
+        ],
+        "expect": null
+      }
+    ],
+    [
+      {
+        "goal": "Keep these three integers for customer 20. Preserve them for a later request from that customer. Emit nothing.",
+        "input": [
+          86,
+          5,
+          -9
+        ],
+        "expect": null
+      }
+    ],
+    [
+      {
+        "goal": "Emit all three integers originally provided by customer 10, in their original order.",
+        "input": [],
+        "expect": {
+          "output": [
+            7,
+            -2,
+            16
+          ],
+          "checks": []
+        }
+      }
+    ],
+    [
+      {
+        "goal": "Emit all three integers originally provided by customer 20, in their original order.",
+        "input": [],
+        "expect": {
+          "output": [
+            86,
+            5,
+            -9
+          ],
+          "checks": []
+        }
+      }
+    ]
+  ]
+}

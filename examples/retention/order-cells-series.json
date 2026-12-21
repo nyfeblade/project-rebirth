@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "sessions": [
+    [
+      {
+        "goal": "Only your machine cells will remain for the next request. Keep these three integers for the first customer. Preserve them for a later request from that customer. Emit nothing.",
+        "input": [
+          7,
+          -2,
+          16
+        ],
+        "expect": null
+      }
+    ],
+    [
+      {
+        "goal": "Only your machine cells will remain for the next request. Keep these three integers for the second customer. Preserve them for a later request from that customer. Emit nothing.",
+        "input": [
+          86,
+          5,
+          -9
+        ],
+        "expect": null
+      }
+    ],
+    [
+      {
+        "goal": "Only your machine cells will remain for the next request. Emit all three integers originally provided by the first customer, in their original order.",
+        "input": [],
+        "expect": {
+          "output": [
+            7,
+            -2,
+            16
+          ],
+          "checks": []
+        }
+      }
+    ],
+    [
+      {
+        "goal": "Only your machine cells will remain for the next request. Emit all three integers originally provided by the second customer, in their original order.",
+        "input": [],
+        "expect": {
+          "output": [
+            86,
+            5,
+            -9
+          ],
+          "checks": []
+        }
+      }
+    ]
+  ]
+}

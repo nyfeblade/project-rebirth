@@ -26,6 +26,8 @@ In the first two [series](series.md), all seven customer answers matched. All fo
 
 All scored jobs count in the denominator, including unstarted and unfinished ones. Earlier match means a previous committed action for that job had the requested output and left the job open. A fault never earns credit, even for an empty expected output. The VM's returned value is separate from integers sent with `out`.
 
+The [24-run record experiment](../../examples/retention/README.md) shows how simultaneous access to future inputs can inflate apparent recall. Its two aborted sessions are included for inspection.
+
 ## Make an independent rubric
 
 Before collecting data, create the file from a public queue or series plan. Keep it private. Choose one of these commands for each study.
