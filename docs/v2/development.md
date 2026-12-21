@@ -15,3 +15,29 @@ Each proposed program had to produce the correct output vector for all three eva
 Each client returned 250 generated tokens across 12 calls. Wall time includes starting and removing a new container per attempt. Timing is sensitive to machine load, model warmth, CLI shutdown and ordering. The machine, provider settings and tasks were small and fixed. This is evidence about these particular prompts and this local setup. It cannot rank coding agents, prove independent invention or establish a better form of version control.
 
 Decision. Use one unrelated nested expression in the machine reference. Do not remove failed samples from the record. Separate qualification of transport from objective correctness. Use other workloads for confirmation.
+
+## First complete studies
+
+These archived runs used the original world prompt with seed 73, one world, one generation, one worker and at most two attempts per turn. They used Qwen3 8B and separate native text clients. Every response for a particular task and attempt was identical across all three clients. These trials test transport consistency and expose a common model limitation. Treat them as correlated observations.
+
+|Mission|Calls per client|Total tokens per client|Training successes|Evaluation successes across the three arms per client|Cells left occupied|
+|---|---:|---:|---:|---:|---:|
+|workshop|8|3,984|2 of 2|0 of 3|0|
+|revisions|18|14,358|0 of 6|0 of 3|0|
+
+In revisions, two attempts emitted multiple top-level expressions, six used unknown operators, two produced wrong public outputs and eight reached the 512-token cap with malformed JSON. Five second attempts repeated the first response verbatim. The initial panel never entered persistent memory. Several later tasks depend on that panel. The six training failures therefore tell us little about the difficulty of six independent tasks. None of the evaluation submissions reached private grading.
+
+```sh
+python3 -m genesis2 compare examples/revisions/claude.jsonl examples/revisions/codex.jsonl examples/revisions/opencode.jsonl
+python3 -m genesis2 inspect examples/revisions/claude.jsonl --start 11 --limit 2
+```
+
+## Native tool decisions
+
+Three supervised Claude Code sessions made four real local Qwen3 8B decisions each. The client invoked the MCP tool every time. Every program ran without a VM error. Each session also had a final synthetic acknowledgement. The broker generated the Messages protocol around the model's chosen program. All session outcomes are ungraded.
+
+1. [Repeated objective](../../examples/dispatch/session-1.jsonl). The agent emitted 16 each time for inputs 7 and 9, recomputing the sum on every turn.
+2. [Explicit request for reuse](../../examples/dispatch/session-2.jsonl). Even when asked for a reusable expression, the model repeated the same direct sum. No bytes persisted.
+3. [Running sum](../../examples/dispatch/session-3.jsonl). Each attempt returned [7,16]. It used registers that reset between actions. The requested accumulation across actions never happened.
+
+The first decision study shows why counting valid transactions or native tool calls alone overstates progress. Track successful output, memory writes and subsequent execution independently.
