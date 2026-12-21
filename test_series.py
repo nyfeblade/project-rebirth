@@ -230,3 +230,46 @@ class Chain(unittest.TestCase):
             stream.truncate(end)
         with self.assertRaises(Refused):
             series.replay(self.root)
+
+
+class Attribution(unittest.TestCase):
+    def trace(self, second):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        setup = header(
+            dict(
+                PLAN,
+                sessions=[
+                    DIRECTED,
+                    dict(FIXED, tasks=[TASK] * len(second), steps=len(second)),
+                ],
+            )
+        )
+        first, last = series.slots(setup)
+        digest, parent = synthetic(root / "001.jsonl", first, ACTIONS[0])
+        other, _ = synthetic(
+            root / "002.jsonl",
+            last | dict(parent=parent),
+            [dict(program=x) for x in second],
+        )
+        with Writer(root / "series.jsonl") as out:
+            out.put(setup)
+            out.put(dict(index=1, digest=digest))
+            out.put(dict(index=2, digest=other))
+            out.commit()
+        return series.replay(root)["totals"]
+
+    def test_mixed_authors(self):
+        # Code is "(out (in 0))" at 90 with the terminator at 102.
+        scenarios = [
+            (["(put 90 (get 90))", "(do (call 90) (call 90))"], 2, 2),
+            (["(store 90 (out (in 0)))", "(call 90)"], 1, 0),
+            (["(do (put 90 (get 90)) (call 90))"], 0, 0),
+            (["(do (put 102 0) (call 90))"], 0, 0),
+            (["(do (call 90) (/ 1 0))"], 0, 0),
+        ]
+        for programs, prior, cross in scenarios:
+            with self.subTest(programs=programs):
+                stats = self.trace(programs)
+                self.assertEqual(
+                    (stats["prior_calls"], stats["cross_session_calls"]), (prior, cross)
+                )

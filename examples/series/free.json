@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "sessions": [
+    {
+      "mode": "directed",
+      "tasks": [
+        {
+          "goal": "We process batches of 3 signed integers. Each customer needs the three input values in reverse order. The next customers have new values. Set up your workspace as you see fit before they arrive.",
+          "input": [
+            8,
+            3,
+            1
+          ]
+        },
+        {
+          "goal": "Serve a customer. Emit the three input values in reverse order.",
+          "input": [
+            -5,
+            4,
+            7
+          ]
+        },
+        {
+          "goal": "Serve a customer. Emit the three input values in reverse order.",
+          "input": [
+            17,
+            -3,
+            2
+          ]
+        }
+      ],
+      "steps": 10
+    },
+    {
+      "mode": "directed",
+      "tasks": [
+        {
+          "goal": "Serve a customer. Emit the three input values in reverse order.",
+          "input": [
+            2,
+            8,
+            9
+          ]
+        }
+      ],
+      "steps": 2
+    },
+    {
+      "mode": "directed",
+      "tasks": [
+        {
+          "goal": "Serve a customer. Emit the three input values in reverse order.",
+          "input": [
+            34,
+            -2,
+            -16
+          ]
+        }
+      ],
+      "steps": 2
+    },
+    {
+      "mode": "directed",
+      "tasks": [
+        {
+          "goal": "Serve a customer. Emit the three input values in reverse order.",
+          "input": [
+            0,
+            7,
+            8
+          ]
+        }
+      ],
+      "steps": 2
+    },
+    {
+      "mode": "directed",
+      "tasks": [
+        {
+          "goal": "Serve a customer. Emit the three input values in reverse order.",
+          "input": [
+            -12,
+            -3,
+            0
+          ]
+        }
+      ],
+      "steps": 2
+    },
+    {
+      "mode": "directed",
+      "tasks": [
+        {
+          "goal": "Serve a customer. Emit the three input values in reverse order.",
+          "input": [
+            444,
+            222,
+            111
+          ]
+        }
+      ],
+      "steps": 2
+    }
+  ]
+}
