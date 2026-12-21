@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+from genesis2.cancellation import managed_stops
 from genesis2.supervisor import Docker, session
 from genesis2.profiles import builtin
 
@@ -30,6 +31,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("clients", nargs="+", help="name=sha256:...")
     args = parser.parse_args()
-    with Docker() as docker:
+    with managed_stops(), Docker() as docker:
         for pair in args.clients:
             qualification(docker, *pair.split("=", 1))

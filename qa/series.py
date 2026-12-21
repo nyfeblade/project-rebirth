@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from genesis2 import interactive, series
+from genesis2.cancellation import managed_stops
 from genesis2.broker import driver_id
 from genesis2.evidence import read_object
 from genesis2.isolation import require
@@ -81,5 +82,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("locks", nargs="+", type=Path)
     args = parser.parse_args()
-    with Docker() as d:
+    with managed_stops(), Docker() as d:
         check(d, [read_object(p) for p in args.locks])

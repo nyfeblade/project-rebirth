@@ -5,6 +5,7 @@ from pathlib import Path
 import shutil
 from tempfile import TemporaryDirectory
 
+from genesis2.cancellation import managed_stops
 from genesis2.provision import BASE, PACKAGES, context
 from genesis2.supervisor import Docker
 from genesis2.isolation import image_id
@@ -60,7 +61,7 @@ def main():
     args = parser.parse_args()
     if args.kind == "messages" and not args.cache:
         parser.error("messages requires --cache")
-    with Docker() as d:
+    with managed_stops(), Docker() as d:
         image = build(d, args.kind, args.cache)
         cli(
             [

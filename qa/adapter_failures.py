@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from .adapters import EXAMPLES, build
+from genesis2.cancellation import managed_stops
 from genesis2.broker import validate_lock
 from genesis2.evidence import read_object
 from genesis2.interactive import run, replay
@@ -86,7 +87,7 @@ def exercise(docker, identity, folder, case, expected):
 
 
 def main():
-    with Docker() as d, TemporaryDirectory() as temp:
+    with managed_stops(), Docker() as d, TemporaryDirectory() as temp:
         image = build(d, "stdio", None, wrapper=CLIENT)
         identity = validate_lock(
             dict(

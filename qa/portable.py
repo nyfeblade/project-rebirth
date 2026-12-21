@@ -8,6 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from genesis2.cancellation import managed_stops
 from genesis2.provision import BASE
 from genesis2.supervisor import Docker, Refused, session
 
@@ -66,7 +67,7 @@ def verify(d, image, mode):
 
 
 def main():
-    with TemporaryDirectory() as tmp, Docker() as d:
+    with managed_stops(), TemporaryDirectory() as tmp, Docker() as d:
         d.preflight()
         d.inspect("image", BASE)
         root = Path(tmp)

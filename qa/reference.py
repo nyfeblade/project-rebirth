@@ -1,5 +1,6 @@
 """Reproduce the original 36-decision reference study, isolated from release defaults."""
 
+from genesis2.cancellation import managed_stops
 from genesis2.broker import (
     Broker,
     validate_answer,
@@ -146,7 +147,7 @@ def main():
     )
     args = parser.parse_args()
     if args.run:
-        with Docker() as d:
+        with managed_stops(), Docker() as d:
             fp = run(args.study, d, read_object(args.run))
         result = verify(args.study)
         require(fp == result["digest"], "study changed after run")

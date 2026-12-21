@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from genesis2 import interactive, reports
+from genesis2.cancellation import managed_stops
 from genesis2.evidence import read_object
 from genesis2.isolation import require
 from genesis2.supervisor import Docker
@@ -94,7 +95,7 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("lock", type=Path)
     args = p.parse_args()
-    with Docker() as docker:
+    with managed_stops(), Docker() as docker:
         lock = read_object(args.lock)
         for ceiling in (10, 2, 4):
             check(docker, lock, ceiling)

@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from genesis2 import broker, interactive
+from genesis2.cancellation import managed_stops
 from genesis2.evidence import read_object
 from genesis2.isolation import require
 from genesis2.qualification import FILL, MIN
@@ -88,5 +89,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("lock", type=Path)
     args = parser.parse_args()
-    with Docker() as docker:
+    with managed_stops(), Docker() as docker:
         print(json.dumps(check(docker, read_object(args.lock))))

@@ -3,6 +3,7 @@
 from pathlib import Path
 import argparse
 import json
+from genesis2.cancellation import managed_stops
 from genesis2.broker import (
     Broker,
     driver_id,
@@ -265,7 +266,7 @@ def main():
     )
     a = p.parse_args()
     if a.run:
-        with Docker() as docker:
+        with managed_stops(), Docker() as docker:
             run(a.path, docker, read_object(a.run))
     print(json.dumps(verify(a.path), indent=2))
 
