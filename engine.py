@@ -20,7 +20,12 @@ TASKS = (
         "((x[:1] if x[0] else [])+clean(x[1:])) if len(x) else []",
         lambda x: [v for v in x if v],
     ),
-    ("mirror", "Append a reversed copy of x to x.", "x+x[::-1]", lambda x: x + x[::-1]),
+    (
+        "join",
+        "Combine two interleaved histories. Return even-indexed changes followed by odd-indexed changes, counting from zero.",
+        "x[::2]+x[1::2]",
+        lambda x: x[::2] + x[1::2],
+    ),
     (
         "undo",
         "Restore the prefix before the final two changes. Return [] if too short.",
@@ -77,7 +82,7 @@ def problem(index, seed, test):
     hidden = (
         [
             case([rng.choice([0, rng.randint(-30, 30)]) for _ in range(n)])
-            for n in (13, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)
+            for n in range(6, 18)
         ]
         if test
         else []

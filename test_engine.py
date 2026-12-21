@@ -62,3 +62,26 @@ class Trials(unittest.TestCase):
     def test_cross_generation(self):
         rows = self.trial(worlds=1)
         self.assertTrue(any(len(a["used"]) >= 2 for a in rows if a["arm"] == "inherit"))
+
+    def test_disjoint(self):
+        for seed in range(200):
+            _, _, public, hidden = e.problem(0, seed, True)
+            self.assertEqual(len({tuple(x) for x, y in public + hidden}), 16)
+
+    def test_histories(self):
+        self.assertEqual(e.TASKS[3][-1]([1, 3, 2, 4]), [1, 2, 3, 4])
+
+    def test_transfer(self):
+        def policy(prompt, seed):
+            answer = e.demo(prompt, seed)
+            if seed == 8:
+                answer["raw"] = "{}"
+            if " Then " in prompt:
+                action = json.loads(answer["raw"])
+                action["write"]["leak"] = "0"
+                answer["raw"] = json.dumps(action)
+            return answer
+
+        rows = self.trial(policy, tries=1, select=True, generations=2)
+        self.assertEqual(rows[8]["parents"], [1, 1])
+        self.assertEqual(rows[9]["before"], {"total": e.KIT["total"]})
