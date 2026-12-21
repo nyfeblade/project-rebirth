@@ -65,6 +65,7 @@ def open_event(rows, key, program, receipt):
     state = tool.get("state")
     ensure(type(state) is dict and state.get("input") == dict(program=program))
     if receipt["ok"]:
+        ensure("error" not in state)
         meta = state.get("metadata")
         ensure(
             type(meta) is dict
@@ -73,7 +74,7 @@ def open_event(rows, key, program, receipt):
         )
         out = state.get("output")
     else:
-        ensure(state.get("status") == "error")
+        ensure(state.get("status") == "error" and "output" not in state)
         out = state.get("error")
     ensure(out == json.dumps(receipt, separators=(",", ":")), "OpenCode event changed")
     end = rows[2].get("part")
@@ -134,6 +135,31 @@ class OpenTools(ToolExchange):
         ensure(self.done and not self.failed and style == "opencode")
         rows = [parse_line(line) for line in data.splitlines() if line.strip()]
         ensure(len(rows) == 3 * (self.steps + 1), "unexpected OpenCode events")
+        kinds = {
+            "step_start": "step-start",
+            "tool_use": "tool",
+            "text": "text",
+            "step_finish": "step-finish",
+        }
+        sid = rows[0].get("sessionID")
+        ensure(type(sid) is str and 1 <= len(sid) <= 256, "missing client session")
+        for row in rows:
+            part = row.get("part")
+            ensure(
+                row.get("sessionID") == sid
+                and type(part) is dict
+                and part.get("sessionID") == sid,
+                "mixed client sessions",
+            )
+            ensure(
+                type(row.get("type")) is str
+                and row["type"] in kinds
+                and type(part) is dict
+                and part.get("type") == kinds[row["type"]]
+                and "error" not in row
+                and "error" not in part,
+                "conflicting OpenCode event",
+            )
         for i, record in enumerate(self.history):
             open_event(rows[3 * i : 3 * i + 3], *record)
         final = rows[-3:]

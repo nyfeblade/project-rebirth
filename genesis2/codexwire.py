@@ -44,6 +44,29 @@ def validate_codex_tools(tools):
         ensure(name not in names, "duplicate tool")
         names.add(name)
         if name in LOCAL_DECLARATIONS:
+            allowed = {
+                "message_user": ["request_user_input"],
+                "goals": ["create_goal", "get_goal", "update_goal"],
+            }.get(name)
+            if allowed:
+                children = obj.get("tools")
+                ensure(
+                    obj.get("type") == "namespace"
+                    and type(children) is list
+                    and all(
+                        type(t) is dict
+                        and t.get("type") == "function"
+                        and "tools" not in t
+                        for t in children
+                    )
+                    and [t.get("name") for t in children] == allowed,
+                    "changed built-in namespace",
+                )
+            else:
+                ensure(
+                    obj.get("type") == "function" and "tools" not in obj,
+                    "changed built-in declaration",
+                )
             continue
         ensure(
             name == NAMESPACE and obj.get("type") == "namespace", "unexpected namespace"
@@ -195,6 +218,10 @@ class CodexTools(ToolExchange):
     def result(self, style, data):
         ensure(self.done and not self.failed and style == "codex")
         rows = [parse_line(line) for line in data.splitlines() if line.strip()]
+        ensure(
+            all(not r.keys() - {"type", "thread_id", "usage", "item"} for r in rows),
+            "unexpected Codex event fields",
+        )
         ensure(rows and rows[0].get("type") == "thread.started")
         if len(rows) > 1 and rows[1].get("type") == "item.completed":
             item = rows.pop(1).get("item")

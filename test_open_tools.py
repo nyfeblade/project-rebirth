@@ -32,7 +32,7 @@ RESULT: dict = REQUEST | dict(
     ]
 )
 PHASES: list[dict] = [
-    dict(type="step_start", part={}),
+    dict(type="step_start", part=dict(type="step-start")),
     dict(
         type="tool_use",
         part=dict(
@@ -47,11 +47,14 @@ PHASES: list[dict] = [
             ),
         ),
     ),
-    dict(type="step_finish", part=dict(reason="tool-calls")),
-    dict(type="step_start", part={}),
-    dict(type="text", part=dict(text=ACK)),
-    dict(type="step_finish", part=dict(reason="stop")),
+    dict(type="step_finish", part=dict(type="step-finish", reason="tool-calls")),
+    dict(type="step_start", part=dict(type="step-start")),
+    dict(type="text", part=dict(type="text", text=ACK)),
+    dict(type="step_finish", part=dict(type="step-finish", reason="stop")),
 ]
+for event in PHASES:
+    event["sessionID"] = "session"
+    event["part"]["sessionID"] = "session"
 PATH = "/v1/chat/completions"
 
 
@@ -123,3 +126,26 @@ class OpenDispatch(unittest.TestCase):
         self.assertEqual(settings["permission"], {"*": "deny", TOOL: "allow"})
         self.assertEqual(list(settings["mcp"]), ["genesis"])
         self.assertIn("--pure", cmd)
+
+    def test_contradictory_success(self):
+        ex = self.dispatch()
+        ex.post(PATH, RESULT)
+        data = deepcopy(PHASES)
+        data[1]["part"]["state"]["error"] = "failed"
+        with self.assertRaises(Refused):
+            ex.result("opencode", lines(data))
+        for pos in range(len(PHASES)):
+            bad = deepcopy(PHASES)
+            bad[pos]["part"]["type"] = "unexpected"
+            with self.assertRaises(Refused):
+                ex.result("opencode", lines(bad))
+
+    def test_session_confusion(self):
+        ex = self.dispatch()
+        ex.post(PATH, RESULT)
+        for key in ["", None, "different"]:
+            for nested in [False, True]:
+                events = deepcopy(PHASES)
+                (events[2]["part"] if nested else events[2])["sessionID"] = key
+                with self.assertRaises(Refused):
+                    ex.result("opencode", lines(events))

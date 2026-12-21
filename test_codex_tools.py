@@ -163,3 +163,27 @@ class CodexDispatch(unittest.TestCase):
         self.assertIn("mcp_servers.genesis.required=true", cmd)
         self.assertEqual(env["CODEX_HOME"], "/home/genesis/.codex")
         self.assertIn(toolwire.RELAY, " ".join(cmd))
+
+    def test_unexpected_local_declaration(self):
+        for extra in (
+            dict(
+                type="namespace",
+                name="goals",
+                tools=[dict(type="function", name="other")],
+            ),
+            dict(type="namespace", name="view_image", tools=[]),
+            dict(type="function", name="view_image", tools=[dict(name="shell")]),
+        ):
+            ex = self.new()
+            with self.assertRaises(Refused):
+                ex.post(PATH, INITIAL | dict(tools=[DECL, extra]))
+            self.assertFalse(self.sent)
+
+    def test_conflicting_codex_success(self):
+        ex = self.called()
+        ex.post(PATH, FINAL)
+        for idx in range(len(END)):
+            events = deepcopy(END)
+            events[idx]["error"] = "failed"
+            with self.assertRaises(Refused):
+                ex.result("codex", lines(events))
