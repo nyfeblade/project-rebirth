@@ -75,7 +75,9 @@ def design(meta):
     return digest(encode({key: meta.get(key) for key in fields}))
 
 
-def summarize(path, parent=None, *, observe=None, on_commit=None, finish=None):
+def summarize(
+    path, parent=None, *, observe=None, on_commit=None, on_trace=None, finish=None
+):
     arms = {}
     pairs = {}
 
@@ -92,7 +94,9 @@ def summarize(path, parent=None, *, observe=None, on_commit=None, finish=None):
         if observe is not None:
             observe(row)
 
-    checked = replay_world(path, count, parent_path=parent, on_commit=on_commit)
+    checked = replay_world(
+        path, count, parent_path=parent, on_commit=on_commit, on_trace=on_trace
+    )
     if finish is not None:
         finish(checked)
     meta = checked.header

@@ -269,7 +269,7 @@ def run(
         return out.commit()
 
 
-def replay(path, observe=None, *, on_commit=None, parent_path=None):
+def replay(path, observe=None, *, on_commit=None, parent_path=None, on_trace=None):
     with opened(path) as source:
         reader = Reader(source)
         meta = reader.take()
@@ -292,10 +292,13 @@ def replay(path, observe=None, *, on_commit=None, parent_path=None):
             stage = stages[i - 1]
             task = _prompt(world, stage, previous, i, config["steps"], version)
             row = reader.take()
+            before = world
             world, event, _ = transaction(
                 world, stage, i, config["seed"] + i - 1, task, row.get("answer")
             )
             require(encode(row) == encode(event), "tool action replay mismatch")
+            if on_trace is not None:
+                on_trace(event, before, world)
             previous = event
             seconds += row["answer"]["seconds"]
             if on_commit is not None and event["receipt"]["committed"]:

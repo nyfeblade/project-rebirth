@@ -131,7 +131,7 @@ class Result:
     session_elapsed: float | None = None
 
 
-def replay(path, observe=None, *, parent_path=None, on_commit=None):
+def replay(path, observe=None, *, parent_path=None, on_commit=None, on_trace=None):
     with opened(path) as source:
         reader = Reader(source)
         meta = reader.take()
@@ -180,6 +180,7 @@ def replay(path, observe=None, *, parent_path=None, on_commit=None):
             compare,
             initial=initial,
             on_commit=on_commit,
+            on_trace=on_trace,
             version=meta["prompt_version"],
         )
         require(
@@ -193,17 +194,25 @@ def journal_type(path):
         return Reader(source).take().get("format")
 
 
-def replay_world(path, observe=None, *, parent_path=None, on_commit=None):
+def replay_world(
+    path, observe=None, *, parent_path=None, on_commit=None, on_trace=None
+):
     """Each selected parser independently checks version and full contents."""
     from . import interactive
 
     kind = journal_type(path)
     if kind in (interactive.FORMAT, interactive.CONTINUATION):
         return interactive.replay(
-            path, observe, on_commit=on_commit, parent_path=parent_path
+            path,
+            observe,
+            on_commit=on_commit,
+            on_trace=on_trace,
+            parent_path=parent_path,
         )
     require(kind in (FORMAT, DELIVERY), "expected a world or tool session journal")
-    return replay(path, observe, parent_path=parent_path, on_commit=on_commit)
+    return replay(
+        path, observe, parent_path=parent_path, on_commit=on_commit, on_trace=on_trace
+    )
 
 
 def checkpoint(path, world=0, at=None):

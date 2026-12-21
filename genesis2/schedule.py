@@ -160,7 +160,15 @@ def correction(response, receipt):
 
 
 def play(
-    config, mission, ask, emit, *, initial=None, on_commit=None, version=PROMPT_VERSION
+    config,
+    mission,
+    ask,
+    emit,
+    *,
+    initial=None,
+    on_commit=None,
+    on_trace=None,
+    version=PROMPT_VERSION,
 ):
     reserve(config, mission)
     start = initial if initial is not None else World()
@@ -234,6 +242,8 @@ def play(
                             receipt=receipt,
                         )
                         emit(row)
+                        if on_trace is not None:
+                            on_trace(row, scope, updated)
                         if delivery:
                             scope = updated
                             retained = receipt["retained"]
