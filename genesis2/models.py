@@ -244,6 +244,7 @@ class Provider(provider.Provider):
                 "total_duration",
                 "load_duration",
                 "prompt_eval_count",
+                "prompt_eval_cached_count",
                 "prompt_eval_duration",
                 "eval_count",
                 "eval_duration",
@@ -266,6 +267,8 @@ class Provider(provider.Provider):
                     "eval_duration",
                 )
             )
+            and type(data.get("prompt_eval_cached_count", 0)) is int
+            and 0 <= data.get("prompt_eval_cached_count", 0) <= 8192
             and type(message.get("thinking", "")) is str
             and message.get("images") in (None, [])
             and message.get("tool_calls") in (None, []),

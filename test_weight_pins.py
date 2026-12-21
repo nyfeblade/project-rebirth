@@ -309,3 +309,22 @@ class LocalModel(unittest.TestCase):
             self.queue(TAGS, SHOW, TAGS, SHOW, REPLY | change, TAGS, SHOW)
             with self.subTest(change=change), self.assertRaises(ValueError):
                 broker.Provider(PIN).ask("job", 1, mode="machine")
+
+    def test_cache_usage_field(self):
+        for count in (0, 14, False, 1.0, -1, 8193):
+            self.queue(
+                TAGS,
+                SHOW,
+                TAGS,
+                SHOW,
+                REPLY | dict(prompt_eval_cached_count=count),
+                TAGS,
+                SHOW,
+            )
+            p = broker.Provider(PIN)
+            with self.subTest(count=count):
+                if type(count) is int and 0 <= count <= 8192:
+                    self.assertEqual(p.ask("job", 1, mode="machine")["input"], 14)
+                else:
+                    with self.assertRaises(ValueError):
+                        p.ask("job", 1, mode="machine")
