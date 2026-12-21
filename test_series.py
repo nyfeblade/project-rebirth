@@ -17,7 +17,7 @@ TASK = {"goal": "Emit your first input.", "input": [55]}
 FIXED = dict(mode="fixed", steps=1, tasks=[TASK])
 DIRECTED = dict(mode="directed", steps=8, tasks=[TASK])
 CHOICE = dict(mode="choice", steps=4, tasks=[TASK, dict(goal="Emit zero.", input=[])])
-PLAN = dict(version=1, sessions=[DIRECTED, CHOICE, FIXED])
+PLAN: dict = dict(version=1, sessions=[DIRECTED, CHOICE, FIXED])
 CLIENTS = [LOCK, lock("codex", "sha256:" + "c" * 64)]
 ACTIONS = [
     [dict(program="(store 90 (out (in 0)))", finish=True)],

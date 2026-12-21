@@ -165,16 +165,22 @@ class Launch(unittest.TestCase):
     def test_plan_snapshot(self):
         from copy import deepcopy
 
-        supplied = deepcopy(self.meta)
+        supplied: dict = deepcopy(self.meta)
 
         def change(n, client):
             if n == 2:
+                supplied["clients"].reverse()
+                supplied["seed"] = 45
+                supplied["plan"]["sessions"].append(PLAN["sessions"][2])
+                supplied["plan"]["sessions"][2]["mode"] = "choice"
                 supplied["plan"]["sessions"][2]["tasks"] = [
                     dict(goal="other", input=[])
                 ]
 
         result = series.run(self.folder, None, supplied, announce=change)
         self.assertEqual(result["status"], "Verified")
+        self.assertEqual(self.run_client.call_count, 3)
+        self.assertEqual(result["sessions"][-1]["seed"], 19)
         self.assertEqual(
             self.run_client.call_args.kwargs["queue"]["tasks"],
             PLAN["sessions"][2]["tasks"],
