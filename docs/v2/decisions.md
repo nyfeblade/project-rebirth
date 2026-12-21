@@ -10,5 +10,7 @@ Full. Operator is a local researcher on macOS arm64 with OrbStack, local Ollama 
 
 2026-12-21 · Builder · Accepted original text preview, specification and implementation plan. Probe findings in phase0.md. Native transport alone is inadequate. Strict broker and separate code/data interpreter required. Keep the host experimental controls inaccessible. Limit release claims to verified combinations, publish no binaries of third-party products. Retain private activity and research in work/v2.
 
+2026-12-21 · Builder · Changed training display after an independent control reproduced every development training target with zero memory by echoing it. Hide those targets in v2. Show only evaluation examples and issue no feedback on hidden inputs. Account for calls on private inputs separately. The original v1 baseline remains unchanged. See worlds.md and development.md.
+
 ## Handoff
 docs/v2/decisions.md · docs/v2/spec.md · docs/v2/trace.md · docs/v2/phase0.md · docs/v2/preview.py · docs/v2/build.md
