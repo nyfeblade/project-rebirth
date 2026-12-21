@@ -63,6 +63,12 @@ A [stream](docs/v2/streams.md) lets the agent handle each incoming request itsel
 python3 -m genesis2 stream claude.lock examples/streams/service.json service.jsonl --dry-run
 ```
 
+Use [challenge](docs/v2/challenge.md) to test the stored programs on eight fresh inputs. Compare the two versions at address 100 without launching a model.
+
+```sh
+python3 -m genesis2 challenge examples/streams/planning/once-first.jsonl examples/challenge/services.json --tool 1:100 --tool 7:100
+```
+
 ## Can it prepare for future work?
 
 A [recurring workflow](docs/v2/workflows.md) gives the agent a preparation turn and measures whether the investment pays off on later jobs. Try `--workflow orders` with and without a production size limit. Inspect private correctness, actual calls to inherited code and total costs including preparation.

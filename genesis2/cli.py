@@ -20,6 +20,7 @@ from . import (
     stream_cli,
     stream_score,
     assessment_cli,
+    challenge_cli,
     qualification,
     pack,
     interactive,
@@ -67,6 +68,7 @@ def parser():
     root.add_argument("--socket", help="local Docker Unix socket only")
     subs = root.add_subparsers(dest="command", required=True)
     pack.parser(subs)
+    challenge_cli.commands(subs)
     sub = subs.add_parser(
         "setup", help="build a pinned local client image and create a lock"
     )
@@ -243,6 +245,8 @@ def live(d, identity, model):
 
 
 def dispatch(a):
+    if a.command == "challenge":
+        return challenge_cli.dispatch(a)
     if a.command == "score-stream":
         return stream_score.dispatch(a)
     if a.command == "stream":
@@ -359,6 +363,8 @@ def dispatch(a):
 
 
 def display(data):
+    if data["status"] == "Challenged":
+        return challenge_cli.display(data)
     if data["status"] == "Stream scored":
         return stream_score.display(data)
     if data.get("format") == stream_cli.stream.FORMAT and data["status"] == "Planned":

@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "name": "services",
+  "scenarios": [
+    {
+      "name": "products",
+      "steps": [
+        {"input": [13, 9], "output": [117]},
+        {"input": [-44, -3], "output": [132]},
+        {"input": [0, 80], "output": [0]},
+        {"input": [399, -27], "output": [-10773]}
+      ]
+    },
+    {
+      "name": "reversals",
+      "steps": [
+        {"input": [3, 1, 14], "output": [14, 1, 3]},
+        {"input": [-4, -1, 77], "output": [77, -1, -4]},
+        {"input": [0, 0, 0], "output": [0, 0, 0]},
+        {"input": [-22, 340, -12], "output": [-12, 340, -22]}
+      ]
+    }
+  ]
+}
