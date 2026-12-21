@@ -6,6 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+from genesis2.cancellation import managed_stops
 from genesis2 import broker, pack, supervisor
 from genesis2.isolation import Refused, require
 from genesis2.transport import Docker, encode
@@ -96,6 +97,11 @@ def exercise(docker, image, protocol, phase):
 
 
 def main():
+    with managed_stops():
+        exercise_all()
+
+
+def exercise_all():
     wrapper = Path(__file__).with_name("boundary_client.py")
     with TemporaryDirectory() as folder, Docker() as docker:
         root = Path(folder)
